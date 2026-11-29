@@ -303,6 +303,46 @@ def test_bezichtiging_voorstel_met_ongeldige_tijden_toont_foutmelding(app_client
     assert 'value="' + aanmelder_1 + '"' in body  # selectie blijft behouden
 
 
+def test_bezichtiging_voorstel_zonder_eindtijd_werkt(app_client):
+    # Eindtijd is optioneel: begintijd + duur per ronde volstaat.
+    _login(app_client)
+    _dien_aanmelding_in(app_client)
+    a1 = serialiseer_aanmelder("1", "Jane Doe", "jane@example.com", "+31612345678", "In person", "")
+    a2 = serialiseer_aanmelder("1", "John Smith", "john@example.com", "+31611111111", "In person", "")
+    resp = app_client.post(
+        "/pand/mahoniestraat/aanmeldingen/bezichtiging/voorstel",
+        data={"aanmelders": [a1, a2], "datum": "2026-08-01", "tijd_vanaf": "14:00", "duur_minuten": "15"},
+    )
+    assert resp.status_code == 200
+    body = resp.get_data(as_text=True)
+    assert "14:00 - 14:15" in body and "14:15 - 14:30" in body
+    assert "eindtijd" not in body.lower()
+
+
+def test_afgezegde_valt_uit_beheerders_overzichtsmail(app_client, verstuurde_mails):
+    _login(app_client)
+    _dien_aanmelding_in(app_client, naam="Jane Doe", email="jane@example.com")
+    _dien_aanmelding_in(app_client, naam="John Smith", email="john@example.com")
+    # Twee ingepland op dezelfde dag.
+    _bevestig(app_client, "2026-08-01", [
+        "1|Jane Doe|jane@example.com|+31612345678|In person||14:00|14:15",
+        "1|John Smith|john@example.com|+31611111111|In person||14:15|14:30",
+    ])
+    tok = _tokens_van()
+    # John zegt af (rode knop).
+    app_client.get(f"/pand/mahoniestraat/bezichtiging/{tok['John Smith']}/afzeggen")
+
+    # Nu iemand toevoegen aan dezelfde dag -> de beheerders-overzichtsmail wordt opnieuw opgebouwd.
+    verstuurde_mails.clear()
+    _bevestig(app_client, "2026-08-01", ["1|New Guy|newguy@example.com|+31622222222|In person||14:30|14:45"])
+
+    overzicht = next(m for m in verstuurde_mails
+                     if m["aan"] not in ("newguy@example.com",) and "jurian@example.com" in m["aan"])
+    assert "Jane Doe" in overzicht["tekst"]     # komt nog
+    assert "New Guy" in overzicht["tekst"]      # net toegevoegd
+    assert "John Smith" not in overzicht["tekst"]  # afgezegd -> niet meer als 'komt kijken'
+
+
 def test_bezichtiging_bevestigen_zonder_afspraken_redirect(app_client):
     _login(app_client)
     resp = app_client.post(

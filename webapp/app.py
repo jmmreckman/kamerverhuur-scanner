@@ -3037,7 +3037,7 @@ def create_app(config: Config | None = None) -> Flask:
     @login_required
     def licht_huurders_in(pand_slug: str):
         sheet = SheetClient(config, g.pand)
-        lijsten = bezichtiging.groepeer_per_datum(sheet.get_bezichtigingen())
+        lijsten = bezichtiging.groepeer_actief_per_datum(sheet.get_bezichtigingen_rijk())
         if not lijsten:
             flash("Nog geen bezichtiging ingepland om huurders over in te lichten.")
             return redirect(url_for("aanmeldingen_overzicht", pand_slug=pand_slug))
@@ -3050,7 +3050,7 @@ def create_app(config: Config | None = None) -> Flask:
     @login_required
     def licht_huurders_in_kies(pand_slug: str):
         sheet = SheetClient(config, g.pand)
-        lijsten = bezichtiging.groepeer_per_datum(sheet.get_bezichtigingen())
+        lijsten = bezichtiging.groepeer_actief_per_datum(sheet.get_bezichtigingen_rijk())
         datum_iso = request.form.get("datum", "").strip()
         afspraken = lijsten.get(datum_iso)
         if afspraken is None:
@@ -3093,7 +3093,7 @@ def create_app(config: Config | None = None) -> Flask:
             return foutrespons
 
         sheet = SheetClient(config, g.pand)
-        lijsten = bezichtiging.groepeer_per_datum(sheet.get_bezichtigingen())
+        lijsten = bezichtiging.groepeer_actief_per_datum(sheet.get_bezichtigingen_rijk())
         if not lijsten:
             flash(
                 "Nog geen eerdere bezichtigingslijst gevonden voor dit pand - gebruik "
@@ -3116,7 +3116,7 @@ def create_app(config: Config | None = None) -> Flask:
             return foutrespons
 
         sheet = SheetClient(config, g.pand)
-        lijsten = bezichtiging.groepeer_per_datum(sheet.get_bezichtigingen())
+        lijsten = bezichtiging.groepeer_actief_per_datum(sheet.get_bezichtigingen_rijk())
         datum_iso = request.form.get("datum", "").strip()
         afspraken_op_datum = lijsten.get(datum_iso)
         if afspraken_op_datum is None:
@@ -3170,11 +3170,19 @@ def create_app(config: Config | None = None) -> Flask:
             return _terug_naar_formulier("Vul een geldige datum in.")
         try:
             tijd_vanaf = time.fromisoformat(tijd_vanaf_ruw)
-            tijd_tot = time.fromisoformat(tijd_tot_ruw)
         except ValueError:
-            return _terug_naar_formulier("Vul een geldige begin- en eindtijd in.")
-        if tijd_tot <= tijd_vanaf:
-            return _terug_naar_formulier("De eindtijd moet na de begintijd liggen.")
+            return _terug_naar_formulier("Vul een geldige begintijd in.")
+        # Eindtijd is optioneel: met begintijd + duur per ronde ligt de planning al
+        # vast (aantal aanmelders x duur). Een ingevulde eindtijd is alleen een
+        # extra controle/waarschuwing.
+        tijd_tot = None
+        if tijd_tot_ruw:
+            try:
+                tijd_tot = time.fromisoformat(tijd_tot_ruw)
+            except ValueError:
+                return _terug_naar_formulier("Vul een geldige eindtijd in, of laat 'm leeg.")
+            if tijd_tot <= tijd_vanaf:
+                return _terug_naar_formulier("De eindtijd moet na de begintijd liggen.")
         try:
             duur_minuten = int(duur_ruw)
         except ValueError:
@@ -3186,7 +3194,7 @@ def create_app(config: Config | None = None) -> Flask:
         ruwe_afspraken = [bezichtiging.serialiseer_afspraak(a) for a in afspraken]
         for a in afspraken:
             a["bel_nummer"] = bezichtiging.bel_nummer(a)
-        if afspraken[-1]["tijd_eind"] > tijd_tot.strftime("%H:%M"):
+        if tijd_tot is not None and afspraken[-1]["tijd_eind"] > tijd_tot.strftime("%H:%M"):
             flash(
                 f"Let op: dit past niet allemaal tussen {tijd_vanaf.strftime('%H:%M')} en "
                 f"{tijd_tot.strftime('%H:%M')} - de laatste bezichtiging eindigt om {afspraken[-1]['tijd_eind']}."
@@ -3249,7 +3257,7 @@ def create_app(config: Config | None = None) -> Flask:
             # De volledige, actuele lijst voor deze datum (dus incl. eerder al
             # bevestigde bezichtigingen als dit een aanvulling was) - niet
             # alleen de net toegevoegde afspraken.
-            volledige_lijst = bezichtiging.groepeer_per_datum(sheet.get_bezichtigingen()).get(datum_iso, afspraken)
+            volledige_lijst = bezichtiging.groepeer_actief_per_datum(sheet.get_bezichtigingen_rijk()).get(datum_iso, afspraken)
             overzicht = bezichtiging.bouw_overzichtsmail_beheerders(g.pand, volledige_lijst, datum)
             try:
                 verstuur_email(

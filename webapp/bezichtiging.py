@@ -218,6 +218,28 @@ def groepeer_per_datum(rijen: list[list[str]]) -> dict[str, list[dict]]:
     return dict(sorted(per_datum.items()))
 
 
+def groepeer_actief_per_datum(rijke_rijen: list[dict]) -> dict[str, list[dict]]:
+    """Als groepeer_per_datum(), maar op basis van de RIJKE rijen
+    (SheetClient.get_bezichtigingen_rijk()) en ZONDER afgezegde bezichtigingen.
+    Dit is de "actieve" lijst: wie zelf afzegde (rode knop) telt niet meer mee
+    als iemand die komt kijken en z'n tijdslot is weer vrij. Gebruikt voor de
+    beheerders-overzichtsmail, het inlichten van huurders én het aansluiten op
+    een bestaande lijst. Output identiek aan groepeer_per_datum (zelfde sleutels,
+    gesorteerd op datum en op tijd_start)."""
+    per_datum: dict[str, list[dict]] = {}
+    for b in rijke_rijen:
+        if b.get("reactie") == REACTIE_AFGEZEGD:
+            continue
+        per_datum.setdefault(b["datum"], []).append({
+            "tijd_start": b["tijd_start"], "tijd_eind": b["tijd_eind"], "kamer": b["kamer"],
+            "naam": b["naam"], "email": b["email"], "telefoon": b["telefoon"],
+            "bezichtiging": b["manier"], "bel_nummer": b["bel_nummer"],
+        })
+    for afspraken in per_datum.values():
+        afspraken.sort(key=lambda a: a["tijd_start"])
+    return dict(sorted(per_datum.items()))
+
+
 def duur_minuten_van(afspraak: dict) -> int:
     start = datetime.strptime(afspraak["tijd_start"], "%H:%M")
     eind = datetime.strptime(afspraak["tijd_eind"], "%H:%M")
