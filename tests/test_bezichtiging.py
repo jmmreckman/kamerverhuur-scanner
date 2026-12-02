@@ -8,8 +8,8 @@ import pytest
 
 from tests.test_aanbod_routes import VOLLEDIG_FORMULIER, _bouw_app_client, _fake_sheet_singleton
 from webapp.bezichtiging import (
-    bel_nummer, bereken_planning, bouw_bevestigingsmail, bouw_herinneringsmail,
-    parse_aanmelder, serialiseer_aanmelder, vind_dubbele_emails,
+    bel_nummer, bereken_planning, bouw_bevestigingsmail, bouw_bewoners_inlichten_mail,
+    bouw_herinneringsmail, parse_aanmelder, serialiseer_aanmelder, vind_dubbele_emails,
 )
 from kamerverhuur_scanner.models import Pand
 from datetime import date, time
@@ -162,6 +162,43 @@ def test_herinneringsmail_zonder_token_blijft_platte_tekst():
     mail = bouw_herinneringsmail(_mini_pand(), _mini_rijke_afspraak(), date(2026, 8, 1))
     assert mail["html"] is None
     assert "reply to this email" in mail["tekst"].lower()
+
+
+def test_bewoners_inlichten_mail_een_vertrekker_met_datum_toekomst():
+    mail = bouw_bewoners_inlichten_mail(
+        date(2099, 1, 9), "13:30", "14:30", 3, [{"naam": "Rafael", "vertrekdatum": "31-12-2026"}]
+    )
+    assert mail["onderwerp"] == "Heads-up: viewings in the house on 09-01-2099"
+    assert "Rafael will be moving out (as of 31-12-2026)" in mail["tekst"]
+    assert "on 09-01-2099 we have 3 viewings for their room, between 13:30 and 14:30" in mail["tekst"]
+    assert "Rafael's room" in mail["tekst"]
+    assert "today" not in mail["tekst"]  # toekomst -> datum, geen "today"
+    # geen kamernummer/beschikbaarheid in de tekst
+    assert "available" not in mail["tekst"].lower() and "room 1" not in mail["tekst"].lower()
+
+
+def test_bewoners_inlichten_mail_vandaag_en_een_viewing():
+    mail = bouw_bewoners_inlichten_mail(
+        date.today(), "09:00", "09:15", 1, [{"naam": "Jan Jansen", "vertrekdatum": None}]
+    )
+    assert mail["onderwerp"].endswith("today")
+    assert "Jan Jansen will be moving out, so today we have 1 viewing for their room" in mail["tekst"]
+
+
+def test_bewoners_inlichten_mail_meerdere_kamers():
+    mail = bouw_bewoners_inlichten_mail(
+        date.today(), "10:00", "11:00", 2,
+        [{"naam": "Rafael", "vertrekdatum": None}, {"naam": "Lisa", "vertrekdatum": "01-02-2027"}],
+    )
+    assert "Rafael and Lisa (as of 01-02-2027) will be moving out" in mail["tekst"]
+    assert "for their rooms" in mail["tekst"]
+    assert "Rafael's and Lisa's rooms" in mail["tekst"]
+
+
+def test_bewoners_inlichten_mail_zonder_naam_valt_terug():
+    mail = bouw_bewoners_inlichten_mail(date.today(), "09:00", "09:30", 1, [])
+    assert "one of the rooms" in mail["tekst"]
+    assert "the room in question" in mail["tekst"]
 
 
 # --- Routes ---
@@ -576,6 +613,35 @@ def test_herinnering_zonder_actieve_bezichtiging_geeft_melding(app_client, verst
     assert resp.status_code == 200
     assert "geen actieve bezichtigingen" in resp.get_data(as_text=True).lower()
     assert verstuurde_mails == []
+
+
+def test_bezichtigingen_overzicht_toont_huisgenoten_inlichten_knop(app_client):
+    _login(app_client)
+    _bevestig(app_client, "2026-08-01", ["2|Aspirant|a@example.com|+31611111111|In person||14:00|14:15"])
+    body = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen").get_data(as_text=True)
+    assert "Huisgenoten inlichten - 01-08-2026" in body
+
+
+def test_bewoners_inlichten_voorvult_mail_met_naam_vertrekkende_huurder(app_client):
+    _login(app_client)
+    # Kamer "2" wordt bewoond door Jan Jansen (huidige huurder, de vertrekker);
+    # we plannen een bezichtiging voor die kamer.
+    _bevestig(app_client, "2026-08-01", [
+        "2|Aspirant Een|een@example.com|+31611111111|In person||14:00|14:15",
+        "2|Aspirant Twee|twee@example.com|+31622222222|In person||14:15|14:30",
+    ])
+    resp = app_client.post(
+        "/pand/mahoniestraat/aanmeldingen/bezichtigingen/bewoners-inlichten",
+        data={"datum": "2026-08-01"}, follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    body = resp.get_data(as_text=True)
+    # Landt op het bewerkbare huishouden-mailscherm met voorgevulde tekst.
+    assert "Jan Jansen will be moving out" in body
+    assert "2 viewings for their room" in body
+    assert "14:00 and 14:30" in body
+    # geen kamernummer in de tekst
+    assert "room 2" not in body.lower()
 
 
 def test_bezichtigingen_verwijderen_maakt_tijdslot_weer_vrij(app_client):

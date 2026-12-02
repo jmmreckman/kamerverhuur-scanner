@@ -73,6 +73,22 @@
     {% endfor %}
   </div>
 </div>
+
+<div class="card">
+  <h2 style="font-size:1.05rem">Huisgenoten inlichten <span class="muted" style="font-weight:400">(ter info over de bezichtiging)</span></h2>
+  <p class="muted">Laat de huidige bewoners van het huis weten dat er die dag bezichtigingen zijn voor de kamer van de
+     vertrekkende huurder: tijdvak, aantal, en dat je in de gemeenschappelijke ruimtes rondloopt. Je komt op het
+     bewerkbare "mail het hele huishouden"-scherm, dus je kunt de tekst nog nalezen en de bewoners aanvinken vóór je
+     verstuurt.</p>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap">
+    {% for d in actieve_datums %}
+    <form method="post" action="{{ url_for('bewoners_inlichten', pand_slug=huidig_pand.slug) }}" style="margin:0">
+      <input type="hidden" name="datum" value="{{ d.iso }}">
+      <button class="btn btn-secondary" type="submit">Huisgenoten inlichten - {{ d.nl }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
 {% endif %}
 
 {% if afgezegd %}

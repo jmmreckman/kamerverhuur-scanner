@@ -3095,6 +3095,45 @@ def create_app(config: Config | None = None) -> Flask:
             url_for("huishouden_mailen", pand_slug=pand_slug, onderwerp=mail["onderwerp"], tekst=mail["tekst"])
         )
 
+    def _bewoners_inlichten_redirect(pand_slug: str, datum_iso: str, afspraken_op_datum: list[dict], tenants: list):
+        """Bouwt de voorgevulde 'huisgenoten inlichten'-mail (met de naam van de
+        vertrekkende huurder(s) van de bezichtigde kamer(s)) en stuurt door naar
+        het bewerkbare 'Mail het hele huishouden'-scherm."""
+        datum = date.fromisoformat(datum_iso)
+        tijd_vanaf = min(a["tijd_start"] for a in afspraken_op_datum)
+        tijd_tot = max(a["tijd_eind"] for a in afspraken_op_datum)
+        aantal = len(afspraken_op_datum)
+        # Unieke bezichtigde kamers in volgorde van eerste voorkomen -> huidige
+        # huurder (de vertrekker) van die kamer opzoeken voor naam + einddatum.
+        huidige_per_kamer = {}
+        for t in tenants:
+            if (t.naam or "").strip() and t.kamer not in huidige_per_kamer:
+                huidige_per_kamer[t.kamer] = t
+        vertrekkers = []
+        for kamer in dict.fromkeys(a["kamer"] for a in afspraken_op_datum):
+            t = huidige_per_kamer.get(kamer)
+            if t is not None:
+                vertrekkers.append({"naam": t.naam, "vertrekdatum": t.contract_einddatum})
+        mail = bezichtiging.bouw_bewoners_inlichten_mail(datum, tijd_vanaf, tijd_tot, aantal, vertrekkers)
+        return redirect(
+            url_for("huishouden_mailen", pand_slug=pand_slug, onderwerp=mail["onderwerp"], tekst=mail["tekst"])
+        )
+
+    @app.route("/pand/<pand_slug>/aanmeldingen/bezichtigingen/bewoners-inlichten", methods=["POST"])
+    @login_required
+    def bewoners_inlichten(pand_slug: str):
+        """Knop op de Ingeplande-bezichtigingen-pagina: licht de huidige bewoners
+        in over de bezichtigingen van een bepaalde dag (met de naam van de
+        vertrekkende huurder). Voert naar het bewerkbare huishouden-mailscherm."""
+        sheet = SheetClient(config, g.pand)
+        lijsten = bezichtiging.groepeer_actief_per_datum(sheet.get_bezichtigingen_rijk())
+        datum_iso = request.form.get("datum", "").strip()
+        afspraken = lijsten.get(datum_iso)
+        if not afspraken:
+            flash("Geen actieve bezichtigingen op die datum om de bewoners over in te lichten.")
+            return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        return _bewoners_inlichten_redirect(pand_slug, datum_iso, afspraken, sheet.get_tenants())
+
     @app.route("/pand/<pand_slug>/aanmeldingen/huurders-inlichten")
     @login_required
     def licht_huurders_in(pand_slug: str):

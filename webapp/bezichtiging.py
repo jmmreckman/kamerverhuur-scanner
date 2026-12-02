@@ -290,6 +290,87 @@ def bouw_huurders_inlichten_mail(datum: date, tijd_vanaf: str, tijd_tot: str) ->
     return {"onderwerp": onderwerp, "tekst": tekst}
 
 
+def _engels_opsomming(items: list[str]) -> str:
+    """["A"] -> "A"; ["A","B"] -> "A and B"; ["A","B","C"] -> "A, B and C"."""
+    items = [i for i in items if i]
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def bouw_bewoners_inlichten_mail(
+    datum: date, tijd_vanaf: str, tijd_tot: str, aantal: int, vertrekkers: list[dict],
+) -> dict[str, str]:
+    """De (Engelstalige) mail naar de HUIDIGE bewoners van het huis: er zijn
+    bezichtigingen voor de kamer(s) van de vertrekkende huurder(s). Noemt bewust
+    de NAAM van de vertrekker(s) (+ vertrekdatum indien bekend) - niet het
+    kamernummer - plus het tijdvak en het aantal bezichtigingen. Bedoeld als
+    voorgevulde tekst voor "Mail het hele huishouden" (bewerkbaar vóór verzenden).
+
+    `vertrekkers` is een lijst van {"naam": str, "vertrekdatum": str|None}, één
+    per vertrekkende kamer, in volgorde. "today" alleen als `datum` echt vandaag
+    is; anders de datum. Lukt het niet een naam te vinden (kamer staat leeg),
+    dan valt de tekst terug op een neutrale formulering zonder naam."""
+    vandaag = datum == date.today()
+    wanneer = "today" if vandaag else f"on {datum.strftime('%d-%m-%Y')}"
+    viewing_woord = "viewing" if aantal == 1 else "viewings"
+
+    geldig = [v for v in vertrekkers if (v.get("naam") or "").strip()]
+
+    def _schone_datum(v: dict) -> str | None:
+        vd = (v.get("vertrekdatum") or "").strip()
+        if vd and vd.lower() not in ("onbepaalde tijd", "onbepaald", "n.v.t.", "nvt"):
+            return vd
+        return None
+
+    if geldig:
+        namen_bezit = _engels_opsomming([f"{v['naam'].strip()}'s" for v in geldig])
+        if len(geldig) == 1:
+            naam = geldig[0]["naam"].strip()
+            vd = _schone_datum(geldig[0])
+            # Enkelvoud: datum netjes ná "will be moving out".
+            intro = f"{naam} will be moving out (as of {vd})" if vd else f"{naam} will be moving out"
+            hun_kamer = "their room"
+            kamer_bezit = f"{namen_bezit} room"
+        else:
+            # Meervoud: datum (indien bekend) inline achter elke naam.
+            delen = []
+            for v in geldig:
+                naam = v["naam"].strip()
+                vd = _schone_datum(v)
+                delen.append(f"{naam} (as of {vd})" if vd else naam)
+            intro = f"{_engels_opsomming(delen)} will be moving out"
+            hun_kamer = "their rooms"
+            kamer_bezit = f"{namen_bezit} rooms"
+        zin1 = (
+            f"Just a quick heads-up: {intro}, so {wanneer} we have {aantal} {viewing_woord} "
+            f"for {hun_kamer}, between {tijd_vanaf} and {tijd_tot}."
+        )
+    else:
+        kamer_bezit = "the room in question"
+        zin1 = (
+            f"Just a quick heads-up: {wanneer} we have {aantal} {viewing_woord} for one of "
+            f"the rooms, between {tijd_vanaf} and {tijd_tot}."
+        )
+
+    onderwerp = (
+        "Heads-up: viewings in the house today" if vandaag
+        else f"Heads-up: viewings in the house on {datum.strftime('%d-%m-%Y')}"
+    )
+    tekst = (
+        "Hi all,\n\n"
+        f"{zin1}\n\n"
+        "There's nothing you need to do, and we won't come into your rooms. You're welcome "
+        "to say hello if you're home, but no need to. We just wanted to let you know that "
+        f"I'll be around between {tijd_vanaf} and {tijd_tot}, and that we and the visitor(s) "
+        f"will be in the shared/common areas and {kamer_bezit} during that time.\n\n"
+        "Thanks for your understanding!\nSteenhub"
+    )
+    return {"onderwerp": onderwerp, "tekst": tekst}
+
+
 def groepeer_per_datum(rijen: list[list[str]]) -> dict[str, list[dict]]:
     """Groepeert de rauwe rijen uit SheetClient.get_bezichtigingen() per datum
     (ISO-notatie, "jjjj-mm-dd"), oplopend gesorteerd - zowel de datums
