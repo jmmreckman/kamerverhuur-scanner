@@ -90,10 +90,23 @@ module). **Fase 1 is de grootste winst en het laagste risico.**
 ## Status / volgende stap
 
 - [x] Login-haalbaarheid onderzocht — ziet er goed uit (zie boven).
+- [x] **Chromium op de VPS (2-12-2026):** eigen image `Dockerfile.kamernet`
+      (python:3.12-slim + `libatomic1` + `playwright==1.65.3` + alleen de headless
+      Chromium-shell; 1.49 kende Debian trixie niet). Compose-service `kamernet` in
+      profiel `kamernet` (start niet vanzelf, Actions-deploy bouwt 'm niet),
+      `mem_limit 700m`, `shm_size 256m`. Een run duurt ~25 s en daarna is het geheugen weer vrij.
+- [x] `scripts/kamernet_login_test.py` + **rooktest geslaagd vanaf de VPS**: de
+      "Inloggen"-knop (een `button`, geen link) leidt naar
+      `id.kamernet.nl/nl/login?authRequestID=…&target=tenant`; formulier `#email`/`#password`
+      aanwezig. Valkuilen: de kale login-URL geeft `/bad-request` (geen authRequestID), en
+      `wait_for_url` moet `wait_until="domcontentloaded"` hebben (het load-event komt niet door reCAPTCHA).
 - [ ] Gebruiker maakt nieuw Kamernet-account (e-mail+wachtwoord, `info@steenhub.nl`).
-- [ ] Creds in `app.env` op de VPS.
-- [ ] `scripts/kamernet_login_test.py`: logt in, rapporteert "gelukt / verificatie
-      gevraagd / X reacties gevonden" + screenshot. Eén keer draaien op de VPS.
+- [ ] `KAMERNET_EMAIL` / `KAMERNET_PASSWORD` in `deploy/app.env` op de VPS.
+- [ ] Echte inlogtest: `cd deploy && docker compose --profile kamernet build kamernet &&
+      docker compose --profile kamernet run --rm kamernet` → GELUKT / VERIFICATIE GEVRAAGD /
+      FOUT + screenshot in `deploy/data/kamernet/`; sessie-cookies in `data/kamernet/sessie.json`.
+      Let op: de flow staat op `target=tenant`; checken of een verhuurder daarna bij de eigen
+      advertenties/reacties komt.
 - [ ] Op basis daarvan Fase 1 bouwen (inlezen + filter-overzicht).
 
 ## Context: wat er vandaag al LIVE ging (los van Kamernet)

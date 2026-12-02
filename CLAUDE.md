@@ -332,6 +332,8 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   e-mail+wachtwoord, onzichtbare reCAPTCHA blokkeerde een geautomatiseerde poging niet. Nieuw,
   schoon Kamernet-account (e-mail+wachtwoord, `info@steenhub.nl`). **Bewust géén AI/tokens** —
   puur filters die de gebruiker instelt. Draait op de VPS (Chromium-beschikbaarheid checken).
+  Chromium draait in een eigen service `kamernet` (`Dockerfile.kamernet`, compose-profiel
+  `kamernet`, op afroep). Inlog-rooktest vanaf de VPS geslaagd (dec 2026).
   Volledig plan + bevindingen: **`docs/kamernet-plan.md`**.
 
 ### kansen.steenhub.nl (`kansen_site/`, package `rotterdam_scanner/`)

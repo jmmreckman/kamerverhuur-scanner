@@ -75,6 +75,26 @@ services:
       - ./data:/app/data
     command: ["python3", "-m", "scripts.verwarming_check"]
 
+  # Kamernet-koppeling (headless Chromium via Playwright), eigen image omdat
+  # Chromium groot is. Staat in profiel 'kamernet': start NIET vanzelf mee met
+  # 'up -d' en wordt niet door de Actions-deploy gebouwd. Op afroep draaien:
+  #   docker compose --profile kamernet build kamernet
+  #   docker compose --profile kamernet run --rm kamernet
+  # Inloggegevens: KAMERNET_EMAIL / KAMERNET_PASSWORD in app.env. Sessie +
+  # screenshots in ./data/kamernet/. Zie docs/kamernet-plan.md.
+  kamernet:
+    build:
+      context: ..
+      dockerfile: Dockerfile.kamernet
+    profiles: ["kamernet"]
+    env_file:
+      - ./app.env
+    volumes:
+      - ./data:/app/data
+    shm_size: "256m"
+    mem_limit: 700m
+    command: ["python3", "-m", "scripts.kamernet_login_test"]
+
   # Los, ander project (gewicht-tracker, https://gewicht.steenhub.nl) dat
   # meelift op dezelfde VPS/Caddy - geen relatie met de kamerverhuur-app
   # verder dan gedeelde hosting. Code + Dockerfile staan op een aparte
