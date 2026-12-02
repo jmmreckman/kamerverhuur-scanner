@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from . import mail_voorkeuren, state, winst
-from .bunq_client import BunqClient
+from .bunq_client import BunqClient, BunqClientError
 from .config import Config
 from .mailer import MailError, verstuur_email
 from .matcher import (

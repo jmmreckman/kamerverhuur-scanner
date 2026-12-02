@@ -44,16 +44,15 @@ webhook naar de VPS). Heeft Bold **Elite** op (vrijwel) alle kamerverhuur-sloten
 |---|---|---|---|
 | **steenhub.nl** (hoofd-app) | `webapp/` | `claude/student-housing-rent-tracker-u2fb2f` | Huurdersadministratie: betalingen-check (bunq), huurcontracten, documenten, tekenportaal, aanbod/aanmeldingen, bezichtigingen, winstberekening, pandkiezer. |
 | **kansen.steenhub.nl** | `kansen_site/` | `claude/rotterdam-property-scraper-impfg0` | Funda/woning-scanner + interactieve **rekentool** per woning (investeringsberekening, rente/ICR, "aan te tonen eigen middelen"), rentegrafiek, mailvoorkeuren. |
-| **gewicht.steenhub.nl** | ? | vermoedelijk `claude/weight-tracking-portal-x3phgn` | Gewicht-tracking. **Details onbekend — zit in een andere chat; aanvullen.** |
-| **opdracht.steenhub.nl** | ? | vermoedelijk `claude/teacher-communication-system-7kWkk` of `claude/student-worksheet-portal-o9IYt` | Onbekend (opdrachten/onderwijs?). **Aanvullen vanuit die chat.** |
-| **rommel.steenhub.nl** | ? | ? | Onbekend — zit in een andere chat. **Aanvullen.** |
+| **gewicht.steenhub.nl** | (andere branch) | `claude/weight-tracking-portal-x3phgn` | Gewicht-tracking. Compose-service `weight-tracker` in `deploy/docker-compose.yml`, gebouwd vanaf die branch als remote git-context. |
+| **opdracht.steenhub.nl** | `/opt/opdracht` (eigen repo `jmmreckman/opdracht`) | `claude/opdracht-steenhub-platform-kam5l2` | Opdrachten-platform. Eigen compose-project in `/opt/opdracht`, niet in deze repo. |
+| **rommel.steenhub.nl** | `/opt/rommel-sorteren` (eigen repo `jmmreckman/rommel-sorteren`) | `main` | Rommel sorteren. Eigen compose-project in `/opt/rommel-sorteren`, niet in deze repo. |
 
 Andere remote branches gezien: `claude/funda-scraper-script-ovafC` (vroege
 funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 
-> De gewicht/opdracht/rommel-mapping hierboven is een **vermoeden op basis van
-> branchnamen**, niet bevestigd. Bevestig per subdomein welke branch/map erbij hoort
-> en werk de tabel bij.
+> Mapping bevestigd op de VPS (2-12-2026) via Caddyfile + container-labels. Ook in
+> `deploy/docker-compose.yml`: `apify-dagelijks`/`apify-wekelijks`.
 
 **Deze CLAUDE.md staat idealiter op beide actieve deploy-branches** (student-housing
 én rotterdam-property-scraper), zodat hij laadt ongeacht welke app in bewerking is.
