@@ -12,6 +12,11 @@
 > chat of een privé-document, niet in de repo. Hieronder staan alleen technische
 > projectkennis en algemene (openbare) domeinregels.
 
+> **Draai je op de VPS (`/opt/kamerverhuur-scanner`, remote-control-sessie)?** Lees dan
+> eerst **`docs/overdracht-vps-sessie.md`** — dat is de overdracht met de deploy-/VPS-
+> realiteit (o.a.: de auto-deploy doet `git reset --hard` op deze map, dus altijd
+> committen+pushen) en de startchecklist. Daarna dit bestand, dan `docs/kamernet-plan.md`.
+
 ---
 
 ## 1. Wat is dit
