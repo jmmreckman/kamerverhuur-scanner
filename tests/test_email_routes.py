@@ -155,7 +155,7 @@ def test_verzonden_badge_ontbreekt_voor_versturen(app_client, tmp_path):
     _seed_cache(tmp_path)
     resp = app_client.get("/pand/mahoniestraat/betalingen")
     assert "stuur herinnering" in resp.get_data(as_text=True).lower()  # de knop zelf staat er wel
-    assert "verzonden" not in resp.get_data(as_text=True).lower()
+    assert 'title="verzonden op' not in resp.get_data(as_text=True).lower()  # de badge zelf
 
 
 def test_verzonden_badge_verschijnt_pas_na_geslaagd_versturen(app_client, verstuurde_mails, tmp_path):
@@ -165,7 +165,7 @@ def test_verzonden_badge_verschijnt_pas_na_geslaagd_versturen(app_client, verstu
         data={"onderwerp": "Test onderwerp", "tekst": "Test tekst"},
     )
     resp = app_client.get("/pand/mahoniestraat/betalingen")
-    assert "verzonden" in resp.get_data(as_text=True).lower()
+    assert 'title="verzonden op' in resp.get_data(as_text=True).lower()  # de badge zelf
 
 
 def test_verzonden_badge_blijft_weg_bij_mailerror(app_client, monkeypatch, tmp_path):
@@ -182,4 +182,4 @@ def test_verzonden_badge_blijft_weg_bij_mailerror(app_client, monkeypatch, tmp_p
     )
     resp = app_client.get("/pand/mahoniestraat/betalingen")
     # alleen daadwerkelijk verstuurde mails (niet alleen een klik op de knop) mogen het vinkje geven
-    assert "verzonden" not in resp.get_data(as_text=True).lower()
+    assert 'title="verzonden op' not in resp.get_data(as_text=True).lower()  # de badge zelf

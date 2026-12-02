@@ -176,7 +176,7 @@ def _pand() -> Pand:
     return Pand(
         slug="mahoniestraat", naam="Mahoniestraat 15", google_sheet_id="x",
         google_sheet_worksheet="Huurders", history_worksheet="Historie",
-        bunq_rekening_iban="NL91ABNA0417164300",
+        bunq_rekening_iban="NL12BUNQ2012345678",
     )
 
 

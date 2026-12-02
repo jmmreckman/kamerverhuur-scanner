@@ -63,6 +63,13 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 
 - Push naar een deploy-branch → **GitHub Actions** (`.github/workflows/deploy.yml`)
   SSH't naar de VPS en rolt via `docker compose` uit naar het bijbehorende subdomein.
+- **Testpoort (dec 2026):** de workflow draait eerst job `test` (Python 3.12 +
+  `requirements.txt` + `pytest`) op GitHub; pas als die groen is volgt `deploy`. Rode
+  tests = géén uitrol (VPS blijft op de vorige versie). Houd de suite dus groen.
+- **Tests op de VPS zelf** (nooit in de live container, nooit read-only mount — sqlite):
+  `docker run --rm -m 700m -v "$PWD":/src:ro deploy-app sh -c "cp -r /src /tmp/w && cd /tmp/w && pip install -q pytest && python -m pytest -q"`.
+- **Pushen vanaf de VPS:** deploy key (schrijfrechten) via ssh-alias `github-kamerverhuur`,
+  alleen als push-URL van `origin`; fetch blijft https (de Actions-deploy merkt niets).
 - De Dockerfile installeert `requirements.txt`. Nieuwe runtime-dependency → in
   `requirements.txt` zetten.
 - Secrets staan als VPS-env (`fundazoeker.env` / `app.env`) en als **GitHub Actions

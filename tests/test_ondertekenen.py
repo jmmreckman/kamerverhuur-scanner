@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from kamerverhuur_scanner.models import Pand, Verhuurder
-from webapp import ondertekenen
+from webapp import handtekening, ondertekenen
 
 
 def _pand(**overrides) -> Pand:
@@ -327,7 +327,7 @@ def test_handtekening_base64_uit_data_url_ongeldige_base64_geeft_none():
 
 
 def test_handtekening_base64_uit_data_url_te_groot_geeft_none():
-    groot_payload = base64.b64encode(b"x" * (ondertekenen._MAX_HANDTEKENING_BYTES + 1)).decode()
+    groot_payload = base64.b64encode(b"x" * (handtekening._MAX_HANDTEKENING_BYTES + 1)).decode()
     assert ondertekenen.handtekening_base64_uit_data_url("data:image/png;base64," + groot_payload) is None
 
 

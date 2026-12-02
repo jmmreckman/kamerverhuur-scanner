@@ -43,6 +43,18 @@ class FakeSheetClient:
     def get_bezichtigingen_met_rijnummer(self):
         return list(enumerate(self.get_bezichtigingen(), start=2))
 
+    def get_bezichtigingen_rijk(self):
+        return [
+            {
+                "id": idx, "datum": datum_iso, "tijd_start": a["tijd_start"], "tijd_eind": a["tijd_eind"],
+                "kamer": a["kamer"], "naam": a["naam"], "email": a["email"], "telefoon": a["telefoon"],
+                "manier": a["bezichtiging"], "bel_nummer": a["bel_nummer"], "bevestigd_op": "10-07-2026 12:00",
+                "token": a.get("token") or "", "reactie": a.get("reactie") or "",
+                "reactie_op": a.get("reactie_op") or "",
+            }
+            for idx, (datum_iso, a) in enumerate(self.bezichtigingen, start=2)
+        ]
+
     def verwijder_bezichtiging(self, rijnummer):
         del self.bezichtigingen[rijnummer - 2]
 

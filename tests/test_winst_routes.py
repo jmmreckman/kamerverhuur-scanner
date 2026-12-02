@@ -51,7 +51,7 @@ def opzet(tmp_path, monkeypatch):
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
          "bunq_rekening_iban": "NL81BUNQ2163127125", "onderhoud_reserve_per_maand": "60.00"},
         {"slug": "baumannlaan", "naam": "Burgemeester Baumannlaan 70b", "google_sheet_id": "fake2",
-         "bunq_rekening_iban": "NL00OTHER0000000000"},
+         "bunq_rekening_iban": "NL12BUNQ2012345678"},
     ]))
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
@@ -149,7 +149,7 @@ def test_pandkiezer_toont_totaal_overzicht_knop(opzet):
     client, _config = opzet
     resp = client.get("/")
     body = resp.get_data(as_text=True)
-    assert "Totaal overzicht" in body
+    # sinds 4d69a7f geen aparte landingsknop meer: het Huuroverzicht-menu wijst naar het totaaloverzicht
     assert "/winst-overzicht" in body
 
 

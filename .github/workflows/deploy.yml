@@ -7,7 +7,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Eerst de testsuite: faalt er iets, dan wordt er NIET uitgerold (de VPS blijft
+  # de vorige werkende versie draaien). Draait op GitHub, niet op de 2 GB-VPS.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"  # zelfde als het Docker-image (python:3.12-slim)
+          cache: pip
+      - name: Dependencies installeren
+        run: pip install -r requirements.txt pytest
+      - name: Tests draaien
+        run: python -m pytest -q
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Deploy via SSH

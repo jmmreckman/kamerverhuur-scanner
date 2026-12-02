@@ -280,13 +280,13 @@ def test_apply_form_volledig_ingevuld_slaagt(app_client):
 def test_apply_niet_student_kamer_toont_is_student_vraag(app_client):
     resp = app_client.get("/aanbod/mahoniestraat/5/apply")
     assert resp.status_code == 200
-    assert b"Are you a student?" in resp.data
+    assert b'name="is_student"' in resp.data
 
 
 def test_apply_student_verplichte_kamer_toont_geen_is_student_vraag(app_client):
     resp = app_client.get("/aanbod/mahoniestraat/1/apply")
     assert resp.status_code == 200
-    assert b"Are you a student?" not in resp.data
+    assert b'name="is_student"' not in resp.data  # het veld zelf (de tekst staat ook in een JS-commentaar)
 
 
 def test_apply_niet_student_zonder_studievelden_en_bewijs_slaagt(app_client):
