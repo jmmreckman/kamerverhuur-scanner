@@ -315,6 +315,13 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   zetten op "Aanbod beheren" naast "deze kamer is te huur"; `_publiek_zichtbaar()` = beschikbaar óf
   aanbod_verhuurd. Zo oogt het aanbod voller. `ads.py` = advertentietekst-generator (geen
   Kamernet-API voor particulieren).
+- **Kamernet-reacties in Steenhub (gepland, dec 2026):** reacties op Kamernet-advertenties
+  uitlezen/filteren (en later beantwoorden/adverteren) via **Playwright-login als de gebruiker
+  zelf** (geen API, geen scraping van derden). Login-onderzoek gedaan: `id.kamernet.nl/nl/login`,
+  e-mail+wachtwoord, onzichtbare reCAPTCHA blokkeerde een geautomatiseerde poging niet. Nieuw,
+  schoon Kamernet-account (e-mail+wachtwoord, `info@steenhub.nl`). **Bewust géén AI/tokens** —
+  puur filters die de gebruiker instelt. Draait op de VPS (Chromium-beschikbaarheid checken).
+  Volledig plan + bevindingen: **`docs/kamernet-plan.md`**.
 
 ### kansen.steenhub.nl (`kansen_site/`, package `rotterdam_scanner/`)
 - `rotterdam_scanner/investering.py` — **rekentool-model** (`bereken_rekentool`,
