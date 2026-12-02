@@ -561,7 +561,7 @@ def test_herinnering_sturen_alleen_naar_actieve_bezichtigers(app_client, verstuu
     assert [m["aan"] for m in verstuurde_mails] == ["jane@example.com"]
     jane = verstuurde_mails[0]
     assert "reminder" in jane["onderwerp"].lower()
-    assert jane["bcc"] == []
+    assert jane["bcc"] == ["jmmreckman@gmail.com"]  # beheerder krijgt een kopie
     # rode afzeg-knop/link in HTML + platte tekst, geen groene bevestig-knop
     assert "/afzeggen" in jane["html"] and "/afzeggen" in jane["tekst"]
     assert "#d73027" in jane["html"] and "#1a9850" not in jane["html"]

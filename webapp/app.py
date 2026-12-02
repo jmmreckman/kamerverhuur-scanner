@@ -2683,6 +2683,9 @@ def create_app(config: Config | None = None) -> Flask:
         if not actief:
             flash("Geen actieve bezichtigingen op die datum - geen herinnering verstuurd.")
             return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        # BCC naar de beheerder(s), zodat je zelf een kopie krijgt van elke
+        # verstuurde herinnering - net als bij de bevestigingsmail.
+        beheerder_bcc = _ontvangers(g.pand.slug, "bezichtigingen", config.email_bcc_beheerder or config.email_bcc)
         verstuurd = 0
         mislukt = []
         for b in actief:
@@ -2694,7 +2697,7 @@ def create_app(config: Config | None = None) -> Flask:
                 )
             mail = bezichtiging.bouw_herinneringsmail(g.pand, b, datum, afzeg_url)
             try:
-                verstuur_email(config, b["email"], mail["onderwerp"], mail["tekst"], bcc=[], html=mail.get("html"))
+                verstuur_email(config, b["email"], mail["onderwerp"], mail["tekst"], bcc=beheerder_bcc, html=mail.get("html"))
                 verstuurd += 1
             except MailError:
                 app.logger.exception("Herinneringsmail bezichtiging mislukt voor %s.", b["email"])
