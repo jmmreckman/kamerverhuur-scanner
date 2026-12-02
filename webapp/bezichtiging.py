@@ -181,6 +181,96 @@ def _bevestigingsmail_html(
     )
 
 
+def bouw_herinneringsmail(
+    pand: Pand, afspraak: dict, datum: date, afzeg_url: str | None = None,
+) -> dict[str, str | None]:
+    """Korte, vriendelijke HERINNERING vlak vóór de bezichtiging naar de
+    aanmelder. Dit is bewust GEEN nieuwe bevestigingsvraag (die is bij het
+    inplannen al gesteld), maar een reminder met tijd/plaats en - als er een
+    afzeg-token is - één duidelijke, laagdrempelige rode knop om alsnog af te
+    zeggen als het toch niet lukt. Zo hoeft de verhuurder niet dubbel om
+    bevestiging te vragen, terwijl afzeggen heel makkelijk blijft (minder
+    no-shows, tijdslot komt vrij). Hergebruikt dezelfde afzeg-link/-token als de
+    bevestigingsmail; wie afzegt zakt uit het actieve overzicht (zie app.py).
+
+    Verwacht een "rijke" afspraak-dict (SheetClient.get_bezichtigingen_rijk):
+    sleutels `naam`, `kamer`, `manier`, `bel_nummer`, `tijd_start`, `tijd_eind`."""
+    adres = f"{pand.naam}, {pand.plaats}" if pand.plaats else pand.naam
+    manier = (
+        f"a video call - we'll call you at {afspraak['bel_nummer']}"
+        if afspraak.get("manier") == "Video call"
+        else f"an in-person viewing at {adres}"
+    )
+    wanneer = "today" if datum == date.today() else f"on {datum.strftime('%d-%m-%Y')}"
+    onderwerp = f"Reminder: your viewing {wanneer} for room {afspraak['kamer']}, {pand.naam}"
+    tekst = (
+        f"Dear {afspraak['naam']},\n\n"
+        f"Just a quick reminder of your viewing {wanneer}:\n\n"
+        f"Date: {datum.strftime('%d-%m-%Y')}\n"
+        f"Time: {afspraak['tijd_start']} - {afspraak['tijd_eind']}\n"
+        f"How: {manier}\n\n"
+        "We're looking forward to seeing you!\n\n"
+    )
+    html = None
+    if afzeg_url:
+        tekst += (
+            "Can't make it after all? No problem - please let us know so we can give "
+            "the slot to someone else:\n\n"
+            f"  CANCEL my viewing: {afzeg_url}\n\n"
+            "(Still coming? Then you don't need to do anything.)\n\n"
+            "Kind regards,\nSteenhub"
+        )
+        html = _herinneringsmail_html(pand, afspraak, datum, manier, wanneer, afzeg_url)
+    else:
+        tekst += (
+            "Can't make it after all? Just reply to this email and we'll free up the slot.\n\n"
+            "Kind regards,\nSteenhub"
+        )
+    return {"onderwerp": onderwerp, "tekst": tekst, "html": html}
+
+
+def _herinneringsmail_html(
+    pand: Pand, afspraak: dict, datum: date, manier: str, wanneer: str, afzeg_url: str,
+) -> str:
+    """HTML-variant van de herinneringsmail: tijd/plaats + één prominente rode
+    "afzeggen"-knop (geen groene bevestigknop - we vragen bewust niet opnieuw om
+    bevestiging). Simpele inline-opmaak, net als de bevestigingsmail."""
+    from markupsafe import escape
+
+    naam = escape(afspraak["naam"])
+    kamer = escape(afspraak["kamer"])
+    pandnaam = escape(pand.naam)
+    tijd = f"{escape(afspraak['tijd_start'])} - {escape(afspraak['tijd_eind'])}"
+    datum_str = datum.strftime("%d-%m-%Y")
+    manier_html = escape(manier)
+    wanneer_html = escape(wanneer)
+    knop = (
+        "display:inline-block;padding:14px 26px;margin:6px 0;border-radius:8px;"
+        "font-weight:700;font-size:16px;text-decoration:none;color:#ffffff;"
+    )
+    return (
+        '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1a1a1a;'
+        'max-width:520px;margin:0 auto;line-height:1.5">'
+        f"<p>Dear {naam},</p>"
+        f"<p>Just a quick reminder of your viewing <strong>{wanneer_html}</strong> for "
+        f"<strong>room {kamer}</strong> at <strong>{pandnaam}</strong>:</p>"
+        '<table style="border-collapse:collapse;margin:0 0 20px">'
+        f'<tr><td style="padding:2px 10px 2px 0;color:#666">Date</td><td><strong>{datum_str}</strong></td></tr>'
+        f'<tr><td style="padding:2px 10px 2px 0;color:#666">Time</td><td><strong>{tijd}</strong></td></tr>'
+        f'<tr><td style="padding:2px 10px 2px 0;color:#666">How</td><td>{manier_html}</td></tr>'
+        "</table>"
+        "<p>We're looking forward to seeing you!</p>"
+        '<p style="margin:18px 0 8px;color:#666">Can\'t make it after all? No problem - '
+        "just let us know so we can give the slot to someone else:</p>"
+        f'<p style="margin:0 0 18px"><a href="{afzeg_url}" '
+        f'style="{knop}background:#d73027">&#10007;&nbsp; I can\'t make it - cancel my viewing</a></p>'
+        '<p style="color:#666;font-size:13px">Still coming? Great - you don\'t need to do '
+        "anything, just show up at the time above.</p>"
+        "<p>Kind regards,<br>Steenhub</p>"
+        "</div>"
+    )
+
+
 def bouw_huurders_inlichten_mail(datum: date, tijd_vanaf: str, tijd_tot: str) -> dict[str, str]:
     """De (Engelstalige) mail naar de huidige huurders om ze op de hoogte te
     stellen van een ingeplande bezichtiging - ze hoeven zelf niets te doen,

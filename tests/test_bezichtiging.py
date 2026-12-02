@@ -8,8 +8,8 @@ import pytest
 
 from tests.test_aanbod_routes import VOLLEDIG_FORMULIER, _bouw_app_client, _fake_sheet_singleton
 from webapp.bezichtiging import (
-    bel_nummer, bereken_planning, bouw_bevestigingsmail, parse_aanmelder,
-    serialiseer_aanmelder, vind_dubbele_emails,
+    bel_nummer, bereken_planning, bouw_bevestigingsmail, bouw_herinneringsmail,
+    parse_aanmelder, serialiseer_aanmelder, vind_dubbele_emails,
 )
 from kamerverhuur_scanner.models import Pand
 from datetime import date, time
@@ -134,6 +134,34 @@ def test_bevestigingsmail_met_urls_heeft_groene_en_rode_knop():
     assert "#1a9850" in mail["html"] and "#d73027" in mail["html"]
     # platte-tekst terugval heeft dezelfde twee links
     assert "https://steenhub.nl/ja" in mail["tekst"] and "https://steenhub.nl/nee" in mail["tekst"]
+
+
+def _mini_rijke_afspraak():
+    # Zoals SheetClient.get_bezichtigingen_rijk() ze teruggeeft (let op: "manier"
+    # i.p.v. "bezichtiging", en bel_nummer is al voorberekend).
+    return {
+        "kamer": "1", "naam": "Jane", "email": "j@x.nl", "manier": "In person",
+        "bel_nummer": "0612345678", "tijd_start": "14:00", "tijd_eind": "14:15",
+    }
+
+
+def test_herinneringsmail_met_afzeg_url_heeft_alleen_rode_knop():
+    mail = bouw_herinneringsmail(
+        _mini_pand(), _mini_rijke_afspraak(), date(2026, 8, 1), "https://steenhub.nl/nee"
+    )
+    assert mail["html"]
+    assert "https://steenhub.nl/nee" in mail["html"] and "https://steenhub.nl/nee" in mail["tekst"]
+    assert "#d73027" in mail["html"]       # rode afzeg-knop aanwezig
+    assert "#1a9850" not in mail["html"]   # bewust GEEN groene bevestig-knop (niet dubbel vragen)
+    assert "reminder" in mail["onderwerp"].lower()
+    assert "14:00 - 14:15" in mail["tekst"]
+    assert "cancel" in mail["html"].lower()
+
+
+def test_herinneringsmail_zonder_token_blijft_platte_tekst():
+    mail = bouw_herinneringsmail(_mini_pand(), _mini_rijke_afspraak(), date(2026, 8, 1))
+    assert mail["html"] is None
+    assert "reply to this email" in mail["tekst"].lower()
 
 
 # --- Routes ---
@@ -500,6 +528,54 @@ def test_bezichtigingen_overzicht_leeg(app_client):
     resp = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
     assert resp.status_code == 200
     assert "nog geen bezichtigingen" in resp.get_data(as_text=True).lower()
+
+
+def test_bezichtigingen_overzicht_toont_herinnering_knop_per_datum(app_client):
+    _login(app_client)
+    _dien_aanmelding_in(app_client, naam="Jane Doe", email="jane@example.com")
+    _bevestig(app_client, "2026-08-01", ["1|Jane Doe|jane@example.com|+31612345678|In person||14:00|14:15"])
+    body = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen").get_data(as_text=True)
+    assert "Herinnering sturen - 01-08-2026 (1)" in body
+
+
+def test_herinnering_sturen_alleen_naar_actieve_bezichtigers(app_client, verstuurde_mails):
+    _login(app_client)
+    _dien_aanmelding_in(app_client, naam="Jane Doe", email="jane@example.com")
+    _dien_aanmelding_in(app_client, naam="John Smith", email="john@example.com")
+    _bevestig(app_client, "2026-08-01", [
+        "1|Jane Doe|jane@example.com|+31612345678|In person||14:00|14:15",
+        "1|John Smith|john@example.com|+31611111111|In person||14:15|14:30",
+    ])
+    # John zegt af -> krijgt GEEN herinnering meer.
+    tok = _tokens_van()
+    app_client.get(f"/pand/mahoniestraat/bezichtiging/{tok['John Smith']}/afzeggen")
+
+    verstuurde_mails.clear()
+    resp = app_client.post(
+        "/pand/mahoniestraat/aanmeldingen/bezichtigingen/herinnering",
+        data={"datum": "2026-08-01"}, follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "verstuurd naar 1" in resp.get_data(as_text=True).lower()
+
+    assert [m["aan"] for m in verstuurde_mails] == ["jane@example.com"]
+    jane = verstuurde_mails[0]
+    assert "reminder" in jane["onderwerp"].lower()
+    assert jane["bcc"] == []
+    # rode afzeg-knop/link in HTML + platte tekst, geen groene bevestig-knop
+    assert "/afzeggen" in jane["html"] and "/afzeggen" in jane["tekst"]
+    assert "#d73027" in jane["html"] and "#1a9850" not in jane["html"]
+
+
+def test_herinnering_zonder_actieve_bezichtiging_geeft_melding(app_client, verstuurde_mails):
+    _login(app_client)
+    resp = app_client.post(
+        "/pand/mahoniestraat/aanmeldingen/bezichtigingen/herinnering",
+        data={"datum": "2026-08-01"}, follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "geen actieve bezichtigingen" in resp.get_data(as_text=True).lower()
+    assert verstuurde_mails == []
 
 
 def test_bezichtigingen_verwijderen_maakt_tijdslot_weer_vrij(app_client):

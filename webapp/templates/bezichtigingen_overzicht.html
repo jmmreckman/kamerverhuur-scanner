@@ -55,6 +55,26 @@
   {% endif %}
 </div>
 
+{% if actieve_datums %}
+<div class="card">
+  <h2 style="font-size:1.05rem">Herinnering sturen <span class="muted" style="font-weight:400">(met duidelijke afzegknop)</span></h2>
+  <p class="muted">Stuur vlak vóór de bezichtiging een korte herinnering naar iedereen die op die dag nog ingepland
+     staat (afgezegden krijgen niets). Het is géén nieuwe bevestigingsvraag - alleen een reminder met één duidelijke
+     rode knop <em>"afzeggen"</em>, zodat wie toch niet kan dat makkelijk doorgeeft en z'n tijdslot vrijkomt.</p>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap">
+    {% for d in actieve_datums %}
+    <form method="post" action="{{ url_for('bezichtiging_herinnering', pand_slug=huidig_pand.slug) }}" style="margin:0">
+      <input type="hidden" name="datum" value="{{ d.iso }}">
+      <button class="btn js-busy" type="submit"
+              onclick="return confirm('Herinnering met afzegknop sturen naar de {{ d.aantal }} ingeplande bezichtiger(s) van {{ d.nl }}?')">
+        Herinnering sturen - {{ d.nl }} ({{ d.aantal }})
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
 {% if afgezegd %}
 <div class="card">
   <h2 style="font-size:1.05rem">Afgezegd <span class="muted" style="font-weight:400">(geen interesse meer - via de rode knop)</span></h2>

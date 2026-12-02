@@ -2596,8 +2596,20 @@ def create_app(config: Config | None = None) -> Flask:
         # overzicht, maar blijft - apart getoond - wél in de lijst staan.
         actief = [b for b in alle if b["reactie"] != bezichtiging.REACTIE_AFGEZEGD]
         afgezegd = [b for b in alle if b["reactie"] == bezichtiging.REACTIE_AFGEZEGD]
+        # Per (actieve) datum één "herinnering sturen"-knop: aantal ingeplande
+        # bezichtigers die dag, nette NL-datum voor de knoptekst.
+        actieve_datums = []
+        for d in sorted({b["datum"] for b in actief}):
+            try:
+                d_nl = date.fromisoformat(d).strftime("%d-%m-%Y")
+            except ValueError:
+                d_nl = d
+            actieve_datums.append(
+                {"iso": d, "nl": d_nl, "aantal": sum(1 for b in actief if b["datum"] == d)}
+            )
         return render_template(
             "bezichtigingen_overzicht.html", actief=actief, afgezegd=afgezegd,
+            actieve_datums=actieve_datums,
             REACTIE_BEVESTIGD=bezichtiging.REACTIE_BEVESTIGD,
         )
 
@@ -2647,6 +2659,53 @@ def create_app(config: Config | None = None) -> Flask:
                 flash("Verwijderen van één of meer bezichtigingen is mislukt - probeer het nog eens.")
                 return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
         flash(f"{len(rijnummers)} bezichtiging(en) verwijderd - dat tijdslot is nu weer vrij.")
+        return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+
+    @app.route("/pand/<pand_slug>/aanmeldingen/bezichtigingen/herinnering", methods=["POST"])
+    @login_required
+    def bezichtiging_herinnering(pand_slug: str):
+        """Stuurt vlak vóór de bezichtiging een korte herinnering naar iedereen
+        die op de gekozen datum nog actief ingepland staat (afgezegden niet).
+        Geen nieuwe bevestigingsvraag - alleen een reminder met één duidelijke
+        rode afzeg-knop (zelfde token/link als de bevestigingsmail), zodat wie
+        toch niet kan dat laagdrempelig doorgeeft en z'n tijdslot vrijkomt."""
+        sheet = SheetClient(config, g.pand)
+        datum_iso = request.form.get("datum", "").strip()
+        try:
+            datum = date.fromisoformat(datum_iso)
+        except ValueError:
+            flash("Ongeldige datum voor de herinnering.")
+            return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        actief = [
+            b for b in sheet.get_bezichtigingen_rijk()
+            if b["datum"] == datum_iso and b["reactie"] != bezichtiging.REACTIE_AFGEZEGD
+        ]
+        if not actief:
+            flash("Geen actieve bezichtigingen op die datum - geen herinnering verstuurd.")
+            return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        verstuurd = 0
+        mislukt = []
+        for b in actief:
+            afzeg_url = None
+            if b.get("token"):
+                afzeg_url = url_for(
+                    "bezichtiging_reactie", pand_slug=pand_slug, token=b["token"],
+                    actie="afzeggen", _external=True,
+                )
+            mail = bezichtiging.bouw_herinneringsmail(g.pand, b, datum, afzeg_url)
+            try:
+                verstuur_email(config, b["email"], mail["onderwerp"], mail["tekst"], bcc=[], html=mail.get("html"))
+                verstuurd += 1
+            except MailError:
+                app.logger.exception("Herinneringsmail bezichtiging mislukt voor %s.", b["email"])
+                mislukt.append(b["naam"])
+        if verstuurd:
+            flash(
+                f"Herinnering met afzegknop verstuurd naar {verstuurd} ingeplande "
+                f"bezichtiger(s) voor {datum.strftime('%d-%m-%Y')}."
+            )
+        if mislukt:
+            flash("Mislukt voor: " + ", ".join(mislukt) + " - controleer het e-mailadres.")
         return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
 
     # --- Documenten opvragen bij de gekozen kandidaat (na de bezichtiging) ---
