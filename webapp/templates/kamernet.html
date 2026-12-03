@@ -103,17 +103,18 @@
         <td>{{ r.talen or '' }}</td>
         <td style="white-space:nowrap">{{ (r.datum or '')[:16]|replace('T', ' ') }}</td>
         <td><span class="pil {{ 'pil-neutral' if r.keuze == 'nieuw' }}" style="{{ 'background:#dcfce7;color:#166534' if r.keuze == 'uitnodigen' }}{{ 'background:#fee2e2;color:#991b1b' if r.keuze == 'afgewezen' }}">{{ r.keuze }}</span>
-          {% if r.bericht_verzonden_op %}<div class="muted" style="font-size:.8rem">bericht gestuurd</div>{% endif %}</td>
+          {% if r.bericht_verzonden_op %}<div class="muted" style="font-size:.8rem">bericht gestuurd {{ r.bericht_verzonden_op[5:16]|replace('T', ' ') }}</div>
+          {% elif r.verzend_fout %}<div style="font-size:.8rem;color:#b42318" title="{{ r.verzend_fout }}">versturen mislukt ({{ r.verzend_pogingen }}x)</div>{% endif %}</td>
       </tr>
       {% endfor %}
     </table>
     </div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.8rem">
-      <button class="btn btn-xs" type="submit" name="keuze" value="uitnodigen">Uitnodigen (standaardbericht)</button>
+      <button class="btn btn-xs" type="submit" name="keuze" value="uitnodigen">Uitnodigen</button>
       <button class="btn btn-secondary btn-xs" type="submit" name="keuze" value="afgewezen">Afwijzen</button>
       <button class="btn btn-secondary btn-xs" type="submit" name="keuze" value="nieuw">Terug naar nieuw</button>
     </div>
-    <p class="muted" style="font-size:.85rem;margin-top:.5rem">Het standaardbericht (verwijzing naar steenhub.nl/aanbod) wordt in de volgende stap automatisch verstuurd naar wie op "uitnodigen" staat; nu wordt alleen je keuze bewaard.</p>
+    <p class="muted" style="font-size:.85rem;margin-top:.5rem">Hiermee bewaar je alleen je keuze. Het automatische eerste bericht stel je per kamer in bij Aanbod beheren (tekst + filters, aan/uit); wie dat krijgt, komt hier vanzelf op "uitnodigen" te staan.</p>
   </form>
   {% endif %}
 </div>

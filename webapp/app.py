@@ -2753,7 +2753,63 @@ def create_app(config: Config | None = None) -> Flask:
             return redirect(url_for("kamer_aanbod", pand_slug=pand_slug, kamer_naam=kamer_naam))
         media = _lees_aanbod_media_veilig(kamer_naam)
         standaard_omschrijving = kamer.advertentie_omschrijving or ads.genereer_advertentie(g.pand, kamer)["beschrijving"]
-        return render_template("kamer_aanbod.html", kamer=kamer, media=media, standaard_omschrijving=standaard_omschrijving)
+        kamernet = None
+        if _mag_postvak():
+            conn = kamernet_db.verbind(config.state_dir)
+            try:
+                kamernet = {
+                    "cfg": kamernet_db.laad_auto_reactie(conn, g.pand.slug, kamer.kamer) or {},
+                    "advertenties": [a for a in kamernet_db.lijst_advertenties(conn)
+                                     if a["pand_slug"] == g.pand.slug and a["kamer"] == kamer.kamer],
+                }
+            finally:
+                conn.close()
+        return render_template(
+            "kamer_aanbod.html", kamer=kamer, media=media, standaard_omschrijving=standaard_omschrijving,
+            kamernet=kamernet,
+        )
+
+    @app.route("/pand/<pand_slug>/kamers/<kamer_naam>/kamernet-reactie", methods=["POST"])
+    @login_required
+    def kamer_kamernet_reactie(pand_slug: str, kamer_naam: str):
+        """Automatische eerste reactie op Kamernet voor deze kamer: tekst + filters
+        opslaan, en aan/uit zetten (aan = geldt voor reacties vanaf nu)."""
+        if not _mag_postvak():
+            abort(403)
+        kamer = _kamer_of_404(SheetClient(config, g.pand), kamer_naam)
+        f = request.form
+        actie = f.get("actie")
+        tekst = (f.get("tekst") or "").strip()
+        try:
+            max_leeftijd = int(f["max_leeftijd"]) if (f.get("max_leeftijd") or "").strip() else None
+        except ValueError:
+            flash("Maximale leeftijd moet een getal zijn.")
+            return redirect(url_for("kamer_aanbod", pand_slug=pand_slug, kamer_naam=kamer_naam) + "#kamernet")
+        if actie == "aan" and not tekst:
+            flash("Plak eerst de tekst van de reactie - zonder tekst kan de automatische reactie niet aan.")
+            return redirect(url_for("kamer_aanbod", pand_slug=pand_slug, kamer_naam=kamer_naam) + "#kamernet")
+        conn = kamernet_db.verbind(config.state_dir)
+        try:
+            kamernet_db.bewaar_auto_reactie(
+                conn, g.pand.slug, kamer.kamer, tekst=tekst, geslacht=f.get("geslacht", ""),
+                max_leeftijd=max_leeftijd, student=f.get("student", ""),
+                uiterlijke_ingang=(f.get("uiterlijke_ingang") or "").strip() or None,
+            )
+            gekoppeld = any(a["pand_slug"] == g.pand.slug and a["kamer"] == kamer.kamer
+                            for a in kamernet_db.lijst_advertenties(conn))
+            if actie in ("aan", "uit"):
+                kamernet_db.zet_auto_actief(conn, g.pand.slug, kamer.kamer, actie == "aan")
+            conn.commit()
+        finally:
+            conn.close()
+        if actie == "aan":
+            flash("Automatische reactie staat AAN: nieuwe Kamernet-reacties die aan de filters voldoen krijgen dit bericht."
+                  + ("" if gekoppeld else " Let op: er is nog geen Kamernet-advertentie aan deze kamer gekoppeld (zie Kamernet)."))
+        elif actie == "uit":
+            flash("Automatische reactie staat UIT.")
+        else:
+            flash("Tekst en filters opgeslagen.")
+        return redirect(url_for("kamer_aanbod", pand_slug=pand_slug, kamer_naam=kamer_naam) + "#kamernet")
 
     @app.route("/pand/<pand_slug>/kamers/<kamer_naam>/aanbod/upload", methods=["POST"])
     @login_required

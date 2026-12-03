@@ -462,3 +462,29 @@ def test_kamernet_alleen_voor_volledige_toegang(opzet):
     client.get("/logout")
     client.post("/login", data={"username": "justin", "password": "geheim123"})
     assert client.get("/kamernet").status_code == 403
+
+
+def test_aanbod_pagina_automatische_kamernet_reactie_aan_en_uit(opzet):
+    from kamerverhuur_scanner import kamernet_db
+    client, config = opzet
+    url = "/pand/mahoniestraat/kamers/1/aanbod"
+    assert "Kamernet: automatische eerste reactie" in client.get(url).get_data(as_text=True)
+    post = "/pand/mahoniestraat/kamers/1/kamernet-reactie"
+    # aan zonder tekst kan niet
+    client.post(post, data={"actie": "aan", "tekst": ""})
+    conn = kamernet_db.verbind(config.state_dir)
+    assert not (kamernet_db.laad_auto_reactie(conn, "mahoniestraat", "1") or {}).get("actief")
+    conn.close()
+    resp = client.post(post, data={"actie": "aan", "tekst": "Hi {voornaam}", "geslacht": "Vrouw",
+                                   "max_leeftijd": "25", "student": "ja", "uiterlijke_ingang": "2027-02-01"})
+    assert resp.status_code == 302
+    conn = kamernet_db.verbind(config.state_dir)
+    cfg = kamernet_db.laad_auto_reactie(conn, "mahoniestraat", "1")
+    conn.close()
+    assert (cfg["actief"], cfg["tekst"], cfg["geslacht"], cfg["max_leeftijd"], cfg["student"], cfg["uiterlijke_ingang"]) == \
+        (1, "Hi {voornaam}", "Vrouw", 25, "ja", "2027-02-01")
+    assert "AAN sinds" in client.get(url).get_data(as_text=True)
+    client.post(post, data={"actie": "uit", "tekst": "Hi {voornaam}"})
+    conn = kamernet_db.verbind(config.state_dir)
+    assert kamernet_db.laad_auto_reactie(conn, "mahoniestraat", "1")["actief"] == 0
+    conn.close()

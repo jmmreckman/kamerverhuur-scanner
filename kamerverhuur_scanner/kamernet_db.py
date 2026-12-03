@@ -62,6 +62,18 @@ CREATE TABLE IF NOT EXISTS reactie (
     keuze_op TEXT,
     bericht_verzonden_op TEXT
 );
+CREATE TABLE IF NOT EXISTS auto_reactie (
+    pand_slug TEXT NOT NULL,
+    kamer TEXT NOT NULL,
+    tekst TEXT,
+    geslacht TEXT,            -- '' = alle, 'Man', 'Vrouw'
+    max_leeftijd INTEGER,     -- NULL = geen grens
+    student TEXT,             -- '' = alle, 'ja' = alleen studenten, 'nee' = geen studenten
+    uiterlijke_ingang TEXT,   -- ISO-datum: opgegeven verhuisdatum uiterlijk deze dag; NULL = geen grens
+    actief INTEGER NOT NULL DEFAULT 0,
+    actief_sinds TEXT,        -- alleen reacties vanaf dit moment krijgen het bericht
+    PRIMARY KEY (pand_slug, kamer)
+);
 CREATE TABLE IF NOT EXISTS sync_status (
     sleutel TEXT PRIMARY KEY,
     waarde TEXT
@@ -82,10 +94,22 @@ _LABELS = {
 }
 
 
+_EXTRA_KOLOMMEN = {
+    "reactie": {"verzend_pogingen": "INTEGER NOT NULL DEFAULT 0", "verzend_fout": "TEXT"},
+}
+
+MAX_VERZENDPOGINGEN = 3
+
+
 def verbind(state_dir: str) -> sqlite3.Connection:
     conn = sqlite3.connect(str(Path(state_dir) / DB_NAAM), timeout=30)
     conn.row_factory = sqlite3.Row
     conn.executescript(_SCHEMA)
+    for tabel, kolommen in _EXTRA_KOLOMMEN.items():
+        bestaand = {r["name"] for r in conn.execute(f"PRAGMA table_info({tabel})")}
+        for kolom, definitie in kolommen.items():
+            if kolom not in bestaand:
+                conn.execute(f"ALTER TABLE {tabel} ADD COLUMN {kolom} {definitie}")
     return conn
 
 
@@ -287,3 +311,114 @@ def zet_status(conn: sqlite3.Connection, sleutel: str, waarde: str) -> None:
 
 def lees_status(conn: sqlite3.Connection) -> dict:
     return {r["sleutel"]: r["waarde"] for r in conn.execute("SELECT sleutel, waarde FROM sync_status")}
+
+
+# --- Automatische eerste reactie per Steenhub-kamer ---------------------------
+
+_GESLACHT = {"man": "Man", "male": "Man", "vrouw": "Vrouw", "female": "Vrouw"}
+
+
+def laad_auto_reactie(conn: sqlite3.Connection, pand_slug: str, kamer: str) -> dict | None:
+    rij = conn.execute(
+        "SELECT * FROM auto_reactie WHERE pand_slug = ? AND kamer = ?", (pand_slug, kamer),
+    ).fetchone()
+    return dict(rij) if rij else None
+
+
+def bewaar_auto_reactie(
+    conn: sqlite3.Connection, pand_slug: str, kamer: str, *, tekst: str, geslacht: str = "",
+    max_leeftijd: int | None = None, student: str = "", uiterlijke_ingang: str | None = None,
+) -> None:
+    """Tekst + filters opslaan; aan/uit blijft zoals het was."""
+    conn.execute(
+        """INSERT INTO auto_reactie (pand_slug, kamer, tekst, geslacht, max_leeftijd, student, uiterlijke_ingang)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(pand_slug, kamer) DO UPDATE SET tekst=excluded.tekst, geslacht=excluded.geslacht,
+             max_leeftijd=excluded.max_leeftijd, student=excluded.student,
+             uiterlijke_ingang=excluded.uiterlijke_ingang""",
+        (pand_slug, kamer, (tekst or "").strip(), geslacht if geslacht in ("Man", "Vrouw") else "",
+         max_leeftijd, student if student in ("ja", "nee") else "", uiterlijke_ingang or None),
+    )
+
+
+def zet_auto_actief(conn: sqlite3.Connection, pand_slug: str, kamer: str, aan: bool) -> None:
+    """Aan = vanaf nu (nieuwe reacties); uit = er wordt niets meer verstuurd."""
+    conn.execute(
+        "INSERT INTO auto_reactie (pand_slug, kamer) VALUES (?, ?) ON CONFLICT(pand_slug, kamer) DO NOTHING",
+        (pand_slug, kamer),
+    )
+    conn.execute(
+        "UPDATE auto_reactie SET actief = ?, actief_sinds = ? WHERE pand_slug = ? AND kamer = ?",
+        (1 if aan else 0, _nu() if aan else None, pand_slug, kamer),
+    )
+
+
+def voldoet(reactie, cfg: dict) -> bool:
+    """Voldoet een reactie aan de filters? Een ontbrekend gegeven telt als 'voldoet
+    niet' (dan beslist de gebruiker zelf), behalve als er op dat punt niet gefilterd wordt."""
+    r = dict(reactie)
+    if cfg.get("geslacht"):
+        if _GESLACHT.get((r.get("geslacht") or "").strip().lower()) != cfg["geslacht"]:
+            return False
+    if cfg.get("max_leeftijd") is not None:
+        if r.get("leeftijd") is None or r["leeftijd"] > cfg["max_leeftijd"]:
+            return False
+    if cfg.get("student"):
+        beroep = (r.get("beroep") or "").strip().lower()
+        if not beroep:
+            return False
+        if ("student" in beroep) != (cfg["student"] == "ja"):
+            return False
+    if cfg.get("uiterlijke_ingang"):
+        if not r.get("verhuisdatum") or r["verhuisdatum"] > cfg["uiterlijke_ingang"]:
+            return False
+    return True
+
+
+def persoonlijk(tekst: str, reactie) -> str:
+    """{voornaam} in de tekst wordt de voornaam van de reageerder."""
+    return (tekst or "").replace("{voornaam}", (dict(reactie).get("voornaam") or "").strip() or "there")
+
+
+def te_versturen(conn: sqlite3.Connection) -> list[tuple[sqlite3.Row, str]]:
+    """(reactie, berichttekst) voor elke reactie die nu de automatische eerste
+    reactie moet krijgen: advertentie gekoppeld aan een kamer met een actieve
+    instelling + tekst, reactie binnengekomen ná het aanzetten, nog niets verstuurd,
+    niet afgewezen, en voldoet aan de filters."""
+    uit = []
+    rijen = conn.execute(
+        """SELECT r.*, c.tekst AS auto_tekst, c.geslacht AS f_geslacht, c.max_leeftijd AS f_max_leeftijd,
+                  c.student AS f_student, c.uiterlijke_ingang AS f_uiterlijke_ingang
+           FROM reactie r
+           JOIN advertentie a ON a.listing_id = r.listing_id
+           JOIN auto_reactie c ON c.pand_slug = a.pand_slug AND c.kamer = a.kamer
+           WHERE c.actief = 1 AND COALESCE(c.tekst, '') != '' AND c.actief_sinds IS NOT NULL
+             AND r.datum >= c.actief_sinds AND r.bericht_verzonden_op IS NULL
+             AND r.keuze != 'afgewezen' AND r.verzend_pogingen < ?
+           ORDER BY r.datum""",
+        (MAX_VERZENDPOGINGEN,),
+    ).fetchall()
+    for r in rijen:
+        cfg = {"geslacht": r["f_geslacht"], "max_leeftijd": r["f_max_leeftijd"],
+               "student": r["f_student"], "uiterlijke_ingang": r["f_uiterlijke_ingang"]}
+        if voldoet(r, cfg):
+            uit.append((r, persoonlijk(r["auto_tekst"], r)))
+    return uit
+
+
+def markeer_verzonden(conn: sqlite3.Connection, conversation_id: int) -> None:
+    nu = _nu()
+    conn.execute(
+        """UPDATE reactie SET bericht_verzonden_op = ?, verzend_fout = NULL,
+             keuze = CASE WHEN keuze = 'nieuw' THEN 'uitnodigen' ELSE keuze END,
+             keuze_op = CASE WHEN keuze = 'nieuw' THEN ? ELSE keuze_op END
+           WHERE conversation_id = ?""",
+        (nu, nu, int(conversation_id)),
+    )
+
+
+def markeer_fout(conn: sqlite3.Connection, conversation_id: int, fout: str) -> None:
+    conn.execute(
+        "UPDATE reactie SET verzend_pogingen = verzend_pogingen + 1, verzend_fout = ? WHERE conversation_id = ?",
+        (fout[:300], int(conversation_id)),
+    )

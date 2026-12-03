@@ -370,8 +370,15 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   "Mijn advertenties" en `mijn-berichten/default?listingID=<id>` -> `kamernet_db.py` (SQLite
   `kamernet.db`). Pagina `/kamernet` (nav "Kamernet", alleen volledige toegang): advertentie <->
   Steenhub-kamer koppelen, reacties filteren (geen geslacht-filter), keuze nieuw/uitnodigen/afgewezen.
-  Nog te bouwen: standaardbericht versturen (géén URL in Kamernet-berichten: dat blokkeert Kamernet,
-  schrijf "steenhub.nl/aanbod" als tekst) en activeren/inactiveren met nieuwe datums/prijs
+  **Automatische eerste reactie** (3-12-2026): per Steenhub-kamer op "Aanbod beheren" (blok
+  "Kamernet", alleen volledige toegang): tekst + filters (geslacht, max. leeftijd, student ja/nee,
+  uiterlijke verhuisdatum) + knop AAN/UIT (`kamernet_db.auto_reactie`). De sync stuurt het bericht
+  eenmalig naar reacties die ná het aanzetten binnenkwamen, aan een gekoppelde advertentie hangen en
+  aan de filters voldoen (ontbrekend gegeven = niet sturen); versturen = gesprek openen, textarea
+  `message` + "Verstuur", daarna controleren in `conversationDetailsResponse` (senderUserID = eigen
+  UserID). Max 3 pogingen per reactie, fout zichtbaar op /kamernet. `{voornaam}` wordt ingevuld.
+  Géén URL in Kamernet-berichten (geblokkeerd): "steenhub.nl/aanbod" als tekst.
+  Nog te bouwen: activeren/inactiveren met nieuwe datums/prijs
   (`supplyflow/cra-availability` / `cra-rentalprice`). Let op: inactiveren stuurt Kamernet zelf een
   automatisch bericht aan alle reageerders; een wizardstap openen slaat meteen op.
 

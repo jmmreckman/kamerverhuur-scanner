@@ -55,6 +55,55 @@
   </form>
 </div>
 
+{% if kamernet %}
+{% set c = kamernet.cfg %}
+<div class="card" id="kamernet">
+  <h2 style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">Kamernet: automatische eerste reactie
+    {% if c.actief %}<span class="pil" style="background:#dcfce7;color:#166534">AAN sinds {{ c.actief_sinds[:16]|replace('T', ' ') }}</span>
+    {% else %}<span class="pil pil-neutral">UIT</span>{% endif %}</h2>
+  <p class="muted">
+    {% if kamernet.advertenties %}Gekoppelde Kamernet-advertentie:
+      {% for a in kamernet.advertenties %}<a href="https://kamernet.nl/voorbeeldweergave/{{ a.listing_id }}/myadverts" target="_blank" rel="noopener">#{{ a.listing_id }}</a>{{ ', ' if not loop.last }}{% endfor %}.
+    {% else %}<strong>Nog geen Kamernet-advertentie aan deze kamer gekoppeld</strong> - doe dat op de <a href="{{ url_for('kamernet_overzicht') }}">Kamernet-pagina</a>.{% endif %}
+    Staat dit aan, dan krijgt elke reactie die <em>vanaf dat moment</em> binnenkomt en aan de filters voldoet
+    eenmalig dit bericht (bij de volgende ophaalronde, overdag elk uur). Ontbreekt een gegeven waarop je filtert
+    (bv. geen leeftijd ingevuld), dan wordt er niets gestuurd. Kamernet blokkeert links met www./http: schrijf
+    gewoon <code>steenhub.nl/aanbod</code>. <code>{voornaam}</code> in de tekst wordt de voornaam van de reageerder.
+  </p>
+  <form method="post" action="{{ url_for('kamer_kamernet_reactie', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">
+    <label>Tekst van de reactie
+      <textarea name="tekst" rows="9" placeholder="Hi {voornaam}, thanks for your interest! ...">{{ c.tekst or '' }}</textarea>
+    </label>
+    <div style="display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;margin:.6rem 0">
+      <label>Geslacht
+        <select name="geslacht">
+          <option value="" {{ 'selected' if not c.geslacht }}>alle</option>
+          <option value="Man" {{ 'selected' if c.geslacht == 'Man' }}>alleen man</option>
+          <option value="Vrouw" {{ 'selected' if c.geslacht == 'Vrouw' }}>alleen vrouw</option>
+        </select></label>
+      <label>Maximale leeftijd
+        <input type="number" name="max_leeftijd" min="16" max="99" value="{{ c.max_leeftijd if c.max_leeftijd is not none else '' }}" placeholder="geen" style="width:7rem"></label>
+      <label>Student
+        <select name="student">
+          <option value="" {{ 'selected' if not c.student }}>maakt niet uit</option>
+          <option value="ja" {{ 'selected' if c.student == 'ja' }}>alleen studenten</option>
+          <option value="nee" {{ 'selected' if c.student == 'nee' }}>geen studenten</option>
+        </select></label>
+      <label>Ingangsdatum uiterlijk
+        <input type="date" name="uiterlijke_ingang" value="{{ c.uiterlijke_ingang or '' }}"></label>
+    </div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <button class="btn btn-secondary" type="submit" name="actie" value="opslaan">Opslaan</button>
+      {% if c.actief %}
+      <button class="btn" type="submit" name="actie" value="uit" style="background:#b42318;border-color:#b42318">Automatische reactie UIT</button>
+      {% else %}
+      <button class="btn" type="submit" name="actie" value="aan">Automatische reactie op deze filters AAN</button>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endif %}
+
 <div class="card">
   <h2>Foto's en video's</h2>
   <form id="upload-form" method="post" action="{{ url_for('kamer_aanbod_upload', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}" enctype="multipart/form-data">

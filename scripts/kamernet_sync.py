@@ -10,8 +10,11 @@ Werkwijze:
   dan wordt er precies één keer opnieuw ingelogd. Mislukt dat, dan krijgt de beheerder
   (hoogstens één keer per dag) een mail en stopt de run - niet blijven proberen.
 - Leest Kamernet's eigen paginadata (__NEXT_DATA__) van "Mijn advertenties" en per
-  advertentie van "Berichten" (?listingID=<id>). Er wordt niets ingevuld, aangeklikt of
-  verstuurd; gesprekken worden niet geopend (blijven ongelezen).
+  advertentie van "Berichten" (?listingID=<id>). Gesprekken worden daarbij niet geopend
+  (blijven ongelezen).
+- Automatische eerste reactie: staat die voor de gekoppelde Steenhub-kamer AAN (Aanbod
+  beheren), dan krijgt elke reactie die ná het aanzetten binnenkwam en aan de filters
+  voldoet eenmalig dat bericht (gesprek openen, typen, Verstuur, daarna controleren).
 - Schrijft naar kamernet.db (zie kamerverhuur_scanner/kamernet_db.py) en verwijdert een
   eventueel "Nu ophalen"-verzoek (<state_dir>/kamernet/ververs).
 """
@@ -28,7 +31,9 @@ from scripts import kamernet_login_test as login
 
 ADVERTENTIES_URL = "https://kamernet.nl/mijn-advertenties"
 BERICHTEN_URL = "https://kamernet.nl/mijn-berichten/default?listingID={id}&pageNo={pagina}"
+GESPREK_URL = "https://kamernet.nl/mijn-berichten/default/conversaties/{id}?fromListingID=0"
 MAX_PAGINAS = 10
+MAX_PER_RUN = 15  # automatische reacties per run (rustig tempo)
 
 
 def _paginadata(page) -> dict:
@@ -61,6 +66,54 @@ def _inloggen(page, email: str, wachtwoord: str) -> str:
         pass
     login._pauze(2, 3)
     return login._beoordeel_na_submit(page)
+
+
+def _eigen_berichten(page, eigen_id) -> list[str]:
+    d = _paginadata(page).get("conversationDetailsResponse") or {}
+    return [m.get("text") or "" for m in d.get("conversationMessages") or []
+            if eigen_id is not None and m.get("senderUserID") == eigen_id]
+
+
+def _verstuur_automatische_reacties(page, conn, eigen_id) -> int:
+    """Stuurt de ingestelde eerste reactie naar elke reactie die aan de filters
+    voldoet (kamernet_db.te_versturen). Per gesprek: eerst kijken of er al een
+    bericht van ons staat (dan niets sturen), dan typen + Verstuur, en daarna
+    controleren of het bericht er echt staat. Mislukt het, dan wordt dat bewaard
+    en na MAX_VERZENDPOGINGEN niet meer geprobeerd."""
+    if eigen_id is None:
+        return 0
+    verstuurd = 0
+    for reactie, tekst in kamernet_db.te_versturen(conn)[:MAX_PER_RUN]:
+        cid = reactie["conversation_id"]
+        try:
+            _open(page, GESPREK_URL.format(id=cid))
+            if _eigen_berichten(page, eigen_id):
+                print(f"  gesprek {cid}: er staat al een bericht van ons -> niet opnieuw sturen")
+                kamernet_db.markeer_verzonden(conn, cid)
+                conn.commit()
+                continue
+            veld = page.locator("textarea[name=message]")
+            veld.wait_for(timeout=15000)
+            veld.click()
+            veld.fill(tekst)
+            login._pauze(0.8, 1.6)
+            page.get_by_role("button", name="Verstuur").first.click(timeout=10000)
+            page.wait_for_timeout(4000)
+            _open(page, GESPREK_URL.format(id=cid))
+            if _eigen_berichten(page, eigen_id):
+                kamernet_db.markeer_verzonden(conn, cid)
+                verstuurd += 1
+                print(f"  gesprek {cid}: automatische reactie verstuurd")
+            else:
+                kamernet_db.markeer_fout(conn, cid, "bericht niet teruggevonden na versturen "
+                                                   "(geweigerd? bv. een link in de tekst)")
+                print(f"  gesprek {cid}: versturen niet gelukt")
+        except Exception as exc:  # één gesprek mag de rest niet tegenhouden
+            kamernet_db.markeer_fout(conn, cid, f"{exc.__class__.__name__}: {exc}")
+            print(f"  gesprek {cid}: fout {exc.__class__.__name__}")
+        conn.commit()
+        login._pauze(4, 8)
+    return verstuurd
 
 
 def _meld_fout(state_dir: str, melding: str) -> None:
@@ -161,13 +214,17 @@ def main() -> int:
                         break
                 conn.commit()
 
+            eigen_id = next((a.get("UserID") for a in advertenties if a.get("UserID")), None)
+            verstuurd = _verstuur_automatische_reacties(page, conn, eigen_id)
+
             context.storage_state(path=str(sessie))
             os.chmod(sessie, 0o600)
             kamernet_db.zet_status(conn, "laatste_sync", nu)
             kamernet_db.zet_status(conn, "laatste_fout", "")
             conn.commit()
             (werkmap / "ververs").unlink(missing_ok=True)
-            print(f"GELUKT: {len(advertenties)} advertentie(s), {nieuw} nieuwe reactie(s)")
+            print(f"GELUKT: {len(advertenties)} advertentie(s), {nieuw} nieuwe reactie(s), "
+                  f"{verstuurd} automatische reactie(s) verstuurd")
             return 0
         finally:
             browser.close()

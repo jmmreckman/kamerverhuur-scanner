@@ -38,6 +38,7 @@ _DB_TABELLEN = {
     "steenhub.db": ["huurders", "historie", "aanmeldingen", "bezichtigingen", "vertrokken"],
     "communicatie.db": ["contacten", "klussen"],
     "verwarming.db": ["zone_config"],
+    "kamernet.db": ["advertentie", "auto_reactie"],
 }
 
 
