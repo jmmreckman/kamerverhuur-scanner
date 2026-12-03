@@ -639,3 +639,61 @@ def test_directe_aanvraag_slaat_vragenlijst_op_bij_upload(app_client, verstuurde
     assert gegevens["studie"] == "Bouwkunde"
     assert gegevens["gewenste_ingangsdatum"] == "01-09-2026"
     assert gegevens["borgsteller_naam"] == "Ouder van Nadia"
+
+
+# --- vinkje "ook bewijs van inschrijving opvragen" ---
+
+def _voorbeeld(app_client, **extra):
+    rijnummer = _rijnummer(app_client)
+    data = {"rijnummers": str(rijnummer), **extra}
+    body = app_client.post(
+        "/pand/mahoniestraat/aanmeldingen/bezichtigingen/documenten-verzoeken", data=data,
+    ).get_data(as_text=True)
+    sleutel = re.search(r'/documentverzoek/([a-z0-9-]+)/versturen', body).group(1)
+    return body, sleutel
+
+
+def test_voorbeeld_toont_inschrijving_vinkje_standaard_uit(app_client):
+    _voeg_bezichtiging_toe()
+    body, _sleutel = _voorbeeld(app_client)
+    assert 'name="vraag_inschrijving"' in body
+    assert "Proof of enrolment" not in body  # niet in de mailtekst
+
+
+def test_vinkje_aan_zet_inschrijving_in_mail(app_client):
+    _voeg_bezichtiging_toe()
+    body, _sleutel = _voorbeeld(app_client, vraag_inschrijving="on")
+    assert "Proof of enrolment at your university/college" in body
+    assert 'type="hidden" name="vraag_inschrijving" value="on"' in body  # gaat mee bij Versturen
+
+
+@pytest.mark.usefixtures("verstuurde_mails")
+def test_versturen_met_vinkje_toont_inschrijvingsveld_op_uploadpagina(app_client):
+    from webapp import documentverzoek
+
+    _voeg_bezichtiging_toe()
+    _body, sleutel = _voorbeeld(app_client, vraag_inschrijving="on")
+    app_client.post(
+        f"/pand/mahoniestraat/documentverzoek/{sleutel}/versturen",
+        data={"onderwerp": "Docs", "tekst": "Upload please", "vraag_inschrijving": "on"},
+    )
+    verzoek = documentverzoek.lees_verzoek("mahoniestraat", sleutel, app_client.test_config.state_dir)
+    assert verzoek["vraag_inschrijving"] is True
+    upload = app_client.get(f"/documenten/{verzoek['token']}").get_data(as_text=True)
+    assert 'name="inschrijving_bestanden"' in upload
+
+
+@pytest.mark.usefixtures("verstuurde_mails")
+def test_versturen_zonder_vinkje_toont_geen_inschrijvingsveld(app_client):
+    from webapp import documentverzoek
+
+    _voeg_bezichtiging_toe()
+    _body, sleutel = _voorbeeld(app_client)
+    app_client.post(
+        f"/pand/mahoniestraat/documentverzoek/{sleutel}/versturen",
+        data={"onderwerp": "Docs", "tekst": "Upload please"},
+    )
+    verzoek = documentverzoek.lees_verzoek("mahoniestraat", sleutel, app_client.test_config.state_dir)
+    assert not verzoek.get("vraag_inschrijving")
+    upload = app_client.get(f"/documenten/{verzoek['token']}").get_data(as_text=True)
+    assert 'name="inschrijving_bestanden"' not in upload

@@ -45,8 +45,8 @@
     <label>Proof of income (payslip/employment contract) or guarantor's proof of income
       <input type="file" name="inkomen_bestanden" accept="image/*,.pdf" multiple>
     </label>
-    {% if verzoek.direct %}
-    <label>Proof of enrolment (if you are a student)
+    {% if verzoek.direct or verzoek.vraag_inschrijving %}
+    <label>Proof of enrolment{% if verzoek.direct %} (if you are a student){% else %} at your university/college{% endif %}
       <input type="file" name="inschrijving_bestanden" accept="image/*,.pdf" multiple>
     </label>
     {% endif %}

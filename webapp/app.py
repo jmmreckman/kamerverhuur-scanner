@@ -2882,10 +2882,17 @@ def create_app(config: Config | None = None) -> Flask:
         # aangemaakt zodat het voorbeeldscherm de kloppende link kan tonen -
         # er wordt pas gemaild na bevestiging (zie documentverzoek_versturen).
         verzoek = documentverzoek.start_documentverzoek(pand_slug, kamer, naam, email, telefoon, config.state_dir)
-        mail = documentverzoek.bouw_documentverzoek_mail(g.pand, kamer, naam, _upload_url(verzoek["token"]))
+        # Vinkje op het voorbeeldscherm: óók bewijs van inschrijving opvragen (de
+        # advertentie stelde studenten niet verplicht, maar deze kandidaat studeert
+        # toch). Het vinkje omzetten laadt dit scherm opnieuw met de bijpassende mail.
+        vraag_inschrijving = request.form.get("vraag_inschrijving") == "on"
+        mail = documentverzoek.bouw_documentverzoek_mail(
+            g.pand, kamer, naam, _upload_url(verzoek["token"]), vraag_inschrijving=vraag_inschrijving,
+        )
         return render_template(
             "documentverzoek_voorbeeld.html", sleutel=verzoek["sleutel"], kandidaat_naam=naam,
             onderwerp=mail["onderwerp"], tekst=mail["tekst"],
+            rijnummer=rijnummers[0], vraag_inschrijving=vraag_inschrijving,
         )
 
     @app.route("/pand/<pand_slug>/documentverzoek/<sleutel>/versturen", methods=["POST"])
@@ -2906,6 +2913,10 @@ def create_app(config: Config | None = None) -> Flask:
             app.logger.exception("Documentverzoek-mail naar %s is mislukt.", verzoek["email"])
             flash("Versturen van het documentverzoek is mislukt - probeer het nog eens.")
             return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        if not verzoek.get("direct"):
+            documentverzoek.zet_vraag_inschrijving(
+                pand_slug, sleutel, request.form.get("vraag_inschrijving") == "on", config.state_dir,
+            )
         documentverzoek.markeer_verzonden(pand_slug, sleutel, config.state_dir)
         flash(f"Documentverzoek verstuurd naar {verzoek['naam'] or verzoek['email']}.")
         return redirect(url_for("documentverzoek_status", pand_slug=pand_slug, sleutel=sleutel))

@@ -151,6 +151,20 @@ def start_documentverzoek(
     return verzoek
 
 
+def zet_vraag_inschrijving(pand_slug: str, sleutel: str, aan: bool, state_dir: str = ".") -> dict:
+    """Vraag bij dit (gewone, niet-directe) verzoek óók een bewijs van inschrijving
+    op, ook als de advertentie geen studenten verplicht stelt (de gekozen kandidaat
+    studeert bv. toevallig toch). De uploadpagina toont dan het veld; het bewijs gaat
+    net als de andere documenten naar Drive en door de AI (studierichting/
+    studentnummer -> concept-contract)."""
+    verzoek = lees_verzoek(pand_slug, sleutel, state_dir)
+    if verzoek is None:
+        raise ValueError(f"Geen documentverzoek gevonden voor '{sleutel}'.")
+    verzoek["vraag_inschrijving"] = bool(aan)
+    _schrijf_verzoek(pand_slug, sleutel, state_dir, verzoek)
+    return verzoek
+
+
 def markeer_verzonden(pand_slug: str, sleutel: str, state_dir: str = ".") -> dict:
     verzoek = lees_verzoek(pand_slug, sleutel, state_dir)
     verzoek["verzonden_op"] = datetime.now().isoformat(timespec="seconds")
@@ -234,12 +248,19 @@ def zet_ai_resultaat(
     return verzoek
 
 
-def bouw_documentverzoek_mail(pand: Pand, kamer: str, naam: str, upload_url: str) -> dict[str, str]:
+def bouw_documentverzoek_mail(
+    pand: Pand, kamer: str, naam: str, upload_url: str, vraag_inschrijving: bool = False,
+) -> dict[str, str]:
     """Stelt de (Engelstalige) mail op waarmee, na de bezichtiging, om
     documenten wordt gevraagd bij de gekozen kandidaat-huurder - de beheerder
     kan dit nog aanpassen op het voorbeeldscherm, net als bij de andere
-    mails in deze site."""
+    mails in deze site. `vraag_inschrijving` voegt het bewijs van inschrijving
+    toe aan de opsomming (zie zet_vraag_inschrijving)."""
     naam_of_daar = naam or "there"
+    inschrijving_regel = (
+        "   - Proof of enrolment at your university/college (e.g. a recent enrolment certificate)\n"
+        if vraag_inschrijving else ""
+    )
     onderwerp = f"Documents needed - room {kamer}, {pand.naam}".strip()
     tekst = (
         f"Dear {naam_of_daar},\n\n"
@@ -249,7 +270,8 @@ def bouw_documentverzoek_mail(pand: Pand, kamer: str, naam: str, upload_url: str
         f"via the secure link below:\n\n"
         f"   - A copy of your ID card or passport\n"
         f"   - Proof of income (payslip/employment contract) or, if applicable, your guarantor's "
-        f"proof of income\n\n"
+        f"proof of income\n"
+        f"{inschrijving_regel}\n"
         f"{upload_url}\n\n"
         f"Once we have received everything, we will prepare the draft rental agreement for you.\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"
