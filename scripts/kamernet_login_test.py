@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import os
 import random
+import re
 import sys
 import time
 from pathlib import Path
@@ -120,6 +121,20 @@ def _beoordeel_na_submit(page) -> str:
     return "ONBEKEND: zie screenshot/HTML"
 
 
+def _gewone_user_agent(browser) -> str:
+    """De user-agent van deze Chromium, maar zonder 'Headless' erin."""
+    versie = browser.version.split(".")[0] if browser.version else "131"
+    return (f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            f"(KHTML, like Gecko) Chrome/{versie}.0.0.0 Safari/537.36")
+
+
+def _klik_inlogknop(page) -> None:
+    knop = page.get_by_role("button", name=re.compile(r"^\s*inloggen\s*$", re.I))
+    if knop.count() == 0:
+        knop = page.locator("button[type=submit]")
+    knop.first.click(timeout=10000)
+
+
 def main() -> int:
     try:
         from playwright.sync_api import sync_playwright
@@ -133,12 +148,17 @@ def main() -> int:
     sessiebestand = map_ / "sessie.json"
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=["--disable-dev-shm-usage"])
+        browser = p.chromium.launch(
+            headless=True,
+            # zonder dit zet Chromium navigator.webdriver=true -> lage reCAPTCHA-score
+            args=["--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"],
+        )
         try:
             context = browser.new_context(
                 locale="nl-NL",
                 timezone_id="Europe/Amsterdam",
                 viewport={"width": 1280, "height": 900},
+                user_agent=_gewone_user_agent(browser),
                 storage_state=str(sessiebestand) if (email and sessiebestand.exists()) else None,
             )
             page = context.new_page()
@@ -175,7 +195,9 @@ def main() -> int:
             page.locator("input#password").click()
             page.locator("input#password").press_sequentially(wachtwoord, delay=random.randint(60, 120))
             _pauze()
-            page.locator("input#password").press("Enter")
+            # NIET op Enter drukken: dat verstuurt het kale HTML-formulier (zonder
+            # reCAPTCHA-token) naar /api/login -> 404 -> "onjuiste e-mail of wachtwoord".
+            _klik_inlogknop(page)
             try:
                 page.wait_for_load_state("networkidle", timeout=20000)
             except Exception:
