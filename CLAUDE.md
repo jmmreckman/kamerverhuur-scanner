@@ -433,8 +433,9 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   inkomen + inschrijving direct in de map, géén submappen), `Oude huurders/<naam>/`, en
   `wwso/<jaar>/<kamernaam>.pdf` (kleine letters, bestandsnaam = kamernaam, mét `.pdf`).
   Handmatig ingevoegde oude contracten heten `Huurcontract getekend - <naam> (<tekendatum>).pdf`.
-  Het oude verzamelarchief (contracten van alle panden door elkaar) staat in
-  `overig/Vóór steenhub documentatie/` - niet meer onder Dordtselaan/Huidige huurders.
+  Ongetekende concepten en de oude bronmappen (o.a. `Vóór steenhub documentatie/`, oude
+  huurcontract-/ID-mappen, niet-gekozen WWSO-varianten) staan in de hoofdmap **`Archief/`**,
+  niet in de huurdersmappen. In een huurdersmap staat dus alleen de getekende versie.
 - **Getekend contract → Drive** (`_rond_ondertekening_af`): PDF naar `Huidige huurders/<huurder_naam>/`.
   Faalde vroeger **stil** (alleen logregel; zo raakte er één kwijt bij de rclone-omzetting van
   25-10-2026). Sinds dec 2026: bij een mislukte upload (mits Drive ingesteld) of mislukte PDF een
