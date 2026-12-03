@@ -363,6 +363,17 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   Chromium draait in een eigen service `kamernet` (`Dockerfile.kamernet`, compose-profiel
   `kamernet`, op afroep). Inlog-rooktest vanaf de VPS geslaagd (dec 2026).
   Volledig plan + bevindingen: **`docs/kamernet-plan.md`**.
+  **Live sinds 3-12-2026 (fase "reacties"):** `scripts/kamernet_sync.py` draait in de kamernet-container
+  (code read-only ingemount, dus altijd actueel) via **host-cron** `/etc/cron.d/kamernet-sync` ->
+  `deploy/kamernet-sync.sh` (elk uur 07-21 UTC, plus elke 5 min alleen als `data/kamernet/ververs`
+  bestaat = knop "Nu ophalen"; flock tegen overlap). Leest de paginadata (`__NEXT_DATA__`) van
+  "Mijn advertenties" en `mijn-berichten/default?listingID=<id>` -> `kamernet_db.py` (SQLite
+  `kamernet.db`). Pagina `/kamernet` (nav "Kamernet", alleen volledige toegang): advertentie <->
+  Steenhub-kamer koppelen, reacties filteren (geen geslacht-filter), keuze nieuw/uitnodigen/afgewezen.
+  Nog te bouwen: standaardbericht versturen (géén URL in Kamernet-berichten: dat blokkeert Kamernet,
+  schrijf "steenhub.nl/aanbod" als tekst) en activeren/inactiveren met nieuwe datums/prijs
+  (`supplyflow/cra-availability` / `cra-rentalprice`). Let op: inactiveren stuurt Kamernet zelf een
+  automatisch bericht aan alle reageerders; een wizardstap openen slaat meteen op.
 
 ### kansen.steenhub.nl (`kansen_site/`, package `rotterdam_scanner/`)
 - `rotterdam_scanner/investering.py` — **rekentool-model** (`bereken_rekentool`,

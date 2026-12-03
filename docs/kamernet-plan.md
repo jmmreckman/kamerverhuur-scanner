@@ -131,6 +131,16 @@ opnieuw op te bouwen.
       `/mijn-berichten/default/conversaties/<id>?fromListingID=0`): naam, datum, advertentie
       ("Straat - €prijs - m²"), vrije tekst, en vast: Verblijfsduur, Geslacht, Leeftijd, Beroeps
       (bv. Werkende student), Gesproken taal, Huisdieren, Verwachte verhuisdatum, Mensen verhuizen.
+- [x] **Basis reacties live (3-12-2026)**: sync + `/kamernet`-pagina + cron (zie CLAUDE.md §4).
+      Filter per advertentie: `mijn-berichten/default?listingID=<id>&pageNo=<n>` (routeParams echoot
+      listingID/pageNo -> zo controleert de sync dat het filter werkte). Gesprekken worden niet
+      geopend, dus "gelezen" blijft van de gebruiker. Inactieve advertenties: `?listingStatus=1/2`
+      (gegokt, schaadt niet). Menkemaborg-advertentie 2423053 gekoppeld aan "First floor garden side";
+      die kamer staat ook op steenhub.nl/aanbod met dezelfde tekst/foto's.
+- [x] **Inactiveren**: knop opent een dialoog met verplichte reden (radio's "iemand gevonden" /
+      "(nog) niemand gevonden" + subredenen) en de waarschuwing dat **alle reageerders automatisch een
+      bericht krijgen**. Daarom nog NIET uitgevoerd (gebruiker wilde nog geen berichten aan reageerders).
+- [ ] Standaardbericht: Kamernet blokkeert www./http-links in berichten -> tekst "steenhub.nl/aanbod".
 - [ ] Nog te verkennen (met akkoord, want het muteert): endpoint van "Inactiveren"/"Activeren"
       en van een bericht versturen (antwoordformulier in het gesprek).
 - [ ] Gebruiker zet de 4 studentenhuizen + kamers op Kamernet (+ telefoon/ID-verificatie).

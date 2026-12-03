@@ -72,7 +72,7 @@
         <option value="">geen</option>
         {% for m, t in [(3, '3 maanden'), (6, '6 maanden'), (12, '1 jaar'), (24, '2 jaar')] %}<option value="{{ m }}" {% if filt.min_maanden == m %}selected{% endif %}>{{ t }}</option>{% endfor %}
       </select></label>
-    <label style="flex-direction:row;align-items:center;gap:.35rem"><input type="checkbox" name="studenten" value="1" {% if filt.alleen_studenten %}checked{% endif %}> alleen studenten</label>
+    <label class="kn-vinklabel"><input type="checkbox" name="studenten" value="1" {% if filt.alleen_studenten %}checked{% endif %}> alleen studenten</label>
     <label>Zoeken <input type="text" name="zoek" value="{{ filt.zoek or '' }}" placeholder="naam, tekst, taal"></label>
     <span style="display:flex;gap:.4rem;align-items:flex-end">
       <button class="btn btn-secondary btn-xs" type="submit">Filteren</button>
@@ -86,7 +86,7 @@
   <form method="post" action="{{ url_for('kamernet_keuze') }}" id="kn-keuze">
     <input type="hidden" name="terug" value="{{ request.full_path }}">
     <p class="muted" style="margin:.6rem 0">{{ reacties|length }} reactie(s).
-      <label style="display:inline"><input type="checkbox" id="kn-alles"> alles aanvinken</label></p>
+      <label class="kn-alles"><input type="checkbox" id="kn-alles"> alles aanvinken</label></p>
     <div class="tabel-scroll">
     <table>
       <tr><th></th><th>Naam</th><th>Leeftijd</th><th>Beroep</th><th>Verblijf</th><th>Verhuist</th><th>Talen</th><th>Ontvangen</th><th>Status</th></tr>
@@ -121,6 +121,8 @@
 <style>
   .kn-filters { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:flex-end; }
   .kn-filters label { display:flex; flex-direction:column; gap:.2rem; font-size:.85rem; }
+  .kn-filters label.kn-vinklabel, .kn-alles { display:inline-flex !important; flex-direction:row; align-items:center; gap:.35rem; }
+  .kn-filters input[type=checkbox], #kn-keuze input[type=checkbox] { width:auto; margin:0; }
 </style>
 <script>
   (function () {
