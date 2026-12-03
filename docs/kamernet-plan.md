@@ -60,20 +60,20 @@ nep-submit deden. Launch met proxy + `ignoreHTTPSErrors` (sandbox); op de VPS
 niet nodig. Niet gecommit (wegwerp-verkenning); hieronder staat genoeg om Fase 1
 opnieuw op te bouwen.
 
-## Aanpak — in fases, read-only eerst
+## Afgesproken scope (gebruiker, 3-12-2026) — vervangt de oude fase-indeling
 
-Sluit aan op bestaande infra (DB via `kamerverhuur_scanner/db.py`, de communicatie-
-module). **Fase 1 is de grootste winst en het laagste risico.**
-
-1. **Fase 1 — reacties inlezen (read-only) + filterbaar overzicht.** Playwright
-   logt met de bewaarde sessie in op `id.kamernet.nl`, leest per advertentie de
-   reacties (naam, bericht, datum, link terug naar Kamernet), en zet ze in een
-   SQLite-tabel in `state_dir`. Steenhub-pagina eromheen met **filters (geen AI)**:
-   per advertentie/kamer, datum, nieuw/gelezen, eigen labels. Dedup op een
-   stabiel id per reactie.
-2. **Fase 2 — beantwoorden met goedkeuring.** Vanuit Steenhub een antwoord
-   typen (evt. vaste sjablonen, géén AI) → browser plaatst het op Kamernet.
-3. **Fase 3 — advertenties plaatsen/wijzigen/verwijderen** vanuit Steenhub.
+1. **De gebruiker maakt zelf de advertenties op Kamernet**: vier studentenhuizen (Kamernet-
+   functie "Studentenhuis") met de kamers eronder. Die blijven als basis bestaan.
+2. **Steenhub activeert/deactiveert** een kamer-advertentie. Bij activeren alleen aan te passen:
+   **startdatum, einddatum en huurprijs**; de rest blijft zoals de advertentie al is.
+   Koppeling Kamernet-advertentie <-> Steenhub-pand/kamer vastleggen.
+3. **Alle inkomende reacties in een lijst op Steenhub.** De gebruiker kiest zelf (filters/
+   aanvinken, geen AI) wie het **standaardbericht** krijgt: een verwijzing naar de bestaande
+   aanbodpagina-advertentie op Steenhub (`/aanbod/...`), waar ze hun gegevens achterlaten
+   (bestaande Aanmeldingen-flow). Versturen alleen na een klik van de gebruiker.
+- Niet filteren op geslacht/afkomst (gelijke behandeling). "Alleen studenten" mag (4+-vergunning).
+- Laag verkeer: sync overdag ~1x/uur met de bewaarde sessie; bij verlopen sessie 1x opnieuw
+  inloggen, mislukt dat -> mail aan de beheerder, niet blijven proberen.
 
 ## Waar het draait / aandachtspunten
 
@@ -100,14 +100,23 @@ module). **Fase 1 is de grootste winst en het laagste risico.**
       `id.kamernet.nl/nl/login?authRequestID=…&target=tenant`; formulier `#email`/`#password`
       aanwezig. Valkuilen: de kale login-URL geeft `/bad-request` (geen authRequestID), en
       `wait_for_url` moet `wait_until="domcontentloaded"` hebben (het load-event komt niet door reCAPTCHA).
-- [ ] Gebruiker maakt nieuw Kamernet-account (e-mail+wachtwoord, `info@steenhub.nl`).
-- [ ] `KAMERNET_EMAIL` / `KAMERNET_PASSWORD` in `deploy/app.env` op de VPS.
-- [ ] Echte inlogtest: `cd deploy && docker compose --profile kamernet build kamernet &&
-      docker compose --profile kamernet run --rm kamernet` → GELUKT / VERIFICATIE GEVRAAGD /
-      FOUT + screenshot in `deploy/data/kamernet/`; sessie-cookies in `data/kamernet/sessie.json`.
-      Let op: de flow staat op `target=tenant`; checken of een verhuurder daarna bij de eigen
-      advertenties/reacties komt.
-- [ ] Op basis daarvan Fase 1 bouwen (inlezen + filter-overzicht).
+- [x] Account `info@steenhub.nl` + creds in `deploy/app.env`.
+- [x] **Echte login GELUKT (3-12-2026)**; sessie in `deploy/data/kamernet/sessie.json`. Valkuilen:
+      (1) op Enter drukken verstuurt het kale HTML-formulier zonder reCAPTCHA-token -> `/api/login`
+      404 -> melding "onjuiste e-mail of wachtwoord"; daarom de knop INLOGGEN klikken. (2) Op
+      verzoek van de gebruiker draait de browser zonder automation-vlag en met een gewone
+      user-agent (reCAPTCHA Enterprise-score). `target=tenant` is geen probleem: één account,
+      ook verhuurder-menu.
+- [x] Rondgekeken (ingelogd, alleen lezen): `mijn-advertenties` (actief/inactief/concept,
+      zoeken, "Automatisch antwoord"), `mijn-berichten/default` (gesprekken), wizard
+      `maken-advertentie/new/step-1..3` (type -> details/voorkeuren -> media/beschrijving).
+      Interne JSON-API met de sessie-cookies: `GET /services/api/listing/mylistings-count`,
+      `GET /services/api/conversation/auto-reply`, `GET /services/api/account/subscription`,
+      `POST /services/api/account/verification-status`. Gratis account; telefoon/ID nog niet
+      geverifieerd (doet de gebruiker).
+- [ ] Gebruiker zet de 4 studentenhuizen + kamers op Kamernet (+ telefoon/ID-verificatie).
+- [ ] Dan verkennen: API-calls voor activeren/deactiveren + datums/prijs wijzigen, en de
+      gesprekken-API (velden van een reactie). Daarna bouwen volgens de scope hierboven.
 
 ## Context: wat er vandaag al LIVE ging (los van Kamernet)
 
