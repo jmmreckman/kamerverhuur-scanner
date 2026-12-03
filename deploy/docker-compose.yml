@@ -91,6 +91,10 @@ services:
       - ./app.env
     volumes:
       - ./data:/app/data
+      # Altijd de actuele code (de Actions-deploy bouwt dit image niet opnieuw;
+      # de VPS-checkout wordt bij elke deploy wel bijgewerkt).
+      - ../kamerverhuur_scanner:/app/kamerverhuur_scanner:ro
+      - ../scripts:/app/scripts:ro
     shm_size: "256m"
     mem_limit: 700m
     command: ["python3", "-m", "scripts.kamernet_login_test"]

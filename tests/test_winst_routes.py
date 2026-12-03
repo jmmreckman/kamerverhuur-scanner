@@ -431,3 +431,34 @@ def test_pandkiezer_aandacht_toont_pand_merkje_per_signaal(opzet):
     assert "/pand/mahoniestraat/betalingen" in body
     # de lui geladen signalen krijgen dezelfde merkjes via JS
     assert '"kort": "Baumannlaan"' in body or '"kort":"Baumannlaan"' in body
+
+
+def test_kamernet_pagina_filter_keuze_en_koppeling(opzet):
+    from kamerverhuur_scanner import kamernet_db
+    client, config = opzet
+    conn = kamernet_db.verbind(config.state_dir)
+    kamernet_db.bewaar_advertentie(conn, {"RoomAdvertID": 7, "Street": "Menkemaborgstraat", "HouseNumber": "6",
+                                          "PriceRental": 898, "Surface": 14, "RoomAdvertStatusTypeID": 4})
+    kamernet_db.bewaar_reactie(conn, 7, {"conversationID": 11, "participantFirstName": "Zsombor",
+                                         "message": "Hoi<br/><b>Leeftijd:</b> 20 y.o <br/><b>Beroeps:</b> Student"})
+    conn.commit()
+    conn.close()
+    body = client.get("/kamernet").get_data(as_text=True)
+    assert "Zsombor" in body and "Menkemaborgstraat 6" in body and "/kamernet" in body
+    assert "Zsombor" not in client.get("/kamernet?min_leeftijd=30").get_data(as_text=True).split("Reacties", 1)[1]
+    resp = client.post("/kamernet/keuze", data={"reactie": ["11"], "keuze": "uitnodigen", "terug": "/kamernet?keuze=nieuw"})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/kamernet?keuze=nieuw")
+    client.post("/kamernet/koppel/7", data={"koppeling": "mahoniestraat|1"})
+    client.post("/kamernet/ververs")
+    conn = kamernet_db.verbind(config.state_dir)
+    assert conn.execute("SELECT keuze FROM reactie").fetchone()[0] == "uitnodigen"
+    assert tuple(conn.execute("SELECT pand_slug, kamer FROM advertentie").fetchone()) == ("mahoniestraat", "1")
+    from pathlib import Path
+    assert (Path(config.state_dir) / "kamernet" / "ververs").exists()
+
+
+def test_kamernet_alleen_voor_volledige_toegang(opzet):
+    client, _config = opzet
+    client.get("/logout")
+    client.post("/login", data={"username": "justin", "password": "geheim123"})
+    assert client.get("/kamernet").status_code == 403

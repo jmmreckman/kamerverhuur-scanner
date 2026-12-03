@@ -1,0 +1,178 @@
+"""Kamernet-advertenties en -reacties ophalen naar kamernet.db (alleen lezen).
+
+Draait in de `kamernet`-container (Chromium), via cron op de VPS:
+
+    cd /opt/kamerverhuur-scanner/deploy
+    docker compose --profile kamernet run --rm kamernet python3 -m scripts.kamernet_sync
+
+Werkwijze:
+- Hergebruikt de bewaarde sessie (<state_dir>/kamernet/sessie.json). Is die verlopen,
+  dan wordt er precies één keer opnieuw ingelogd. Mislukt dat, dan krijgt de beheerder
+  (hoogstens één keer per dag) een mail en stopt de run - niet blijven proberen.
+- Leest Kamernet's eigen paginadata (__NEXT_DATA__) van "Mijn advertenties" en per
+  advertentie van "Berichten" (?listingID=<id>). Er wordt niets ingevuld, aangeklikt of
+  verstuurd; gesprekken worden niet geopend (blijven ongelezen).
+- Schrijft naar kamernet.db (zie kamerverhuur_scanner/kamernet_db.py) en verwijdert een
+  eventueel "Nu ophalen"-verzoek (<state_dir>/kamernet/ververs).
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from datetime import date
+from pathlib import Path
+
+from kamerverhuur_scanner import kamernet_db
+from scripts import kamernet_login_test as login
+
+ADVERTENTIES_URL = "https://kamernet.nl/mijn-advertenties"
+BERICHTEN_URL = "https://kamernet.nl/mijn-berichten/default?listingID={id}&pageNo={pagina}"
+MAX_PAGINAS = 10
+
+
+def _paginadata(page) -> dict:
+    ruw = page.evaluate("() => document.getElementById('__NEXT_DATA__')?.textContent || ''") or "{}"
+    data = json.loads(ruw)
+    return ((data.get("props") or {}).get("pageProps") or {}).get("targetPageProps") or {}
+
+
+def _open(page, url: str) -> dict:
+    page.goto(url, wait_until="domcontentloaded", timeout=45000)
+    page.wait_for_timeout(1500)
+    login._pauze(0.5, 1.5)
+    return _paginadata(page)
+
+
+def _inloggen(page, email: str, wachtwoord: str) -> str:
+    login._naar_loginpagina(page)
+    page.wait_for_selector("input#email", timeout=20000)
+    login._pauze()
+    page.locator("input#email").click()
+    page.locator("input#email").press_sequentially(email, delay=90)
+    login._pauze(0.4, 1.0)
+    page.locator("input#password").click()
+    page.locator("input#password").press_sequentially(wachtwoord, delay=90)
+    login._pauze()
+    login._klik_inlogknop(page)
+    try:
+        page.wait_for_load_state("networkidle", timeout=20000)
+    except Exception:
+        pass
+    login._pauze(2, 3)
+    return login._beoordeel_na_submit(page)
+
+
+def _meld_fout(state_dir: str, melding: str) -> None:
+    """Mail de beheerder, hoogstens één keer per dag."""
+    vlag = Path(state_dir) / "kamernet" / "fout_gemeld.txt"
+    vandaag = date.today().isoformat()
+    if vlag.exists() and vlag.read_text().strip() == vandaag:
+        return
+    try:
+        from kamerverhuur_scanner.afschrijvingsbewaking import beheerder_ontvangers
+        from kamerverhuur_scanner.config import Config
+        from kamerverhuur_scanner.mailer import verstuur_email
+
+        config = Config.load()
+        ontvangers = beheerder_ontvangers(config)
+        if ontvangers:
+            verstuur_email(
+                config, ontvangers[0], "Kamernet-koppeling: ophalen mislukt",
+                "Steenhub kon de Kamernet-reacties niet ophalen.\n\n"
+                f"Melding: {melding}\n\n"
+                "Er wordt vandaag niet opnieuw gemaild. Controleer of inloggen op kamernet.nl nog werkt "
+                "(en of KAMERNET_EMAIL/KAMERNET_PASSWORD in app.env kloppen).",
+                bcc=ontvangers[1:],
+            )
+        vlag.write_text(vandaag)
+    except Exception as exc:  # mailen mag de run niet laten crashen
+        print(f"  (foutmail niet verstuurd: {exc})")
+
+
+def main() -> int:
+    from playwright.sync_api import sync_playwright
+
+    state_dir = os.environ.get("STATE_DIR", "/app/data").strip() or "/app/data"
+    werkmap = Path(state_dir) / "kamernet"
+    werkmap.mkdir(parents=True, exist_ok=True)
+    sessie = werkmap / "sessie.json"
+    email = os.environ.get("KAMERNET_EMAIL", "").strip()
+    wachtwoord = os.environ.get("KAMERNET_PASSWORD", "")
+
+    conn = kamernet_db.verbind(state_dir)
+    nu = kamernet_db._nu()
+    kamernet_db.zet_status(conn, "laatste_poging", nu)
+    conn.commit()
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            headless=True, args=["--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"],
+        )
+        try:
+            context = browser.new_context(
+                locale="nl-NL", timezone_id="Europe/Amsterdam", viewport={"width": 1280, "height": 900},
+                user_agent=login._gewone_user_agent(browser),
+                storage_state=str(sessie) if sessie.exists() else None,
+            )
+            page = context.new_page()
+
+            data = _open(page, ADVERTENTIES_URL)
+            if "myListings" not in data:
+                if not email or not wachtwoord:
+                    melding = "niet ingelogd en geen KAMERNET_EMAIL/KAMERNET_PASSWORD ingesteld"
+                else:
+                    print("Sessie verlopen -> één keer opnieuw inloggen")
+                    uitkomst = _inloggen(page, email, wachtwoord)
+                    melding = None if uitkomst == "GELUKT" else uitkomst
+                    if melding is None:
+                        context.storage_state(path=str(sessie))
+                        os.chmod(sessie, 0o600)
+                        data = _open(page, ADVERTENTIES_URL)
+                        if "myListings" not in data:
+                            melding = "ingelogd, maar 'Mijn advertenties' gaf geen gegevens"
+                if melding:
+                    print("MISLUKT:", melding)
+                    kamernet_db.zet_status(conn, "laatste_fout", f"{nu}: {melding}")
+                    conn.commit()
+                    _meld_fout(state_dir, melding)
+                    return 1
+
+            advertenties = list(data.get("myListings") or [])
+            # Ook de inactieve advertenties (andere tab); onbekende statuswaarden schaden niet.
+            for status in (1, 2):
+                extra = _open(page, f"{ADVERTENTIES_URL}?listingStatus={status}").get("myListings") or []
+                bekend = {a["RoomAdvertID"] for a in advertenties}
+                advertenties += [a for a in extra if a["RoomAdvertID"] not in bekend]
+
+            nieuw = 0
+            for ad in advertenties:
+                kamernet_db.bewaar_advertentie(conn, ad)
+                lid = int(ad["RoomAdvertID"])
+                for pagina in range(1, MAX_PAGINAS + 1):
+                    d = _open(page, BERICHTEN_URL.format(id=lid, pagina=pagina))
+                    rp = d.get("routeParams") or {}
+                    if rp.get("listingID") != lid or rp.get("pageNo", 1) != pagina:
+                        break  # filter/paginering niet (meer) zoals verwacht -> niet gokken
+                    gesprekken = d.get("conversations") or []
+                    for g in gesprekken:
+                        nieuw += kamernet_db.bewaar_reactie(conn, lid, g)
+                    if len(gesprekken) < int(rp.get("rowsPerPage") or 20):
+                        break
+                conn.commit()
+
+            context.storage_state(path=str(sessie))
+            os.chmod(sessie, 0o600)
+            kamernet_db.zet_status(conn, "laatste_sync", nu)
+            kamernet_db.zet_status(conn, "laatste_fout", "")
+            conn.commit()
+            (werkmap / "ververs").unlink(missing_ok=True)
+            print(f"GELUKT: {len(advertenties)} advertentie(s), {nieuw} nieuwe reactie(s)")
+            return 0
+        finally:
+            browser.close()
+            conn.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

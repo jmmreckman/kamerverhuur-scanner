@@ -29,7 +29,7 @@ from kamerverhuur_scanner import (
     aanwezigheid, document_ai, drive_browse, drive_sync, huuroverzicht, mail_voorkeuren,
     state, verwarming_db, verwarming_regels, winst,
 )
-from kamerverhuur_scanner import db, kamer_hernoemen
+from kamerverhuur_scanner import db, kamer_hernoemen, kamernet_db
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.lokale_media import LokaleMediaClient
 from kamerverhuur_scanner.mailer import MailError, verstuur_email
@@ -333,6 +333,7 @@ def create_app(config: Config | None = None) -> Flask:
             "pand_wissel_url": _pand_wissel_url,
             "huidig_jaar": date.today().year,
             "postvak_beschikbaar": _mag_postvak() and postvak.creds_aanwezig(config),
+            "kamernet_beschikbaar": _mag_postvak(),
         }
 
     def _kamer_of_404(sheet: SheetClient, kamer_naam: str) -> Tenant:
@@ -576,6 +577,102 @@ def create_app(config: Config | None = None) -> Flask:
             if leeg or aflopend:
                 uit.append({"slug": p.slug, "naam": p.naam, "leeg": leeg, "aflopend": aflopend})
         return jsonify(uit)
+
+    # --- Kamernet-reacties (alleen volledige-toegang beheerders; het is één Kamernet-account) ---
+    # De gegevens komen uit kamernet.db, gevuld door scripts/kamernet_sync.py in de
+    # kamernet-container (cron). De webapp zelf praat nooit met Kamernet.
+
+    def _kamernet_verzoekbestand() -> Path:
+        return Path(config.state_dir) / "kamernet" / "ververs"
+
+    @app.route("/kamernet")
+    @login_required
+    def kamernet_overzicht():
+        if not _mag_postvak():
+            abort(403)
+        a = request.args
+
+        def _int(naam):
+            try:
+                return int(a.get(naam)) if a.get(naam) else None
+            except ValueError:
+                return None
+
+        filt = kamernet_db.Filter(
+            listing_id=_int("advertentie"),
+            keuze=a.get("keuze") if a.get("keuze") in kamernet_db.KEUZES else None,
+            min_leeftijd=_int("min_leeftijd"), max_leeftijd=_int("max_leeftijd"),
+            alleen_studenten=a.get("studenten") == "1",
+            verhuis_vanaf=a.get("verhuis_vanaf") or None, verhuis_tot=a.get("verhuis_tot") or None,
+            min_maanden=_int("min_maanden"), zoek=(a.get("zoek") or "").strip() or None,
+        )
+        conn = kamernet_db.verbind(config.state_dir)
+        try:
+            advertenties = kamernet_db.lijst_advertenties(conn)
+            reacties = kamernet_db.lijst_reacties(conn, filt)
+            status = kamernet_db.lees_status(conn)
+        finally:
+            conn.close()
+        panden = _properties()
+        kamers_per_pand = []
+        for p in panden:
+            try:
+                kamers_per_pand.append((p, [k.kamer for k in SheetClient(config, p).get_kamers()]))
+            except Exception:
+                app.logger.exception("Kamers ophalen voor %s mislukt (Kamernet-koppeling).", p.slug)
+        return render_template(
+            "kamernet.html", advertenties=advertenties, reacties=reacties, status=status, filt=filt,
+            kamers_per_pand=kamers_per_pand, verzoek_loopt=_kamernet_verzoekbestand().exists(),
+            panden_op_slug={p.slug: p for p in panden},
+        )
+
+    @app.route("/kamernet/ververs", methods=["POST"])
+    @login_required
+    def kamernet_ververs():
+        if not _mag_postvak():
+            abort(403)
+        pad = _kamernet_verzoekbestand()
+        pad.parent.mkdir(parents=True, exist_ok=True)
+        pad.write_text(date.today().isoformat())
+        flash("Ophalen aangevraagd - binnen een paar minuten staan de nieuwe reacties hier.")
+        return redirect(url_for("kamernet_overzicht"))
+
+    @app.route("/kamernet/koppel/<int:listing_id>", methods=["POST"])
+    @login_required
+    def kamernet_koppel(listing_id: int):
+        if not _mag_postvak():
+            abort(403)
+        pand_slug, _, kamer = (request.form.get("koppeling") or "").partition("|")
+        conn = kamernet_db.verbind(config.state_dir)
+        try:
+            kamernet_db.koppel(conn, listing_id, pand_slug or None, kamer or None)
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Koppeling opgeslagen." if pand_slug else "Koppeling verwijderd.")
+        return redirect(url_for("kamernet_overzicht"))
+
+    @app.route("/kamernet/keuze", methods=["POST"])
+    @login_required
+    def kamernet_keuze():
+        if not _mag_postvak():
+            abort(403)
+        keuze = request.form.get("keuze")
+        if keuze not in kamernet_db.KEUZES:
+            abort(400)
+        ids = [int(i) for i in request.form.getlist("reactie") if i.isdigit()]
+        if not ids:
+            flash("Vink eerst een of meer reacties aan.")
+        else:
+            conn = kamernet_db.verbind(config.state_dir)
+            try:
+                n = kamernet_db.zet_keuze(conn, ids, keuze)
+                conn.commit()
+            finally:
+                conn.close()
+            flash(f"{n} reactie(s) op '{keuze}' gezet.")
+        terug = request.form.get("terug") or ""
+        return redirect(terug if terug.startswith("/kamernet") else url_for("kamernet_overzicht"))
 
     # --- Postvak info@ (webmail-achtig, alleen voor volledige-toegang beheerders) ---
 

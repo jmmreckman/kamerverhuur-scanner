@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Kamernet-reacties{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Kamernet</h1>
+  <p class="muted">Reacties op je Kamernet-advertenties, overdag elk uur opgehaald.
+    {% if status.laatste_sync %}Laatst opgehaald: {{ status.laatste_sync[:16]|replace('T', ' ') }}.{% else %}Nog niet opgehaald.{% endif %}
+  </p>
+  {% if status.laatste_fout %}<p style="color:#b42318">Laatste poging mislukt: {{ status.laatste_fout }}</p>{% endif %}
+  <form method="post" action="{{ url_for('kamernet_ververs') }}" style="display:inline">
+    <button class="btn btn-secondary btn-xs js-busy" type="submit" {% if verzoek_loopt %}disabled{% endif %}>
+      {{ 'Ophalen aangevraagd…' if verzoek_loopt else 'Nu ophalen' }}</button>
+  </form>
+</div>
+
+<div class="card" style="margin-bottom:1.2rem">
+  <h2 style="margin-top:0">Advertenties</h2>
+  {% if not advertenties %}
+  <p class="muted">Nog geen advertenties opgehaald.</p>
+  {% else %}
+  <div class="tabel-scroll">
+  <table>
+    <tr><th>Advertentie</th><th>Prijs</th><th>Reacties</th><th>Gekoppeld aan Steenhub-kamer</th></tr>
+    {% for a in advertenties %}
+    <tr>
+      <td><a href="https://kamernet.nl/voorbeeldweergave/{{ a.listing_id }}/myadverts" target="_blank" rel="noopener">{{ a.straat }} {{ a.huisnummer }}{{ a.toevoeging or '' }}</a>
+        <div class="muted" style="font-size:.85rem">{{ a.titel }} &middot; #{{ a.listing_id }}{% if a.status_id != 4 %} &middot; niet live{% endif %}</div></td>
+      <td style="white-space:nowrap">€{{ '%.0f'|format(a.prijs or 0) }} &middot; {{ a.oppervlakte }} m²</td>
+      <td><a href="{{ url_for('kamernet_overzicht', advertentie=a.listing_id) }}">{{ a.n_reacties }}</a>{% if a.n_nieuw %} <span class="pil pil-neutral">{{ a.n_nieuw }} nieuw</span>{% endif %}</td>
+      <td>
+        <form method="post" action="{{ url_for('kamernet_koppel', listing_id=a.listing_id) }}" style="display:flex;gap:.4rem;align-items:center">
+          <select name="koppeling">
+            <option value="">— niet gekoppeld —</option>
+            {% for p, kamers in kamers_per_pand %}
+            <optgroup label="{{ p.naam }}">
+              {% for k in kamers %}
+              <option value="{{ p.slug }}|{{ k }}" {% if a.pand_slug == p.slug and a.kamer == k %}selected{% endif %}>{{ k }}</option>
+              {% endfor %}
+            </optgroup>
+            {% endfor %}
+          </select>
+          <button class="btn btn-secondary btn-xs" type="submit">Opslaan</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Reacties</h2>
+  <form method="get" action="{{ url_for('kamernet_overzicht') }}" class="kn-filters">
+    <label>Advertentie
+      <select name="advertentie">
+        <option value="">alle</option>
+        {% for a in advertenties %}<option value="{{ a.listing_id }}" {% if filt.listing_id == a.listing_id %}selected{% endif %}>{{ a.straat }} {{ a.huisnummer }} (#{{ a.listing_id }})</option>{% endfor %}
+      </select></label>
+    <label>Status
+      <select name="keuze">
+        <option value="">alle</option>
+        {% for k in ['nieuw', 'uitnodigen', 'afgewezen'] %}<option value="{{ k }}" {% if filt.keuze == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+      </select></label>
+    <label>Leeftijd <span style="display:flex;gap:.25rem">
+      <input type="number" name="min_leeftijd" value="{{ filt.min_leeftijd if filt.min_leeftijd is not none else '' }}" placeholder="min" style="width:4.5rem">
+      <input type="number" name="max_leeftijd" value="{{ filt.max_leeftijd if filt.max_leeftijd is not none else '' }}" placeholder="max" style="width:4.5rem"></span></label>
+    <label>Verhuisdatum vanaf <input type="date" name="verhuis_vanaf" value="{{ filt.verhuis_vanaf or '' }}"></label>
+    <label>t/m <input type="date" name="verhuis_tot" value="{{ filt.verhuis_tot or '' }}"></label>
+    <label>Min. verblijf
+      <select name="min_maanden">
+        <option value="">geen</option>
+        {% for m, t in [(3, '3 maanden'), (6, '6 maanden'), (12, '1 jaar'), (24, '2 jaar')] %}<option value="{{ m }}" {% if filt.min_maanden == m %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select></label>
+    <label style="flex-direction:row;align-items:center;gap:.35rem"><input type="checkbox" name="studenten" value="1" {% if filt.alleen_studenten %}checked{% endif %}> alleen studenten</label>
+    <label>Zoeken <input type="text" name="zoek" value="{{ filt.zoek or '' }}" placeholder="naam, tekst, taal"></label>
+    <span style="display:flex;gap:.4rem;align-items:flex-end">
+      <button class="btn btn-secondary btn-xs" type="submit">Filteren</button>
+      <a class="btn btn-secondary btn-xs" href="{{ url_for('kamernet_overzicht') }}">Wissen</a>
+    </span>
+  </form>
+
+  {% if not reacties %}
+  <p class="muted">Geen reacties{% if request.args %} met deze filters{% endif %}.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('kamernet_keuze') }}" id="kn-keuze">
+    <input type="hidden" name="terug" value="{{ request.full_path }}">
+    <p class="muted" style="margin:.6rem 0">{{ reacties|length }} reactie(s).
+      <label style="display:inline"><input type="checkbox" id="kn-alles"> alles aanvinken</label></p>
+    <div class="tabel-scroll">
+    <table>
+      <tr><th></th><th>Naam</th><th>Leeftijd</th><th>Beroep</th><th>Verblijf</th><th>Verhuist</th><th>Talen</th><th>Ontvangen</th><th>Status</th></tr>
+      {% for r in reacties %}
+      <tr style="{{ 'font-weight:600' if r.keuze == 'nieuw' }}">
+        <td><input type="checkbox" name="reactie" value="{{ r.conversation_id }}" class="kn-vink"></td>
+        <td><a href="https://kamernet.nl/mijn-berichten/default/conversaties/{{ r.conversation_id }}?fromListingID=0" target="_blank" rel="noopener">{{ r.voornaam }} {{ r.achternaam }}</a>
+          <details style="font-weight:400"><summary class="muted" style="font-size:.85rem;cursor:pointer">bericht{% if r.kamer %} &middot; {{ r.kamer }}{% endif %}</summary>
+            <div style="white-space:pre-wrap;max-width:46rem;font-size:.9rem;margin-top:.3rem">{{ r.tekst }}</div></details></td>
+        <td>{{ r.leeftijd or '' }}</td>
+        <td>{{ r.beroep or '' }}</td>
+        <td style="white-space:nowrap">{{ r.verblijfsduur or '' }}</td>
+        <td style="white-space:nowrap">{{ r.verhuisdatum[8:10] ~ '-' ~ r.verhuisdatum[5:7] ~ '-' ~ r.verhuisdatum[:4] if r.verhuisdatum else '' }}</td>
+        <td>{{ r.talen or '' }}</td>
+        <td style="white-space:nowrap">{{ (r.datum or '')[:16]|replace('T', ' ') }}</td>
+        <td><span class="pil {{ 'pil-neutral' if r.keuze == 'nieuw' }}" style="{{ 'background:#dcfce7;color:#166534' if r.keuze == 'uitnodigen' }}{{ 'background:#fee2e2;color:#991b1b' if r.keuze == 'afgewezen' }}">{{ r.keuze }}</span>
+          {% if r.bericht_verzonden_op %}<div class="muted" style="font-size:.8rem">bericht gestuurd</div>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.8rem">
+      <button class="btn btn-xs" type="submit" name="keuze" value="uitnodigen">Uitnodigen (standaardbericht)</button>
+      <button class="btn btn-secondary btn-xs" type="submit" name="keuze" value="afgewezen">Afwijzen</button>
+      <button class="btn btn-secondary btn-xs" type="submit" name="keuze" value="nieuw">Terug naar nieuw</button>
+    </div>
+    <p class="muted" style="font-size:.85rem;margin-top:.5rem">Het standaardbericht (verwijzing naar steenhub.nl/aanbod) wordt in de volgende stap automatisch verstuurd naar wie op "uitnodigen" staat; nu wordt alleen je keuze bewaard.</p>
+  </form>
+  {% endif %}
+</div>
+
+<style>
+  .kn-filters { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:flex-end; }
+  .kn-filters label { display:flex; flex-direction:column; gap:.2rem; font-size:.85rem; }
+</style>
+<script>
+  (function () {
+    var alles = document.getElementById("kn-alles");
+    if (alles) alles.addEventListener("change", function () {
+      document.querySelectorAll(".kn-vink").forEach(function (v) { v.checked = alles.checked; });
+    });
+  })();
+</script>
+{% endblock %}
