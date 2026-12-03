@@ -158,6 +158,17 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   verrijkt daarmee het verse concept (`contracts.werk_metadata_bij`). Voor bv. een gemeente die een
   handtekening < 3 maanden oud eist voor de inschrijving.
 - `kamerverhuur_scanner/models.py` — dataclasses (`Pand`, `Tenant`, …).
+- **Kamernamen = Engels, één conventie** (dec 2026): `Ground floor street side`, `First floor
+  garden side`, `Second floor …`, `Attic`, `Upper floor rooms` (Dordtselaan) e.d. - geen eigen NL-
+  afkortingen meer (BG/1e/zolder). De naam staat letterlijk in mails ("the room at <pand> (<kamer>)"),
+  op de aanbodpagina, als standaard-kameromschrijving in artikel 1 van nieuwe contracten en als
+  WWSO-bestandsnaam. **Hernoemen kan alleen goed via `kamerverhuur_scanner/kamer_hernoemen.py`**
+  (de kamernaam is een sleutel in DB's, JSON-state, mediamappen, documentverzoeken, sleutellijst en
+  Drive-WWSO); grid en "huurder bewerken" roepen dat automatisch aan, en
+  `scripts/hernoem_kamers.py <mapping.json> [--droog]` doet het in bulk. Oude namen blijven als alias
+  (`<state_dir>/kamer_aliassen.json`): oude links sturen door, oude contracten (bewust ongewijzigd)
+  blijven bij de kamer zichtbaar, WWSO vindt ook een rapport onder een oude naam. Tado/evohome-
+  zonenamen (de knoppen zelf) houden hun oude naam; de koppeling in Steenhub is wat telt.
 - **Bezichtiging-bevestiging (groene/rode knop)** (nov 2026): de Engelstalige
   bevestigingsmail (`webapp/bezichtiging.py: bouw_bevestigingsmail`) bevat nu een
   groene knop "Yes, I confirm and will attend" en rode knop "No longer interested"
@@ -431,7 +442,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 - **Drive-mapstructuur per pand (opgeschoond dec 2026, zo verwacht de code het):**
   `Steenhub <pandnaam>/Huidige huurders/<naam exact als in de DB>/` (plat: contract + ID +
   inkomen + inschrijving direct in de map, géén submappen), `Oude huurders/<naam>/`, en
-  `wwso/<jaar>/<kamernaam>.pdf` (kleine letters, bestandsnaam = kamernaam, mét `.pdf`).
+  `wwso/<jaar>/<kamernaam>.pdf` (map in kleine letters, bestandsnaam = de Engelse kamernaam, mét `.pdf`).
   Handmatig ingevoegde oude contracten heten `Huurcontract getekend - <naam> (<tekendatum>).pdf`.
   Ongetekende concepten en de oude bronmappen (o.a. `Vóór steenhub documentatie/`, oude
   huurcontract-/ID-mappen, niet-gekozen WWSO-varianten) staan in de hoofdmap **`Archief/`**,
