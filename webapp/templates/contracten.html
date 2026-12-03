@@ -56,6 +56,10 @@
               onsubmit="return confirm('Een vers concept met dezelfde inhoud aanmaken en opnieuw laten tekenen? Ingangsdatum en afspraken blijven gelijk - alleen de tekendatum wordt nieuw.');">
           <button type="submit" class="btn btn-secondary btn-xs">Opnieuw tekenen</button>
         </form>
+        <form method="post" action="{{ url_for('contract_naar_drive', pand_slug=huidig_pand.slug, bestandsnaam=c) }}" style="display:inline"
+              title="Zet de getekende PDF (opnieuw) in de Drive-map van de huurder - bv. als dat bij het tekenen mislukte">
+          <button type="submit" class="btn btn-secondary btn-xs js-busy">Naar Drive zetten</button>
+        </form>
         {% endif %}
         {% if item.kan_bevestiging_mailen %}
         <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bevestiging', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Mail bevestiging</a>

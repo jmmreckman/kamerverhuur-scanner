@@ -3765,6 +3765,31 @@ def create_app(config: Config | None = None) -> Flask:
             })
         return render_template("contracten.html", contracten=contracten, kamers=_sheet_kamers())
 
+    @app.route("/pand/<pand_slug>/contracten/<bestandsnaam>/naar-drive", methods=["POST"])
+    @login_required
+    def contract_naar_drive(pand_slug: str, bestandsnaam: str):
+        """Zet een getekend contract (opnieuw) als PDF in de Drive-map van de
+        huurder - voor als dat bij het afronden van de ondertekening mislukte.
+        Overschrijft een eventueel al aanwezige versie (zelfde bestandsnaam)."""
+        if not contracts.is_getekend_contract(bestandsnaam):
+            flash("Alleen een getekend contract kan naar Drive gezet worden.")
+            return redirect(url_for("contracten_overzicht", pand_slug=pand_slug))
+        try:
+            contracts.lees_contract(pand_slug, bestandsnaam, config.state_dir)
+        except FileNotFoundError:
+            abort(404)
+        try:
+            gelukt, huurder_naam = _getekend_contract_naar_drive(g.pand, pand_slug, bestandsnaam)
+        except contracts.PdfGenerationError:
+            app.logger.exception("PDF-generatie van %s voor Drive is mislukt.", bestandsnaam)
+            flash("De PDF van dit contract kon niet worden gemaakt - niets naar Drive gezet.")
+            return redirect(url_for("contracten_overzicht", pand_slug=pand_slug))
+        if gelukt:
+            flash(f"Getekend contract staat in Drive: Huidige huurders/{huurder_naam}.")
+        else:
+            flash("Uploaden naar Drive is mislukt - is de Drive-koppeling (rclone) in orde? Probeer het later opnieuw.")
+        return redirect(url_for("contracten_overzicht", pand_slug=pand_slug))
+
     @app.route("/pand/<pand_slug>/huurder-gegevens-opvragen", methods=["POST"])
     @login_required
     def huurder_gegevens_opvragen(pand_slug: str):
@@ -4028,6 +4053,35 @@ def create_app(config: Config | None = None) -> Flask:
                 mislukt.append(o["email"])
         return mislukt
 
+    def _getekend_contract_naar_drive(pand, pand_slug: str, getekend_bestandsnaam: str) -> tuple[bool, str]:
+        """Maakt de PDF van een getekend contract en zet die in de Drive-map van de
+        huurder (Huidige huurders/<naam>). Geeft (gelukt, huurder_naam) terug."""
+        metadata = contracts.lees_metadata(pand_slug, getekend_bestandsnaam, config.state_dir)
+        huurder_naam = metadata.get("huurder_naam") or "Onbekend"
+        pdf = contracts.genereer_pdf(pand_slug, getekend_bestandsnaam, config.state_dir)
+        pdf_bestandsnaam = Path(getekend_bestandsnaam).with_suffix(".pdf").name
+        return drive_sync.upload_bestand(config, pand, huurder_naam, pdf_bestandsnaam, pdf), huurder_naam
+
+    def _meld_drive_probleem(pand, pand_slug: str, getekend_bestandsnaam: str, huurder_naam: str, wat: str) -> None:
+        """Seintje aan de beheerder(s) als een getekend contract niet in Drive is
+        gekomen, met de link naar het contractenoverzicht (knop "Naar Drive zetten").
+        Best-effort: mag het afronden van de ondertekening nooit laten mislukken."""
+        ontvangers = _ontvangers(pand_slug, "contracten", config.email_bcc)
+        if not ontvangers:
+            return
+        overzicht_url = url_for("contracten_overzicht", pand_slug=pand_slug, _external=True)
+        try:
+            verstuur_email(
+                config, ontvangers[0],
+                f"Let op: getekend contract niet in Drive - {huurder_naam}, {pand.naam}",
+                f"Het contract van {huurder_naam} ({pand.naam}) is volledig ondertekend, maar {wat}.\n\n"
+                f"Het getekende contract staat wel veilig op de server ({getekend_bestandsnaam}). "
+                f"Zet het alsnog in Drive via de knop \"Naar Drive zetten\" bij dit contract:\n{overzicht_url}",
+                bcc=ontvangers[1:],
+            )
+        except MailError:
+            app.logger.exception("Melding 'getekend contract niet in Drive' kon niet worden gemaild.")
+
     def _rond_ondertekening_af(pand_slug: str, bestandsnaam: str, pand) -> None:
         """Wordt aangeroepen zodra de laatste partij getekend heeft: maakt de
         definitieve, ondertekende contractversie en mailt die (als PDF) naar
@@ -4039,14 +4093,21 @@ def create_app(config: Config | None = None) -> Flask:
         )
         ondertekenen.markeer_afgerond(pand_slug, bestandsnaam, config.state_dir, getekend_bestandsnaam)
         metadata = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir)
+        huurder_naam = metadata.get("huurder_naam") or "Onbekend"
         try:
             pdf = contracts.genereer_pdf(pand_slug, getekend_bestandsnaam, config.state_dir)
         except contracts.PdfGenerationError:
             app.logger.exception("PDF-generatie van het ondertekende contract %s is mislukt.", getekend_bestandsnaam)
+            _meld_drive_probleem(pand, pand_slug, getekend_bestandsnaam, huurder_naam,
+                                 "de PDF van het getekende contract kon niet worden gemaakt")
             return
-        huurder_naam = metadata.get("huurder_naam") or "Onbekend"
         pdf_bestandsnaam = Path(getekend_bestandsnaam).with_suffix(".pdf").name
-        drive_sync.upload_bestand(config, pand, huurder_naam, pdf_bestandsnaam, pdf)
+        if not drive_sync.upload_bestand(config, pand, huurder_naam, pdf_bestandsnaam, pdf) and config.rclone_remote:
+            # Voorheen faalde dit stil (alleen een logregel) - zo raakte een getekend
+            # contract ongemerkt kwijt voor Drive. Nu krijg je een seintje met de
+            # knop om het opnieuw te proberen.
+            _meld_drive_probleem(pand, pand_slug, getekend_bestandsnaam, huurder_naam,
+                                 "de upload naar Google Drive is mislukt")
         documenten_url = _documenten_url(pand_slug, f"Huidige huurders/{huurder_naam}", extern=True)
         bcc = _ontvangers(pand_slug, "contracten", config.email_bcc)
         for o in ronde["ondertekenaars"]:

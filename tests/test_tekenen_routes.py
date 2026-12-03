@@ -48,6 +48,16 @@ class FakeSheetClient:
 
 @pytest.fixture
 def app_client(tmp_path, monkeypatch):
+    return _bouw_app_client(tmp_path, monkeypatch)
+
+
+@pytest.fixture
+def app_client_met_drive(tmp_path, monkeypatch):
+    """Zelfde app, maar mét ingestelde Drive-koppeling (RCLONE_REMOTE)."""
+    return _bouw_app_client(tmp_path, monkeypatch, rclone_remote="gdrive:Test")
+
+
+def _bouw_app_client(tmp_path, monkeypatch, **config_extra):
     import webapp.app as appmodule
     monkeypatch.setattr(appmodule, "SheetClient", FakeSheetClient)
     monkeypatch.chdir(tmp_path)
@@ -78,6 +88,7 @@ def app_client(tmp_path, monkeypatch):
         smtp_password="geheim", smtp_from_email="info@steenhub.nl", smtp_from_naam="Steenhub",
         email_bcc=["jurian@example.com", "justin@example.com"],
         email_bcc_beheerder=["jurian@example.com"],
+        **config_extra,
     )
     app = create_app(config)
     app.testing = True
@@ -446,6 +457,74 @@ def test_alle_partijen_tekenen_uploadt_getekend_contract_naar_drive(mock_smtp_cl
     assert pand_slug == "mahoniestraat"
     assert huurder_naam == "Bence Neumayer"
     assert geuploade_bestandsnaam.endswith(".pdf")
+
+
+def _teken_volledig(app_client) -> str:
+    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
+    app_client.post(f"/pand/mahoniestraat/contracten/{bestandsnaam}/tekenverzoek")
+    tokens = _tokens(bestandsnaam)
+    for rol_sleutel, naam in [("huurder", "Bence Neumayer"), ("verhuurder", "Jurian Reckman"), ("verhuurder-2", "Justin Winkelman")]:
+        app_client.post(
+            f"/tekenen/{tokens[rol_sleutel]['token']}",
+            data={"getekende_naam": naam, "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
+        )
+    return ondertekenen.lees_ondertekenronde("mahoniestraat", bestandsnaam, ".")["getekend_bestandsnaam"]
+
+
+@patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
+def test_mislukte_drive_upload_bij_afronden_mailt_beheerder(mock_smtp_cls, app_client_met_drive, monkeypatch):
+    import webapp.app as appmodule
+
+    monkeypatch.setattr(appmodule.drive_sync, "upload_bestand", lambda *a, **k: False)
+    smtp_instance = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = smtp_instance
+    _teken_volledig(app_client_met_drive)
+
+    onderwerpen = [call.args[0]["Subject"] for call in smtp_instance.send_message.call_args_list]
+    assert any("niet in Drive" in o for o in onderwerpen)
+    # de gewone mails met het getekende contract gaan gewoon nog door
+    assert sum("Getekend huurcontract" in o or "Signed rental agreement" in o for o in onderwerpen) == 3
+
+
+@patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
+def test_geslaagde_drive_upload_geeft_geen_melding(mock_smtp_cls, app_client_met_drive, monkeypatch):
+    import webapp.app as appmodule
+
+    monkeypatch.setattr(appmodule.drive_sync, "upload_bestand", lambda *a, **k: True)
+    smtp_instance = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = smtp_instance
+    _teken_volledig(app_client_met_drive)
+
+    onderwerpen = [call.args[0]["Subject"] for call in smtp_instance.send_message.call_args_list]
+    assert not any("niet in Drive" in o for o in onderwerpen)
+
+
+@patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
+def test_knop_naar_drive_zet_getekend_contract_opnieuw_in_drive(mock_smtp_cls, app_client, monkeypatch):
+    import webapp.app as appmodule
+
+    smtp_instance = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = smtp_instance
+    getekend = _teken_volledig(app_client)
+
+    overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
+    assert f"/contracten/{getekend}/naar-drive" in overzicht
+
+    uploads = []
+    monkeypatch.setattr(
+        appmodule.drive_sync, "upload_bestand",
+        lambda config, pand, huurder_naam, bestandsnaam, inhoud: uploads.append((huurder_naam, bestandsnaam)) or True,
+    )
+    resp = app_client.post(f"/pand/mahoniestraat/contracten/{getekend}/naar-drive", follow_redirects=True)
+    assert resp.status_code == 200
+    assert uploads == [("Bence Neumayer", getekend.replace(".html", ".pdf"))]
+    assert "staat in Drive" in resp.get_data(as_text=True)
+
+
+def test_knop_naar_drive_weigert_concept(app_client):
+    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
+    resp = app_client.post(f"/pand/mahoniestraat/contracten/{bestandsnaam}/naar-drive", follow_redirects=True)
+    assert "Alleen een getekend contract" in resp.get_data(as_text=True)
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")

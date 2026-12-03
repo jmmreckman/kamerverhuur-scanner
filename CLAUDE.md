@@ -428,6 +428,11 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   daarom sinds okt 2026 ook de Drive-map automatisch mee (`drive_sync.hernoem_pand_map`, vanuit
   `pand_bewerken`); vóór die fix "weesde" een hernoeming de hele map (WWSO-rapporten/huurders
   onvindbaar). Handmatig een pandnaam wijzigen? Hernoem dan óók de Drive-map mee.
+- **Getekend contract → Drive** (`_rond_ondertekening_af`): PDF naar `Huidige huurders/<huurder_naam>/`.
+  Faalde vroeger **stil** (alleen logregel; zo raakte er één kwijt bij de rclone-omzetting van
+  25-10-2026). Sinds dec 2026: bij een mislukte upload (mits Drive ingesteld) of mislukte PDF een
+  mail aan de beheerder, en op de Contracten-pagina bij elk getekend contract een knop
+  **"Naar Drive zetten"** (`contract_naar_drive`, overschrijft dezelfde bestandsnaam).
 - **WWSO-rapporten** staan per pand in `wwso/<jaartal>/<kamernaam>.pdf` (relatief t.o.v. de
   pand-hoofdmap) en worden als bijlage bij het concept-contract gevoegd (`webapp/wwso.py`).
   rclone/Drive-paden zijn **hoofdlettergevoelig**: de map moet exact `wwso` heten (niet `WWSO`).
