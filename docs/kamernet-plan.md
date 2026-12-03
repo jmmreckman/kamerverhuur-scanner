@@ -114,6 +114,25 @@ opnieuw op te bouwen.
       `GET /services/api/conversation/auto-reply`, `GET /services/api/account/subscription`,
       `POST /services/api/account/verification-status`. Gratis account; telefoon/ID nog niet
       geverifieerd (doet de gebruiker).
+- [x] **Eerste advertentie live (3-12-2026)**: Menkemaborgstraat 6, listing-id `2423053`
+      (`/voorbeeldweergave/<id>/myadverts`, bewerken `/maken-advertentie/<id>/step-1..3`).
+      Telefoon/ID nu geverifieerd. De lijst "Mijn advertenties" en "Berichten" komen server-side
+      gerenderd (HTML), geen JSON-call.
+- [x] **Bewerk-API (supplyflow), JSON-POSTs met de sessie-cookies**, elk `{"listingID": <id>, ...}`:
+      `cra-availability` `{rentalPeriodID, availabilityStartDate "2027-01-01T00:00:00",
+      availabilityEndDate, viewingDateTime}`; `cra-rentalprice` `{rent, isGWEInclusive, deposit,
+      additionalCosts}`; ook `cra-roomtype`, `cra-address`, `cra-studenthouse`,
+      `cra-surface-furnishing`, `cra-ownertype`, `cra-details`, `cra-preferredtenant`.
+      **VALKUIL: een wizardstap OPENEN slaat meteen op** ("Automatisch opgeslagen") - alle
+      cra-calls van die stap gaan direct de deur uit. Dus nooit stappen "even bekijken"; in de
+      koppeling alleen gericht `cra-availability`/`cra-rentalprice` aanroepen met de volledige
+      huidige waarden. Kamernet keurt wijzigingen handmatig goed (tot 2 uur).
+- [x] **Reactie-velden** (lijst `mijn-berichten/default`, gesprek
+      `/mijn-berichten/default/conversaties/<id>?fromListingID=0`): naam, datum, advertentie
+      ("Straat - €prijs - m²"), vrije tekst, en vast: Verblijfsduur, Geslacht, Leeftijd, Beroeps
+      (bv. Werkende student), Gesproken taal, Huisdieren, Verwachte verhuisdatum, Mensen verhuizen.
+- [ ] Nog te verkennen (met akkoord, want het muteert): endpoint van "Inactiveren"/"Activeren"
+      en van een bericht versturen (antwoordformulier in het gesprek).
 - [ ] Gebruiker zet de 4 studentenhuizen + kamers op Kamernet (+ telefoon/ID-verificatie).
 - [ ] Dan verkennen: API-calls voor activeren/deactiveren + datums/prijs wijzigen, en de
       gesprekken-API (velden van een reactie). Daarna bouwen volgens de scope hierboven.
