@@ -43,6 +43,12 @@ NOTIFICATIE_TYPES: dict[str, tuple[str, str]] = {
         "Dit bepaalt alleen of jij daarvan een CC krijgt - uitgevinkt = de aanmelder krijgt de "
         "bevestiging nog steeds, maar jij staat er niet in de CC.",
     ),
+    "afschrijvingen": (
+        "Waarschuwing: vaste afschrijving ontbreekt",
+        "Alleen voor de beheerder (toegang tot alle panden): als de hypotheek, energie of een andere "
+        "vaste last een paar werkdagen na de normale datum niet van de rekening van een pand is "
+        "afgeschreven - bv. omdat hij van de verkeerde rekening ging.",
+    ),
     "betalingsstatus": (
         "\"Alles betaald\"-melding",
         "Automatisch bericht zodra de huur van alle kamers van een pand in een maand volledig binnen is.",

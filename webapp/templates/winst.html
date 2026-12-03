@@ -94,5 +94,9 @@
 <div class="card">
   <h2>Winst over tijd</h2>
   {{ winst_grafiek(geschiedenis) }}
+  <p style="margin-top:.6rem">
+    <a class="btn btn-secondary btn-xs" href="{{ url_for('winst_meetpunten', pand_slug=huidig_pand.slug) }}">Meetpunten aanpassen</a>
+    <span class="muted">- foute metingen (bv. een uitschieter) aanpassen of uit de grafiek halen</span>
+  </p>
 </div>
 {% endblock %}

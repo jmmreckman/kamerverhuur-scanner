@@ -1132,6 +1132,65 @@ def create_app(config: Config | None = None) -> Flask:
             geschiedenis=state.laad_winst_geschiedenis(pand_slug, config.state_dir),
         )
 
+    @app.route("/pand/<pand_slug>/winst/meetpunten", methods=["GET", "POST"])
+    @login_required
+    def winst_meetpunten(pand_slug: str):
+        """De punten van de winstgrafiek als bewerkbare tabel: een foute meting
+        (bv. een uitschieter door een verkeerd afgeschreven last) aanpassen of
+        verwijderen."""
+        if request.method == "POST":
+            punten, verwijderd, fouten = [], 0, []
+            try:
+                aantal = int(request.form.get("aantal", "0"))
+            except ValueError:
+                aantal = 0
+            for i in range(aantal):
+                datum_ruw = request.form.get(f"datum_{i}", "").strip()
+                try:
+                    date.fromisoformat(datum_ruw)
+                except ValueError:
+                    continue
+                if request.form.get(f"verwijder_{i}") == "on":
+                    verwijderd += 1
+                    continue
+                ruw = request.form.get(f"winst_{i}", "").strip()
+                try:
+                    if not ruw:
+                        raise ValueError("leeg")
+                    bedrag = parse_bedrag(ruw)
+                except (ValueError, ArithmeticError):
+                    fouten.append(datum_ruw)
+                    continue
+                punten.append({"datum": datum_ruw, "winst": str(bedrag.quantize(Decimal("0.01")))})
+            if fouten:
+                flash("Niet opgeslagen - ongeldig bedrag bij: " + ", ".join(fouten) + ".")
+                return redirect(url_for("winst_meetpunten", pand_slug=pand_slug))
+            state.bewaar_winst_geschiedenis(pand_slug, punten, config.state_dir)
+            flash(f"Meetpunten opgeslagen ({verwijderd} verwijderd).")
+            return redirect(url_for("winst_meetpunten", pand_slug=pand_slug))
+
+        geschiedenis = state.laad_winst_geschiedenis(pand_slug, config.state_dir)
+        waarden = [Decimal(p["winst"]) for p in geschiedenis]
+        punten = []
+        for i, punt in enumerate(geschiedenis):
+            # Vergelijk met de mediaan van de buren (3 aan elke kant) - een
+            # uitschieter springt eruit zonder zijn buren mee te trekken.
+            buren = sorted(waarden[max(0, i - 3):i] + waarden[i + 1:i + 4])
+            if buren:
+                midden = len(buren) // 2
+                mediaan = buren[midden] if len(buren) % 2 else (buren[midden - 1] + buren[midden]) / 2
+            else:
+                mediaan = None
+            afwijkend = bool(mediaan) and abs(waarden[i] - mediaan) > abs(mediaan) * Decimal("0.25")
+            punten.append({
+                "datum": punt["datum"],
+                "datum_nl": date.fromisoformat(punt["datum"]).strftime("%d-%m-%Y"),
+                "winst_nl": format_bedrag_nl(waarden[i]),
+                "afwijkend": afwijkend,
+            })
+        punten.reverse()  # nieuwste bovenaan
+        return render_template("winst_meetpunten.html", punten=punten)
+
     @app.route("/pand/<pand_slug>/winst/negeer", methods=["POST"])
     @login_required
     def winst_last_negeren(pand_slug: str):

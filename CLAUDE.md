@@ -141,6 +141,18 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   pagina meteen groen toont zonder nieuwe bunq-controle. Geldt per kalendermaand
   (nieuwe maand = opnieuw).
 - `kamerverhuur_scanner/bunq_client.py` — bunq-API (betalingen ophalen).
+- **Afschrijvingsbewaking** (dec 2026, `kamerverhuur_scanner/afschrijvingsbewaking.py`): per bunq-
+  rekening de vaste lasten (zelfde herkenning als de winstpagina) met hun normale afschrijfdag
+  (mediaan, t.o.v. de maandwissel). Ontbreekt er `MARGE_WERKDAGEN` (2) werkdagen + de normale spreiding
+  na die dag nog een afschrijving, dan één mail per pand+last+maand aan de **beheerder**
+  (`EMAIL_BCC_BEHEERDER`, valt terug op `EMAIL_BCC`; niet de mede-eigenaren), vanaf info@. Bedrag maakt
+  niet uit (energie wijzigt), maar wordt gebruikt om te zien of hij van de rekening van een ánder pand
+  ging (Domivest int voor alle panden vanaf dezelfde IBAN). Draait in `dagelijkse-check` rond 9:00
+  (en bij opstarten overdag). Gemeld-administratie: `<state_dir>/afschrijving_meldingen.json`.
+  Mailvoorkeur-type `afschrijvingen`. Een definitief gestopte last: negeren op de winstpagina.
+- **Winst-meetpunten bewerken** (dec 2026): knop "Meetpunten aanpassen" onder de winstgrafiek →
+  `/pand/<slug>/winst/meetpunten`, tabel om foute metingen aan te passen/verwijderen (uitschieters
+  t.o.v. de mediaan van de buren gemarkeerd). `state.bewaar_winst_geschiedenis()`.
 - `kamerverhuur_scanner/drive_sync.py` + `drive_browse.py` — Drive via **rclone**.
 - `webapp/tekenportaal.py` + `handtekening.py` + `ondertekenen.py` + `contracts.py`
   — document/contract tekenen (pymupdf stempelt, xhtml2pdf voor contracten).

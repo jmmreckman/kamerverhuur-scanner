@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Winst-meetpunten - {{ huidig_pand.naam }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Winst-meetpunten</h1>
+  <p class="muted">{{ huidig_pand.naam }} - de punten van de grafiek "Winst over tijd". Pas een foute meting aan
+     of vink 'm aan om te verwijderen. <span class="pil pil-neutral">Afwijkend</span> = meer dan 25% van de
+     omliggende metingen af - vaak een foute meting.</p>
+</div>
+
+<div class="card">
+  {% if punten %}
+  <form method="post">
+    <input type="hidden" name="aantal" value="{{ punten|length }}">
+    <div class="tabel-scroll">
+    <table>
+      <tr><th>Datum</th><th>Winst (EUR)</th><th></th><th>Verwijderen</th></tr>
+      {% for punt in punten %}
+      <tr{% if punt.afwijkend %} style="background:var(--warn-bg, rgba(230,160,20,0.12))"{% endif %}>
+        <td>
+          <input type="hidden" name="datum_{{ loop.index0 }}" value="{{ punt.datum }}">
+          {{ punt.datum_nl }}
+        </td>
+        <td><input type="text" name="winst_{{ loop.index0 }}" value="{{ punt.winst_nl }}" style="max-width:9rem" inputmode="decimal"></td>
+        <td>{% if punt.afwijkend %}<span class="pil pil-neutral">Afwijkend</span>{% endif %}</td>
+        <td><input type="checkbox" name="verwijder_{{ loop.index0 }}" aria-label="Meetpunt {{ punt.datum_nl }} verwijderen"></td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    <p style="margin-top:1rem">
+      <button type="submit" class="btn">Opslaan</button>
+      <a class="btn btn-secondary" href="{{ url_for('winstberekening', pand_slug=huidig_pand.slug) }}">Terug naar winstberekening</a>
+    </p>
+  </form>
+  {% else %}
+  <p class="muted">Nog geen meetpunten.</p>
+  {% endif %}
+  <p class="muted" style="margin-top:1rem">Let op: elke keer dat je de winstberekening opent (en wekelijks automatisch)
+     wordt het punt van vandaag opnieuw vastgelegd met de actuele berekening.</p>
+</div>
+{% endblock %}

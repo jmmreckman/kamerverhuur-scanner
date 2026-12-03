@@ -231,6 +231,15 @@ def laad_winst_geschiedenis(pand_slug: str, state_dir: str = ".") -> list[dict]:
     return json.loads(p.read_text())
 
 
+def bewaar_winst_geschiedenis(pand_slug: str, punten: list[dict], state_dir: str = ".") -> None:
+    """Overschrijft de hele winst-geschiedenis van een pand (handmatig
+    gecorrigeerde meetpunten, zie webapp/app.py: winst_meetpunten()). Eén punt
+    per datum, oplopend gesorteerd."""
+    per_datum = {str(punt["datum"]): str(punt["winst"]) for punt in punten}
+    data = [{"datum": d, "winst": w} for d, w in sorted(per_datum.items())]
+    _schrijf_json(_winst_geschiedenis_bestandsnaam(pand_slug, state_dir), data)
+
+
 def _testaccount_logboek_bestandsnaam(state_dir: str = ".") -> Path:
     return Path(state_dir) / "testaccount_logboek.json"
 

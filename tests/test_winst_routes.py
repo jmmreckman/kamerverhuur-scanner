@@ -352,3 +352,53 @@ def test_winstberekening_gebruikt_nominale_huur_niet_werkelijk_ontvangen_bedrag(
     assert "650,00" in body
     assert "1.150,00" not in body
     assert "1.000,00" not in body
+
+
+def _schrijf_geschiedenis(config, punten):
+    state.bewaar_winst_geschiedenis(
+        "mahoniestraat", [{"datum": d, "winst": w} for d, w in punten], config.state_dir,
+    )
+
+
+def test_winstpagina_heeft_knop_meetpunten_aanpassen(opzet):
+    client, _config = opzet
+    body = client.get("/pand/mahoniestraat/winst").get_data(as_text=True)
+    assert "/pand/mahoniestraat/winst/meetpunten" in body
+
+
+def test_meetpunten_tabel_markeert_uitschieter(opzet):
+    client, config = opzet
+    _schrijf_geschiedenis(config, [
+        ("2026-11-01", "2000.00"), ("2026-11-08", "2010.00"), ("2026-11-15", "4800.00"),
+        ("2026-11-22", "1990.00"), ("2026-11-29", "2005.00"),
+    ])
+    body = client.get("/pand/mahoniestraat/winst/meetpunten").get_data(as_text=True)
+    assert "4.800,00" in body and "15-11-2026" in body
+    # alleen de uitschieter is gemarkeerd (de legenda bovenaan telt 1x mee)
+    assert body.count("Afwijkend</span>") == 2
+
+
+def test_meetpunten_aanpassen_en_verwijderen(opzet):
+    client, config = opzet
+    _schrijf_geschiedenis(config, [("2026-11-01", "2000.00"), ("2026-11-08", "4800.00"), ("2026-11-15", "2010.00")])
+    # tabel is nieuwste-eerst: index 0 = 15-11, 1 = 08-11, 2 = 01-11
+    resp = client.post("/pand/mahoniestraat/winst/meetpunten", data={
+        "aantal": "3",
+        "datum_0": "2026-11-15", "winst_0": "2.010,00",
+        "datum_1": "2026-11-08", "winst_1": "4.800,00", "verwijder_1": "on",
+        "datum_2": "2026-11-01", "winst_2": "1.999,50",
+    })
+    assert resp.status_code == 302
+    assert state.laad_winst_geschiedenis("mahoniestraat", config.state_dir) == [
+        {"datum": "2026-11-01", "winst": "1999.50"}, {"datum": "2026-11-15", "winst": "2010.00"},
+    ]
+
+
+def test_meetpunten_ongeldig_of_leeg_bedrag_slaat_niets_op(opzet):
+    client, config = opzet
+    _schrijf_geschiedenis(config, [("2026-11-01", "2000.00"), ("2026-11-08", "2100.00")])
+    client.post("/pand/mahoniestraat/winst/meetpunten", data={
+        "aantal": "2", "datum_0": "2026-11-08", "winst_0": "",
+        "datum_1": "2026-11-01", "winst_1": "abc",
+    })
+    assert len(state.laad_winst_geschiedenis("mahoniestraat", config.state_dir)) == 2

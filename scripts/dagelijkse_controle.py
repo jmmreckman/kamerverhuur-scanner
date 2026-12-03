@@ -23,11 +23,12 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-from kamerverhuur_scanner import db
+from kamerverhuur_scanner import afschrijvingsbewaking, db
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.runner import run_check
 
 _TIJDZONE = ZoneInfo("Europe/Amsterdam")
+_AFSCHRIJVING_UUR = 9
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ def _seconden_tot_volgende_run(nu: datetime | None = None) -> float:
     return (volgende - nu).total_seconds()
 
 
-def _draai_alle_panden(config: Config) -> None:
+def _draai_alle_panden(config: Config, bij_opstarten: bool = False) -> None:
     try:
         panden = db.laad_panden(config)
     except Exception as exc:  # noqa: BLE001 - database-/IO-fout niet de hele loop laten stoppen
@@ -55,6 +56,16 @@ def _draai_alle_panden(config: Config) -> None:
         except Exception:
             logger.exception("[%s] Automatische controle mislukt", pand.slug)
 
+    # Eén keer per dag (rond 9:00, en bij het opstarten overdag) de vaste
+    # afschrijvingen per rekening nalopen - zie kamerverhuur_scanner/
+    # afschrijvingsbewaking.py. Per pand+last+maand komt er hooguit één mail.
+    uur = datetime.now(_TIJDZONE).hour
+    if uur == _AFSCHRIJVING_UUR or (bij_opstarten and _AFSCHRIJVING_UUR <= uur < 21):
+        try:
+            afschrijvingsbewaking.controleer_en_meld(config, panden)
+        except Exception:
+            logger.exception("Afschrijvingsbewaking mislukt")
+
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -68,7 +79,7 @@ def main() -> None:
     # Meteen bij opstarten ook een controle uitvoeren (bv. na elke nieuwe
     # deploy) - zo hoeft er nooit tot het volgende hele uur gewacht te worden.
     logger.info("Container gestart - meteen een controle uitvoeren, naast het uurlijkse schema.")
-    _draai_alle_panden(config)
+    _draai_alle_panden(config, bij_opstarten=True)
 
     while True:
         wachttijd = _seconden_tot_volgende_run()
