@@ -84,13 +84,13 @@ def test_voldoet_aan_filters():
     assert k.persoonlijk("Hi {voornaam}!", _reactie()) == "Hi Anna!"
 
 
-def test_te_versturen_alleen_na_aanzetten_gekoppeld_en_eenmalig(tmp_path, monkeypatch):
+def test_te_versturen_ook_bestaande_reacties_gekoppeld_en_eenmalig(tmp_path, monkeypatch):
     conn = k.verbind(str(tmp_path))
     k.bewaar_advertentie(conn, {"RoomAdvertID": 7, "Street": "M", "HouseNumber": "6"})
     def gesprek(cid, datum, leeftijd):
         return {"conversationID": cid, "participantFirstName": f"P{cid}", "messageSendDate": datum,
                 "message": f"Hoi<br/><b>Leeftijd:</b> {leeftijd} y.o <br/><b>Beroeps:</b> Student"}
-    k.bewaar_reactie(conn, 7, gesprek(1, "2026-12-03T10:00:00", 20))      # vóór het aanzetten
+    k.bewaar_reactie(conn, 7, gesprek(1, "2026-12-03T10:00:00", 20))      # vóór het aanzetten: telt ook mee
     monkeypatch.setattr(k, "_nu", lambda: "2026-12-03T12:00:00")
     k.bewaar_auto_reactie(conn, "menk", "Kamer A", tekst="Hi {voornaam}, see steenhub.nl/aanbod", max_leeftijd=25)
     k.zet_auto_actief(conn, "menk", "Kamer A", True)
@@ -98,7 +98,9 @@ def test_te_versturen_alleen_na_aanzetten_gekoppeld_en_eenmalig(tmp_path, monkey
     k.bewaar_reactie(conn, 7, gesprek(3, "2026-12-03T13:05:00", 40))      # te oud
     assert k.te_versturen(conn) == []                                      # nog niet gekoppeld
     k.koppel(conn, 7, "menk", "Kamer A")
-    assert [(r["conversation_id"], t) for r, t in k.te_versturen(conn)] == [(2, "Hi P2, see steenhub.nl/aanbod")]
+    assert [(r["conversation_id"], t) for r, t in k.te_versturen(conn)] == [
+        (1, "Hi P1, see steenhub.nl/aanbod"), (2, "Hi P2, see steenhub.nl/aanbod")]
+    k.markeer_verzonden(conn, 1)
 
     # mislukt -> na 3 pogingen niet meer; gelukt -> eenmalig + op 'uitnodigen'
     for _ in range(3):

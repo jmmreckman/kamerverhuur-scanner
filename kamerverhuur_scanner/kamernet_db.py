@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS auto_reactie (
     student TEXT,             -- '' = alle, 'ja' = alleen studenten, 'nee' = geen studenten
     uiterlijke_ingang TEXT,   -- ISO-datum: opgegeven verhuisdatum uiterlijk deze dag; NULL = geen grens
     actief INTEGER NOT NULL DEFAULT 0,
-    actief_sinds TEXT,        -- alleen reacties vanaf dit moment krijgen het bericht
+    actief_sinds TEXT,        -- alleen ter info (sinds wanneer het aan staat)
     PRIMARY KEY (pand_slug, kamer)
 );
 CREATE TABLE IF NOT EXISTS sync_status (
@@ -342,7 +342,7 @@ def bewaar_auto_reactie(
 
 
 def zet_auto_actief(conn: sqlite3.Connection, pand_slug: str, kamer: str, aan: bool) -> None:
-    """Aan = vanaf nu (nieuwe reacties); uit = er wordt niets meer verstuurd."""
+    """Aan = alle (bestaande en nieuwe) reacties die voldoen krijgen het bericht; uit = niets meer."""
     conn.execute(
         "INSERT INTO auto_reactie (pand_slug, kamer) VALUES (?, ?) ON CONFLICT(pand_slug, kamer) DO NOTHING",
         (pand_slug, kamer),
@@ -383,8 +383,9 @@ def persoonlijk(tekst: str, reactie) -> str:
 def te_versturen(conn: sqlite3.Connection) -> list[tuple[sqlite3.Row, str]]:
     """(reactie, berichttekst) voor elke reactie die nu de automatische eerste
     reactie moet krijgen: advertentie gekoppeld aan een kamer met een actieve
-    instelling + tekst, reactie binnengekomen ná het aanzetten, nog niets verstuurd,
-    niet afgewezen, en voldoet aan de filters."""
+    instelling + tekst, nog niets verstuurd, niet afgewezen, en voldoet aan de
+    filters. Ook reacties van vóór het aanzetten (wens gebruiker): wie al een bericht
+    van ons heeft (handmatig), wordt bij het versturen herkend en overgeslagen."""
     uit = []
     rijen = conn.execute(
         """SELECT r.*, c.tekst AS auto_tekst, c.geslacht AS f_geslacht, c.max_leeftijd AS f_max_leeftijd,
@@ -393,7 +394,7 @@ def te_versturen(conn: sqlite3.Connection) -> list[tuple[sqlite3.Row, str]]:
            JOIN advertentie a ON a.listing_id = r.listing_id
            JOIN auto_reactie c ON c.pand_slug = a.pand_slug AND c.kamer = a.kamer
            WHERE c.actief = 1 AND COALESCE(c.tekst, '') != '' AND c.actief_sinds IS NOT NULL
-             AND r.datum >= c.actief_sinds AND r.bericht_verzonden_op IS NULL
+             AND r.bericht_verzonden_op IS NULL
              AND r.keuze != 'afgewezen' AND r.verzend_pogingen < ?
            ORDER BY r.datum""",
         (MAX_VERZENDPOGINGEN,),

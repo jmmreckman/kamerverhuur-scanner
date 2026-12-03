@@ -2803,7 +2803,7 @@ def create_app(config: Config | None = None) -> Flask:
         finally:
             conn.close()
         if actie == "aan":
-            flash("Automatische reactie staat AAN: nieuwe Kamernet-reacties die aan de filters voldoen krijgen dit bericht."
+            flash("Automatische reactie staat AAN: alle Kamernet-reacties (ook de bestaande) die aan de filters voldoen krijgen dit bericht bij de volgende ophaalronde."
                   + ("" if gekoppeld else " Let op: er is nog geen Kamernet-advertentie aan deze kamer gekoppeld (zie Kamernet)."))
         elif actie == "uit":
             flash("Automatische reactie staat UIT.")

@@ -13,7 +13,7 @@ Werkwijze:
   advertentie van "Berichten" (?listingID=<id>). Gesprekken worden daarbij niet geopend
   (blijven ongelezen).
 - Automatische eerste reactie: staat die voor de gekoppelde Steenhub-kamer AAN (Aanbod
-  beheren), dan krijgt elke reactie die ná het aanzetten binnenkwam en aan de filters
+  beheren), dan krijgt elke reactie (ook van vóór het aanzetten) die aan de filters
   voldoet eenmalig dat bericht (gesprek openen, typen, Verstuur, daarna controleren).
 - Schrijft naar kamernet.db (zie kamerverhuur_scanner/kamernet_db.py) en verwijdert een
   eventueel "Nu ophalen"-verzoek (<state_dir>/kamernet/ververs).

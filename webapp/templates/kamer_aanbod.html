@@ -65,8 +65,9 @@
     {% if kamernet.advertenties %}Gekoppelde Kamernet-advertentie:
       {% for a in kamernet.advertenties %}<a href="https://kamernet.nl/voorbeeldweergave/{{ a.listing_id }}/myadverts" target="_blank" rel="noopener">#{{ a.listing_id }}</a>{{ ', ' if not loop.last }}{% endfor %}.
     {% else %}<strong>Nog geen Kamernet-advertentie aan deze kamer gekoppeld</strong> - doe dat op de <a href="{{ url_for('kamernet_overzicht') }}">Kamernet-pagina</a>.{% endif %}
-    Staat dit aan, dan krijgt elke reactie die <em>vanaf dat moment</em> binnenkomt en aan de filters voldoet
-    eenmalig dit bericht (bij de volgende ophaalronde, overdag elk uur). Ontbreekt een gegeven waarop je filtert
+    Staat dit aan, dan krijgt <em>iedereen</em> die op de gekoppelde advertentie reageerde of nog reageert
+    en aan de filters voldoet eenmalig dit bericht (bij de volgende ophaalronde, overdag elk uur). Wie je
+    al een bericht stuurde of afwees, wordt overgeslagen. Ontbreekt een gegeven waarop je filtert
     (bv. geen leeftijd ingevuld), dan wordt er niets gestuurd. Kamernet blokkeert links met www./http: schrijf
     gewoon <code>steenhub.nl/aanbod</code>. <code>{voornaam}</code> in de tekst wordt de voornaam van de reageerder.
   </p>
