@@ -199,6 +199,13 @@ def create_app(config: Config | None = None) -> Flask:
             return waarde.strip()
         return ""
 
+    @app.template_filter("korte_pandnaam")
+    def korte_pandnaam(naam: str) -> str:
+        """De straatnaam als korte pandaanduiding: 'Burgemeester Baumannlaan 70b'
+        -> 'Baumannlaan', 'Mahoniestraat 15' -> 'Mahoniestraat'."""
+        woorden = [w for w in (naam or "").split() if not any(c.isdigit() for c in w)]
+        return woorden[-1] if woorden else (naam or "")
+
     _MAAND_NAMEN = [
         "januari", "februari", "maart", "april", "mei", "juni",
         "juli", "augustus", "september", "oktober", "november", "december",
@@ -473,17 +480,26 @@ def create_app(config: Config | None = None) -> Flask:
         aandacht_sheet_signalen(), zodat de startpagina snel blijft."""
         slugs = [p.slug for p in panden]
         db = _comm_db()
-        betaal_achter = 0
+        # Per pand (zodat elk signaal met het pand-merkje getoond kan worden).
+        betaal_achter = []
         for p in panden:
             cache = state.load(p.slug, config.state_dir)
             if cache:
-                betaal_achter += sum(
-                    1 for r in cache.get("resultaten", [])
+                kamers = [
+                    r.get("kamer") or "?" for r in cache.get("resultaten", [])
                     if r.get("status") in ("Nog niet ontvangen", "Te weinig ontvangen")
-                )
+                ]
+                if kamers:
+                    betaal_achter.append({"pand_slug": p.slug, "kamers": kamers})
+        onderhoud_per_pand: dict[str, int] = {}
+        for klus in communicatie_db.lijst_klussen(db, pand_slugs=slugs, alleen_open=True):
+            slug = klus["pand_slug"] or ""
+            onderhoud_per_pand[slug] = onderhoud_per_pand.get(slug, 0) + 1
         return {
             "concepten": communicatie_db.tel_open_acties(db, pand_slugs=slugs),
-            "onderhoud_open": len(communicatie_db.lijst_klussen(db, pand_slugs=slugs, alleen_open=True)),
+            "onderhoud_open": [
+                {"pand_slug": slug, "aantal": n} for slug, n in onderhoud_per_pand.items()
+            ],
             "betaal_achter": betaal_achter,
             "verwarming_warm": _verwarming_aandacht(panden),
             "verwarming_drempel": 22,

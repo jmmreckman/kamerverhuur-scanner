@@ -5,18 +5,37 @@
 {% if panden %}
 <div class="card" id="aandacht-card" style="margin-bottom:1.5rem">
   <h2 style="margin-top:0">Wat vraagt aandacht</h2>
+  {% set pand_info = {} %}
+  {% for p in panden %}{% set _ = pand_info.update({p.slug: {
+      "naam": p.naam, "kort": p.naam|korte_pandnaam,
+      "kleur": (p.kleur|hexkleur) if current_user.kleurenherkenning else ""}}) %}{% endfor %}
+  {% macro pand_merk(slug) -%}
+    {%- set info = pand_info.get(slug) -%}
+    {%- if info -%}
+    <span class="pand-merk" title="{{ info.naam }}"{% if info.kleur %} style="--merk-kleur: {{ info.kleur }}"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>{{ info.kort }}</span>
+    {%- else -%}
+    <span class="pand-merk pand-merk-alle" title="Pandoverstijgend">Alle panden</span>
+    {%- endif -%}
+  {%- endmacro %}
   <ul id="aandacht-lijst" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.5rem">
-    {% if aandacht.concepten %}<li><span class="pil pil-neutral">Communicatie</span> <a href="{{ url_for('acties_overzicht') }}">{{ aandacht.concepten }} concept(en) te keuren</a></li>{% endif %}
-    {% if aandacht.onderhoud_open %}<li><span class="pil pil-neutral">Onderhoud</span> <a href="{{ url_for('onderhoud_overzicht') }}">{{ aandacht.onderhoud_open }} openstaande klus(sen)</a></li>{% endif %}
-    {% if aandacht.betaal_achter %}<li><span class="pil pil-neutral">Betaling</span> {{ aandacht.betaal_achter }} kamer(s) met betaalachterstand</li>{% endif %}
+    {% if aandacht.concepten %}<li>{{ pand_merk(None) }} <span class="pil pil-neutral">Communicatie</span> <a href="{{ url_for('acties_overzicht') }}">{{ aandacht.concepten }} concept(en) te keuren</a></li>{% endif %}
+    {% for o in aandacht.onderhoud_open %}
+    <li>{{ pand_merk(o.pand_slug) }} <span class="pil pil-neutral">Onderhoud</span>
+      <a href="{{ url_for('onderhoud_overzicht', pand=o.pand_slug) if o.pand_slug else url_for('onderhoud_overzicht') }}">{{ o.aantal }} openstaande klus(sen)</a></li>
+    {% endfor %}
+    {% for b in aandacht.betaal_achter %}
+    <li>{{ pand_merk(b.pand_slug) }} <span class="pil pil-neutral">Betaling</span>
+      <a href="{{ url_for('betalingen', pand_slug=b.pand_slug) }}">achterstand: {{ b.kamers|join(", ") }}</a></li>
+    {% endfor %}
     {% for w in aandacht.verwarming_warm %}
-    <li><span class="pil pil-neutral">Verwarming</span>
-      <a href="{{ url_for('verwarming_zone', pand_slug=w.pand_slug, provider=w.provider, home_id=w.home_id, zone_id=w.zone_id) }}">{{ w.pand_naam }} &middot; {{ w.kamer }}</a>
+    <li>{{ pand_merk(w.pand_slug) }} <span class="pil pil-neutral">Verwarming</span>
+      <a href="{{ url_for('verwarming_zone', pand_slug=w.pand_slug, provider=w.provider, home_id=w.home_id, zone_id=w.zone_id) }}">{{ w.kamer }}</a>
       stookt al dagen hoog (gem. {{ w.gem }}&deg;) &mdash; overweeg een terugschakel-regel</li>
     {% endfor %}
     {% for v in aandacht.verwarming_vocht %}
-    <li><span class="pil pil-neutral">Vocht</span>
-      <a href="{{ url_for('verwarming_zone', pand_slug=v.pand_slug, provider=v.provider, home_id=v.home_id, zone_id=v.zone_id) }}">{{ v.pand_naam }} &middot; {{ v.kamer }}</a>
+    <li>{{ pand_merk(v.pand_slug) }} <span class="pil pil-neutral">Vocht</span>
+      <a href="{{ url_for('verwarming_zone', pand_slug=v.pand_slug, provider=v.provider, home_id=v.home_id, zone_id=v.zone_id) }}">{{ v.kamer }}</a>
       is al dagen vochtig (gem. {{ v.gem }}%, piek {{ v.piek }}%) &mdash; schimmelrisico, check de ventilatie</li>
     {% endfor %}
     <li id="aandacht-sheet"><span class="muted">Lege kamers en aflopende contracten laden&hellip;</span></li>
@@ -27,6 +46,14 @@
     var lijst = document.getElementById("aandacht-lijst");
     var sheetLi = document.getElementById("aandacht-sheet");
     function escapeHtml(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+    var pandInfo = {{ pand_info|tojson }};
+    var huisje = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>';
+    function pandMerk(slug) {
+      var info = pandInfo[slug];
+      if (!info) { return '<span class="pand-merk pand-merk-alle" title="Pandoverstijgend">Alle panden</span>'; }
+      var stijl = info.kleur ? ' style="--merk-kleur: ' + info.kleur + '"' : '';
+      return '<span class="pand-merk" title="' + escapeHtml(info.naam) + '"' + stijl + '>' + huisje + escapeHtml(info.kort) + '</span>';
+    }
     function klaar() {
       // Als er na het laden geen enkel punt over is: meld dat het rustig is.
       if (lijst && lijst.querySelectorAll("li").length === 0) {
@@ -38,13 +65,12 @@
       .then(function (panden) {
         var html = "";
         panden.forEach(function (p) {
-          var naam = escapeHtml(p.naam);
           if (p.leeg && p.leeg.length) {
-            html += '<li><span class="pil pil-neutral">Lege kamer</span> ' + naam + ': ' + escapeHtml(p.leeg.join(", ")) + '</li>';
+            html += '<li>' + pandMerk(p.slug) + ' <span class="pil pil-neutral">Lege kamer</span> ' + escapeHtml(p.leeg.join(", ")) + '</li>';
           }
           if (p.aflopend && p.aflopend.length) {
             var k = p.aflopend.map(function (a) { return a.kamer + " (" + a.dagen + " dagen)"; });
-            html += '<li><span class="pil pil-neutral">Contract loopt af</span> ' + naam + ': ' + escapeHtml(k.join(", ")) + '</li>';
+            html += '<li>' + pandMerk(p.slug) + ' <span class="pil pil-neutral">Contract loopt af</span> ' + escapeHtml(k.join(", ")) + '</li>';
           }
         });
         if (sheetLi) { sheetLi.outerHTML = html; }
@@ -61,7 +87,7 @@
         if (d.belangrijk) { delen.push(d.belangrijk + " belangrijk"); }
         if (delen.length) {
           var li = document.createElement("li");
-          li.innerHTML = '<span class="pil pil-neutral">Mail</span> <a href="{{ url_for('postvak_in') }}">info@: ' + escapeHtml(delen.join(", ")) + '</a>';
+          li.innerHTML = pandMerk(null) + ' <span class="pil pil-neutral">Mail</span> <a href="{{ url_for('postvak_in') }}">info@: ' + escapeHtml(delen.join(", ")) + '</a>';
           lijst.insertBefore(li, lijst.firstChild);
         }
       })
@@ -87,6 +113,19 @@
 </div>
 
 <style>
+  /* Pand-merkje voor elk aandachtspunt: gekleurd huisje + korte pandnaam
+     (de kleur volgt de pandkleur, als kleurenherkenning aan staat). */
+  .pand-merk {
+    --merk-kleur: #64748b;
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .1rem .5rem .1rem .4rem; border-radius: 999px;
+    font-size: .8rem; font-weight: 600; line-height: 1.5; white-space: nowrap; vertical-align: middle;
+    color: var(--merk-kleur);
+    background: color-mix(in srgb, var(--merk-kleur) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--merk-kleur) 35%, transparent);
+  }
+  .pand-merk svg { width: .95em; height: .95em; fill: var(--merk-kleur); }
+  .pand-merk-alle { --merk-kleur: #64748b; font-weight: 500; }
   /* Alleen een subtiele hint + feedback tijdens het slepen - verder blijft het
      uiterlijk van de tegels ongewijzigd. */
   .pand-sleepbaar { cursor: grab; }

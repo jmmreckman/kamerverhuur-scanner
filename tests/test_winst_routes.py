@@ -414,3 +414,20 @@ def test_winst_overzicht_nu_bijwerken_legt_voor_alle_panden_een_punt_vast(opzet)
     assert resp.status_code == 302
     for slug in ("mahoniestraat", "baumannlaan"):
         assert len(state.laad_winst_geschiedenis(slug, config.state_dir)) == 1
+
+
+def test_pandkiezer_aandacht_toont_pand_merkje_per_signaal(opzet):
+    client, config = opzet
+    # betaalachterstand in de opgeslagen betaalcontrole van Mahoniestraat
+    state._bestandsnaam("mahoniestraat", config.state_dir).write_text(json.dumps({
+        "resultaten": [{"kamer": "Ground floor street side", "status": "Nog niet ontvangen"},
+                       {"kamer": "Attic", "status": "Betaald"}],
+    }))
+    body = client.get("/").get_data(as_text=True)
+    # gekleurd huisje + korte pandnaam vóór het signaal, met link naar de betalingen
+    assert 'class="pand-merk" title="Mahoniestraat 15"' in body
+    assert ">Mahoniestraat</span>" in body.replace("\n", "").replace("  ", "")
+    assert "achterstand: Ground floor street side" in body
+    assert "/pand/mahoniestraat/betalingen" in body
+    # de lui geladen signalen krijgen dezelfde merkjes via JS
+    assert '"kort": "Baumannlaan"' in body or '"kort":"Baumannlaan"' in body
