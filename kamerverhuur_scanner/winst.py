@@ -23,7 +23,8 @@ plek om dát te volgen, deze pagina laat zien wat het pand structureel
 oplevert (zie kamerverhuur_scanner.runner.verwachte_huurinkomsten_specificatie())."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import timedelta
 from decimal import Decimal
 
 from .models import Payment
@@ -96,6 +97,56 @@ class Winstoverzicht:
 
 def _tegenpartij_sleutel(betaling: Payment) -> str:
     return (betaling.tegenpartij_iban or betaling.tegenpartij_naam or betaling.omschrijving).strip().lower()
+
+
+# bunq-app: "Payment moved from <rekening A> to <rekening B>" - een betaling die
+# achteraf naar een andere eigen rekening is verplaatst (bv. een hypotheek-
+# incasso die van de verkeerde rekening ging). Op A verschijnt dan een inkomende
+# terugboeking, op B een uitgaande boeking met deze omschrijving.
+_VERPLAATST_MARKERS = ("payment moved from", "betaling verplaatst van")
+_VERPLAATST_ZOEKVENSTER_DAGEN = 45
+
+
+def is_verplaatsing(betaling: Payment) -> bool:
+    tekst = (betaling.omschrijving or "").strip().lower()
+    return tekst.startswith(_VERPLAATST_MARKERS)
+
+
+def corrigeer_verplaatste_betalingen(uitgaven: list[Payment], inkomsten: list[Payment]) -> list[Payment]:
+    """Verwerkt in bunq verplaatste betalingen in de uitgaven van één rekening:
+    - inkomende 'Payment moved from <deze> to <andere>' (terugboeking): de
+      oorspronkelijke afschrijving van hetzelfde bedrag (max. 45 dagen eerder)
+      hoort niet meer bij deze rekening en valt weg;
+    - uitgaande 'Payment moved from <andere> to <deze>': telt als afschrijving
+      van de partij met (vrijwel) hetzelfde bedrag die op deze rekening al
+      eerder voorkwam (bv. de hypotheek), zodat hij in de vaste-lastenherkenning
+      bij die last hoort. Zonder zo'n match blijft hij ongewijzigd."""
+    resultaat = list(uitgaven)
+    for terug in (b for b in inkomsten if is_verplaatsing(b)):
+        kandidaten = [
+            u for u in resultaat
+            if not is_verplaatsing(u) and u.bedrag == terug.bedrag
+            and terug.datum - timedelta(days=_VERPLAATST_ZOEKVENSTER_DAGEN) <= u.datum <= terug.datum
+        ]
+        if kandidaten:
+            resultaat.remove(max(kandidaten, key=lambda u: u.datum))
+
+    gewoon = [u for u in resultaat if not is_verplaatsing(u)]
+    for i, u in enumerate(resultaat):
+        if not is_verplaatsing(u):
+            continue
+        marge = abs(u.bedrag) * Decimal("0.01")
+        per_partij: dict[str, list[Payment]] = {}
+        for g in gewoon:
+            if abs(g.bedrag - u.bedrag) <= marge:
+                per_partij.setdefault(_tegenpartij_sleutel(g), []).append(g)
+        if not per_partij:
+            continue
+        voorbeeld = max(per_partij.values(), key=len)[-1]
+        resultaat[i] = replace(
+            voorbeeld, bedrag=u.bedrag, datum=u.datum,
+        )
+    return resultaat
 
 
 def herken_terugkerende_lasten(

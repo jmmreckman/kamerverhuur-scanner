@@ -457,7 +457,10 @@ def bereken_winstoverzicht(
     if pand.heeft_bunq_rekening:
         bunq = BunqClient(config)
         sinds = date.today() - timedelta(days=winst.SCAN_TERUGBLIK_DAGEN)
-        uitgaven = bunq.get_outgoing_payments(pand, since=sinds)
+        uitgaven = winst.corrigeer_verplaatste_betalingen(
+            bunq.get_outgoing_payments(pand, since=sinds),
+            bunq.get_incoming_payments(pand, since=sinds),
+        )
         genegeerd = set(state.laad_genegeerde_lasten(pand.slug, config.state_dir))
         lasten = winst.herken_terugkerende_lasten(uitgaven, genegeerd)
     else:

@@ -27,6 +27,9 @@ class FakeBunqClient:
     def __init__(self, _config):
         pass
 
+    def get_incoming_payments(self, pand, since):
+        return []
+
     def get_outgoing_payments(self, pand, since):
         return [
             Payment(bedrag=Decimal("100.00"), valuta="EUR", tegenpartij_naam="Energieleverancier",
@@ -402,3 +405,12 @@ def test_meetpunten_ongeldig_of_leeg_bedrag_slaat_niets_op(opzet):
         "datum_1": "2026-11-01", "winst_1": "abc",
     })
     assert len(state.laad_winst_geschiedenis("mahoniestraat", config.state_dir)) == 2
+
+
+def test_winst_overzicht_nu_bijwerken_legt_voor_alle_panden_een_punt_vast(opzet):
+    client, config = opzet
+    assert "/winst-overzicht/winst-bijwerken" in client.get("/winst-overzicht").get_data(as_text=True)
+    resp = client.post("/winst-overzicht/winst-bijwerken")
+    assert resp.status_code == 302
+    for slug in ("mahoniestraat", "baumannlaan"):
+        assert len(state.laad_winst_geschiedenis(slug, config.state_dir)) == 1

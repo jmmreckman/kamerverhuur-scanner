@@ -290,6 +290,9 @@ class FakeBunqClientUitgaven:
     def __init__(self, _config):
         pass
 
+    def get_incoming_payments(self, pand, since):
+        return []
+
     def get_outgoing_payments(self, pand, since):
         FakeBunqClientUitgaven.laatste_since = since
         return [

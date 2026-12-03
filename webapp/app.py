@@ -1293,6 +1293,31 @@ def create_app(config: Config | None = None) -> Flask:
             recent=list(reversed(alle))[:200],
         )
 
+    @app.route("/winst-overzicht/winst-bijwerken", methods=["POST"])
+    @login_required
+    def winst_overzicht_bijwerken():
+        """Rekent de winst van alle (eigen) panden nu opnieuw uit met de actuele
+        bunq-gegevens en legt het meetpunt van vandaag vast - bv. nadat een
+        afschrijving in bunq naar de juiste rekening is verplaatst. Zonder deze
+        knop gebeurt dat pas bij het openen van de winstpagina van elk pand of
+        bij de wekelijkse snapshot."""
+        eigen_panden = [p for p in _properties() if current_user.heeft_toegang(p.slug)]
+        bijgewerkt, fouten = 0, []
+        for pand in eigen_panden:
+            try:
+                specificatie = verwachte_huurinkomsten_specificatie(SheetClient(config, pand).get_kamers())
+                overzicht = bereken_winstoverzicht(config, pand, specificatie)
+            except Exception as exc:  # noqa: BLE001 - één pand mag de rest niet tegenhouden
+                app.logger.exception("[%s] Winst bijwerken mislukt", pand.slug)
+                fouten.append(f"{pand.naam}: bijwerken mislukt ({exc.__class__.__name__}).")
+                continue
+            state.voeg_winst_snapshot_toe(pand.slug, overzicht.winst, config.state_dir)
+            bijgewerkt += 1
+        for f in fouten:
+            flash(f)
+        flash(f"Winst opnieuw berekend voor {bijgewerkt} pand(en).")
+        return redirect(url_for("winst_overzicht"))
+
     @app.route("/winst-overzicht/ververs-komende-maand", methods=["POST"])
     @login_required
     def winst_overzicht_ververs_komende():

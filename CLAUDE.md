@@ -150,6 +150,11 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   ging (Domivest int voor alle panden vanaf dezelfde IBAN). Draait in `dagelijkse-check` rond 9:00
   (en bij opstarten overdag). Gemeld-administratie: `<state_dir>/afschrijving_meldingen.json`.
   Mailvoorkeur-type `afschrijvingen`. Een definitief gestopte last: negeren op de winstpagina.
+- **In bunq verplaatste betalingen** ("Payment moved from A to B"): `winst.corrigeer_verplaatste_betalingen()`
+  haalt bij A de oorspronkelijke afschrijving weg (terugboeking, zelfde bedrag, ≤45 dagen) en laat de
+  boeking bij B tellen als afschrijving van de partij met hetzelfde bedrag (bv. de hypotheek). Gebruikt
+  door de winstberekening én de afschrijvingsbewaking. Knop **"Nu bijwerken"** op het winst-totaal-
+  overzicht rekent alle panden direct opnieuw door.
 - **Winst-meetpunten bewerken** (dec 2026): knop "Meetpunten aanpassen" onder de winstgrafiek →
   `/pand/<slug>/winst/meetpunten`, tabel om foute metingen aan te passen/verwijderen (uitschieters
   t.o.v. de mediaan van de buren gemarkeerd). `state.bewaar_winst_geschiedenis()`.

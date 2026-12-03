@@ -18,6 +18,10 @@
 
 <div class="card">
   <h2>Totale winst alle panden</h2>
+  <form method="post" action="{{ url_for('winst_overzicht_bijwerken') }}" style="margin:.2rem 0 .6rem">
+    <button type="submit" class="btn btn-secondary btn-xs js-busy">Nu bijwerken</button>
+    <span class="muted">- rekent de winst van alle panden opnieuw uit met de actuele bunq-gegevens</span>
+  </form>
   <p class="muted">Som van de laatst berekende winst per pand (zie de winstberekeningspagina van elk pand),
      gedeeld door het aantal beheerders bij panden met meerdere beheerders - jouw eigen deel dus, niet per se
      de volledige winst van elk pand.</p>

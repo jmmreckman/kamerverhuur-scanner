@@ -308,7 +308,9 @@ def controleer_en_meld(config, panden, vandaag: date | None = None, verstuur: bo
     uitgaven, genegeerd = {}, {}
     for p in bunq_panden:
         try:
-            uitgaven[p.slug] = bunq.get_outgoing_payments(p, since=sinds)
+            uitgaven[p.slug] = winst.corrigeer_verplaatste_betalingen(
+                bunq.get_outgoing_payments(p, since=sinds), bunq.get_incoming_payments(p, since=sinds),
+            )
         except Exception:  # noqa: BLE001 - één rekening die faalt stopt de rest niet
             logger.exception("[%s] Afschrijvingsbewaking: uitgaven ophalen mislukt.", p.slug)
             continue

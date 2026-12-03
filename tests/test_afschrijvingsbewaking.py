@@ -106,6 +106,9 @@ def test_controleer_en_meld_mailt_een_keer_per_maand(tmp_path, monkeypatch):
         def get_outgoing_payments(self, pand, since):
             return data[pand.slug]
 
+        def get_incoming_payments(self, pand, since):
+            return []
+
     verstuurd = []
     monkeypatch.setattr(bunq_module, "BunqClient", FakeBunq)
     monkeypatch.setattr(mailer_module, "verstuur_email", lambda config, aan, onderwerp, tekst, bcc=None: verstuurd.append((aan, onderwerp, bcc)))
@@ -129,3 +132,29 @@ def test_controleer_en_meld_mailt_een_keer_per_maand(tmp_path, monkeypatch):
     # dag later: zelfde melding niet nog eens
     assert ab.controleer_en_meld(config, panden, vandaag=date(2026, 12, 4)) == []
     assert len(verstuurd) == 1
+
+
+def test_in_bunq_verplaatste_betaling_telt_bij_het_juiste_pand():
+    """Na 'Payment moved from Mahoniestraat 15 to Dordtselaan': de hypotheek telt
+    weer bij Dordtselaan (geen melding meer) en niet meer dubbel bij Mahoniestraat."""
+    from kamerverhuur_scanner import winst
+
+    data = _scenario()
+    verplaatst = "Payment moved from Mahoniestraat 15 to Dordtselaan"
+    terugboeking = Payment(bedrag=Decimal("943"), valuta="EUR", tegenpartij_naam="J. Eigenaar",
+                           tegenpartij_iban="NL05BUNQ2", omschrijving=verplaatst, datum=date(2026, 12, 3))
+    data["mahoniestraat"] = winst.corrigeer_verplaatste_betalingen(data["mahoniestraat"], [terugboeking])
+    data["dordtselaan"] = winst.corrigeer_verplaatste_betalingen(
+        data["dordtselaan"] + [Payment(bedrag=Decimal("943"), valuta="EUR", tegenpartij_naam="J. Eigenaar",
+                                       tegenpartij_iban="NL05BUNQ1", omschrijving=verplaatst, datum=date(2026, 12, 3))],
+        [],
+    )
+    # Mahoniestraat: de verkeerde 943 is weg, de eigen 1751 staat er nog
+    assert [b.bedrag for b in data["mahoniestraat"] if b.datum >= date(2026, 11, 1)] == [Decimal("1751")]
+    # Dordtselaan: de verplaatste boeking telt als Domivest-afschrijving
+    dec = [b for b in data["dordtselaan"] if b.datum == date(2026, 12, 3)]
+    assert dec[0].tegenpartij_iban == DOMIVEST and dec[0].bedrag == Decimal("943")
+    assert ab.zoek_ontbrekende_afschrijvingen(data, date(2026, 12, 4)) == []
+    # en de winstberekening ziet weer één nette hypotheek per pand
+    lasten = {l.omschrijving: l.bedrag for l in winst.herken_terugkerende_lasten(data["mahoniestraat"])}
+    assert lasten["ONTVANGSTEN DOMIVEST"] == Decimal("1751.00")
