@@ -29,7 +29,7 @@ from kamerverhuur_scanner import (
     aanwezigheid, document_ai, drive_browse, drive_sync, huuroverzicht, mail_voorkeuren,
     state, verwarming_db, verwarming_regels, winst,
 )
-from kamerverhuur_scanner import db
+from kamerverhuur_scanner import db, kamer_hernoemen
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.lokale_media import LokaleMediaClient
 from kamerverhuur_scanner.mailer import MailError, verstuur_email
@@ -332,6 +332,13 @@ def create_app(config: Config | None = None) -> Flask:
         for kamer in sheet.get_kamers():
             if kamer.kamer == kamer_naam:
                 return kamer
+        # Hernoemde kamer (zie kamerverhuur_scanner/kamer_hernoemen.py): een oude
+        # link - bv. een gedeelde aanbod-URL of een bladwijzer - stuurt door naar
+        # dezelfde pagina onder de nieuwe naam.
+        nieuw = kamer_hernoemen.nieuwe_naam(config.state_dir, g.pand.slug, kamer_naam)
+        if nieuw and request.endpoint and "kamer_naam" in (request.view_args or {}):
+            doel = url_for(request.endpoint, **{**request.view_args, "kamer_naam": nieuw}, **request.args)
+            abort(redirect(doel, code=301 if request.method == "GET" else 307))
         abort(404, f"Kamer '{kamer_naam}' niet gevonden.")
 
     def _aanbod_media(pand=None) -> LokaleMediaClient:
@@ -1462,6 +1469,7 @@ def create_app(config: Config | None = None) -> Flask:
             huidig = {k.row_index: k for k in sheet.get_kamers()}
             indices = [i for i in request.form.get("rij_indices", "").split(",") if i]
             toegevoegd = verwijderd = bijgewerkt = 0
+            hernoemd: list[str] = []
             for idx in indices:
                 rid = request.form.get(f"r_{idx}_id", "").strip()
                 verwijder = request.form.get(f"r_{idx}_verwijder") == "on"
@@ -1493,6 +1501,16 @@ def create_app(config: Config | None = None) -> Flask:
                     # behouden blijven) en leg de grid-kolommen eroverheen.
                     velden = _kamer_snapshot_velden(bestaande)
                     velden.update(grid)
+                    # Kamernaam gewijzigd: overal meehernoemen (historie,
+                    # aanmeldingen, media, WWSO in de Drive, ...), niet alleen
+                    # in deze rij - tenzij een andere rij de oude naam nog draagt.
+                    if kamer and kamer != bestaande.kamer and not any(
+                        k.kamer == bestaande.kamer for rid2, k in huidig.items() if rid2 != bestaande.row_index
+                    ):
+                        kamer_hernoemen.hernoem_kamer(
+                            config, g.pand.slug, g.pand.naam, bestaande.kamer, kamer,
+                        )
+                        hernoemd.append(f"{bestaande.kamer} → {kamer}")
                     sheet.update_kamer(row_index=bestaande.row_index, **velden)
                     bijgewerkt += 1
                 elif not verwijder and kamer:
@@ -1500,6 +1518,8 @@ def create_app(config: Config | None = None) -> Flask:
                     sheet.update_kamer(row_index=nieuw_id, **grid)
                     toegevoegd += 1
             flash(f"Huurders-grid opgeslagen: {bijgewerkt} bijgewerkt, {toegevoegd} toegevoegd, {verwijderd} verwijderd.")
+            if hernoemd:
+                flash("Kamer hernoemd (ook in historie, aanmeldingen, foto's en WWSO-rapporten): " + ", ".join(hernoemd))
             return redirect(url_for("huurders_grid", pand_slug=pand_slug))
         return render_template("huurders_grid.html", kamers=sheet.get_kamers())
 
@@ -2225,8 +2245,13 @@ def create_app(config: Config | None = None) -> Flask:
                 drive_sync.verhuis_naar_oude_huurders(config, g.pand, kamer.naam)
             if velden["naam"] and velden["naam"] != kamer.naam:
                 drive_sync.maak_huurder_map(config, g.pand, velden["naam"])
+            if velden["kamer"] and velden["kamer"] != kamer.kamer and not any(
+                k.kamer == kamer.kamer for k in sheet.get_kamers() if k.row_index != kamer.row_index
+            ):
+                # Kamernaam gewijzigd: overal meehernoemen (zie kamer_hernoemen).
+                kamer_hernoemen.hernoem_kamer(config, g.pand.slug, g.pand.naam, kamer.kamer, velden["kamer"])
             sheet.update_kamer(row_index=kamer.row_index, **velden)
-            flash(f"Kamer {kamer_naam} bijgewerkt.")
+            flash(f"Kamer {velden['kamer'] or kamer_naam} bijgewerkt.")
             return redirect(url_for("huurders", pand_slug=pand_slug))
         return render_template("huurder_bewerken.html", kamer=kamer)
 
@@ -2775,7 +2800,9 @@ def create_app(config: Config | None = None) -> Flask:
 
         form_data = {
             "kamer": verzoek["kamer"],
-            "kamer_omschrijving": "",
+            # De (Engelse) kamernaam is meteen een nette omschrijving voor
+            # artikel 1 ("The room, ground floor street side, located at ...").
+            "kamer_omschrijving": verzoek["kamer"][:1].lower() + verzoek["kamer"][1:],
             # De naam op het ID-document is leidend voor het contract (dat is
             # de wettelijke naam) - valt terug op de aanmelding/het
             # documentverzoek zelf als de AI geen naam kon uitlezen.
@@ -3075,7 +3102,7 @@ def create_app(config: Config | None = None) -> Flask:
                     try:
                         verstuur_email(
                             config, ", ".join(ontvangers),
-                            f"Documents received - room {verzoek['kamer']}, {pand.naam}",
+                            f"Documents received - {pand.naam}, {verzoek['kamer']}",
                             f"{verzoek['naam']} heeft documenten aangeleverd voor kamer {verzoek['kamer']} "
                             f"({pand.naam}):\n{status_url}",
                             bcc=[],

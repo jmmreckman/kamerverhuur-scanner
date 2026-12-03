@@ -189,8 +189,8 @@ class Pand:
     # aandeel" op het Huuroverzicht. Leeg = val terug op het aantal accounts met
     # toegang tot dit pand (webapp/app.py: _aantal_beheerders()).
     aantal_eigenaren: int | None = None
-    # Vrije lijst met sleutelomschrijvingen van dit pand (bv. "Lips 961 zolder
-    # straatkant") - puur informatief, getoond op de Sleuteloverzicht-pagina.
+    # Vrije lijst met sleutelomschrijvingen van dit pand (bv. "Lips 961 Second
+    # floor street side") - puur informatief, getoond op de Sleuteloverzicht-pagina.
     sleutels: list[str] = field(default_factory=list)
     # Herkenningskleur van dit pand (hex, bv. "#1b7a43"). Leeg = geen eigen kleur.
     # Wordt alleen zichtbaar voor gebruikers die "kleurenherkenning panden" aan

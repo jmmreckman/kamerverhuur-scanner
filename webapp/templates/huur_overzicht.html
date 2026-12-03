@@ -177,7 +177,7 @@
 
   {# ---- Handmatige regel toevoegen (oude huurder / nog niet in de sheet) ---- #}
   <form method="post" action="{{ url_for('huur_overzicht_regel_toevoegen', pand_slug=p.slug) }}" class="mini-form">
-    <label>Kamer<input type="text" name="kamer" class="kort" placeholder="bv. Zolder"></label>
+    <label>Kamer<input type="text" name="kamer" class="kort" placeholder="bv. Attic"></label>
     <label>Huurder<input type="text" name="naam" placeholder="naam (optioneel)"></label>
     <label>Kale huur<input type="text" name="kale" class="kort" placeholder="€ p/m"></label>
     <label>Servicekosten<input type="text" name="servicekosten" class="kort" placeholder="€ p/m"></label>

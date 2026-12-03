@@ -5,7 +5,11 @@ wordt ernaar verwezen, dus het moet als extra bijlage mee.
 De rapporten staan per pand in de Drive onder ``wwso/<jaartal>/<kamernaam>.pdf``
 (relatief t.o.v. de pand-hoofdmap, dezelfde structuur voor elk pand). De
 bestandsnaam komt overeen met de kamernaam zoals op de site, bv.
-``bg tuinkant.pdf``.
+``Ground floor garden side.pdf`` (hoofdletters/dubbele spaties maken niet uit).
+Na een kamer-hernoeming (kamerverhuur_scanner/kamer_hernoemen.py) wordt ook een
+rapport onder een oude kamernaam nog gevonden. De huurder krijgt de bijlage
+onder een nette naam (``WWSO points report - <pand> - <kamer>.pdf``), los van
+de bestandsnaam in de Drive.
 
 Lukt het bijvoegen niet (map bestaat nog niet, verkeerde bestandsnaam, Drive
 onbereikbaar), dan gooien we ``WwsoOntbreekt`` zodat de webapp vóór het mailen
@@ -16,6 +20,7 @@ from __future__ import annotations
 from datetime import date
 
 from kamerverhuur_scanner import drive_browse
+from kamerverhuur_scanner.kamer_hernoemen import oude_namen
 from kamerverhuur_scanner.config import Config
 from kamerverhuur_scanner.models import Pand
 
@@ -37,9 +42,15 @@ def wwso_jaar(metadata: dict) -> int:
 
 def _kamer_sleutel(naam: str) -> str:
     """Normaliseert een kamernaam/bestandsnaam voor het vergelijken: kleine
-    letters en samengevouwen witruimte, zodat 'BG  Tuinkant' en 'bg tuinkant'
-    matchen."""
+    letters en samengevouwen witruimte, zodat 'Ground  Floor garden side' en
+    'ground floor garden side' matchen."""
     return " ".join(naam.lower().split())
+
+
+def bijlage_naam(pand: Pand, kamer: str) -> str:
+    """De bestandsnaam waaronder de huurder het rapport als bijlage krijgt."""
+    veilig = "".join(c for c in f"{pand.naam} - {kamer}" if c not in '\\/:*?"<>|').strip()
+    return f"WWSO points report - {veilig}.pdf"
 
 
 def haal_wwso_bijlage(
@@ -69,18 +80,20 @@ def haal_wwso_bijlage(
             f"De Drive-map '{map_pad}' kon niet gelezen worden: {exc}"
         ) from exc
 
-    gezocht = _kamer_sleutel(kamer)
+    gezocht = [_kamer_sleutel(n) for n in [kamer, *oude_namen(config.state_dir, pand.slug, kamer)]]
     pdfs = [i for i in items if not i.is_map and i.naam.lower().endswith(".pdf")]
-    for item in pdfs:
-        stam = item.naam[: -len(".pdf")]
-        if _kamer_sleutel(stam) == gezocht:
-            try:
-                inhoud = drive_browse.lees_bestand(config, pand, item.pad)
-            except drive_browse.DriveBrowseError as exc:
-                raise WwsoOntbreekt(
-                    f"Het WWSO-rapport '{item.naam}' kon niet gedownload worden: {exc}"
-                ) from exc
-            return (item.naam, "application/pdf", inhoud)
+    kandidaten = [i for i in pdfs if _kamer_sleutel(i.naam[: -len(".pdf")]) in gezocht]
+    # Huidige naam eerst, dan pas een rapport onder een oude kamernaam.
+    kandidaten.sort(key=lambda i: gezocht.index(_kamer_sleutel(i.naam[: -len(".pdf")])))
+    if kandidaten:
+        item = kandidaten[0]
+        try:
+            inhoud = drive_browse.lees_bestand(config, pand, item.pad)
+        except drive_browse.DriveBrowseError as exc:
+            raise WwsoOntbreekt(
+                f"Het WWSO-rapport '{item.naam}' kon niet gedownload worden: {exc}"
+            ) from exc
+        return (bijlage_naam(pand, kamer), "application/pdf", inhoud)
 
     if pdfs:
         beschikbaar = ", ".join(sorted(i.naam for i in pdfs))

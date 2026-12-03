@@ -153,7 +153,7 @@ def test_bouw_tekenmail_overig_herinnering_is_altijd_een_herinnering():
 def test_bouw_getekend_contract_mail_huurder_engels_met_gemeente_hint():
     pand = _pand()
     mail = ondertekenen.bouw_getekend_contract_mail(pand, _metadata(), "huurder", "Bence Neumayer")
-    assert mail["onderwerp"] == "Signed rental agreement - room 1, Mahoniestraat 15"
+    assert mail["onderwerp"] == "Signed rental agreement - Mahoniestraat 15, 1"
     assert mail["tekst"].startswith("Dear Bence Neumayer,")
     assert "register (inschrijven)" in mail["tekst"]
 
@@ -174,7 +174,7 @@ def test_bouw_getekend_contract_mail_verhuurder_nederlands_met_documenten_link()
         pand, _metadata(), "verhuurder", "Jurian Reckman",
         documenten_url="https://steenhub.nl/pand/mahoniestraat/documenten/Huidige%20huurders/Bence%20Neumayer",
     )
-    assert mail["onderwerp"] == "Getekend huurcontract - kamer 1, Mahoniestraat 15"
+    assert mail["onderwerp"] == "Getekend huurcontract - Mahoniestraat 15, 1"
     assert mail["tekst"].startswith("Beste Jurian Reckman,")
     assert "Bence Neumayer" in mail["tekst"]
     assert "https://steenhub.nl/pand/mahoniestraat/documenten/Huidige%20huurders/Bence%20Neumayer" in mail["tekst"]

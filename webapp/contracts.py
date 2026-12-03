@@ -36,6 +36,7 @@ from jinja2 import Environment, FileSystemLoader, TemplateSyntaxError, select_au
 from werkzeug.datastructures import ImmutableMultiDict
 from xhtml2pdf import pisa
 
+from kamerverhuur_scanner.kamer_hernoemen import oude_namen
 from kamerverhuur_scanner.models import Pand
 
 from .reminders import AFZENDER_NAAM
@@ -314,7 +315,7 @@ def bouw_concept_email(pand: Pand, metadata: dict) -> dict[str, str]:
     reminders.py kan de beheerder dit nog aanpassen op het voorbeeldscherm."""
     naam = metadata.get("huurder_naam") or "there"
     kamer = metadata.get("kamer", "")
-    onderwerp = f"Draft rental agreement - room {kamer}, {pand.naam}".strip()
+    onderwerp = f"Draft rental agreement - {pand.naam}, {kamer}".strip()
     if pand.heeft_bold_slot:
         afronding = (
             "your digital key (Bold) will be activated - it becomes valid from the start date of "
@@ -324,7 +325,7 @@ def bouw_concept_email(pand: Pand, metadata: dict) -> dict[str, str]:
         afronding = "the rental agreement takes effect from its start date"
     tekst = (
         f"Dear {naam},\n\n"
-        f"Please find attached the draft rental agreement for room {kamer} at {pand.naam}.\n\n"
+        f"Please find attached the draft rental agreement for the room at {pand.naam} ({kamer}).\n\n"
         f"Please take your time to review it, and let us know if you have any questions.\n\n"
         f"Once you confirm you are happy with the terms, we will send you a payment request and a "
         f"link to sign the agreement electronically. As soon as the payment and all signatures have "
@@ -344,7 +345,7 @@ def bouw_bevestigingsmail(pand: Pand, metadata: dict, bold_link: str = "") -> di
     voor overige panden zonder Bold slot alleen de algemene bevestiging."""
     naam = metadata.get("huurder_naam") or "there"
     kamer = metadata.get("kamer", "")
-    onderwerp = f"Welcome to {pand.naam}, room {kamer}!".strip()
+    onderwerp = f"Welcome to {pand.naam} ({kamer})!".strip()
     if pand.heeft_bold_slot:
         toegang = (
             f"Here is your personal invitation to activate the Bold digital key for the front door - "
@@ -359,7 +360,7 @@ def bouw_bevestigingsmail(pand: Pand, metadata: dict, bold_link: str = "") -> di
         toegang = ""
     tekst = (
         f"Dear {naam},\n\n"
-        f"Good news - your rental agreement for room {kamer} at {pand.naam} has now been signed by "
+        f"Good news - your rental agreement for the room at {pand.naam} ({kamer}) has now been signed by "
         f"all parties, and we have received your payment. Everything is in order!\n\n"
         f"{toegang}"
         f"We wish you a pleasant stay. If you have any questions, please don't hesitate to reach out - "
@@ -407,11 +408,15 @@ def list_contracten(pand_slug: str, state_dir: str = ".") -> list[str]:
 
 
 def list_contracten_voor_kamer(pand_slug: str, kamer: str, state_dir: str = ".") -> list[str]:
-    prefix = _slugify(kamer) + "-"
+    # Contracten van vóór een kamer-hernoeming dragen nog de oude naam in hun
+    # bestandsnaam (bestaande contracten passen we bewust niet aan).
+    prefixen = tuple(
+        _slugify(n) + "-" for n in [kamer, *oude_namen(state_dir, pand_slug, kamer)]
+    )
     resultaat = []
     for naam in list_contracten(pand_slug, state_dir):
         _datum, _, rest = naam.partition("_")
-        if rest.startswith(prefix):
+        if rest.startswith(prefixen):
             resultaat.append(naam)
     return resultaat
 

@@ -113,7 +113,7 @@ def test_bevestigingsmail_naar_aanmelder():
     pand = Pand(slug="p", naam="Mahoniestraat 15", google_sheet_id="", google_sheet_worksheet="H",
                 history_worksheet="Hi", bunq_rekening_iban="NL00")
     mail = bouw_aanmelding_bevestigingsmail(pand, "1", aanmelding)
-    assert "room 1" in mail["onderwerp"]
+    assert mail["onderwerp"].endswith(", 1")
     assert "Mahoniestraat 15" in mail["onderwerp"]
     assert aanmelding.naam in mail["tekst"]  # persoonlijk aangesproken
     assert "Mahoniestraat 15" in mail["tekst"]

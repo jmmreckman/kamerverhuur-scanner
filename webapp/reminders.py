@@ -57,7 +57,7 @@ def bouw_ingebrekestelling(pand: Pand, kamer: Tenant, ontvangen_bedrag) -> dict[
     tekst = (
         f"Dear {kamer.naam},\n\n"
         f"Despite an earlier reminder, we have not yet received your (full) rent "
-        f"for {_maandnaam_en(vandaag)} for room {kamer.kamer} at {pand.naam}.\n\n"
+        f"for {_maandnaam_en(vandaag)} for the room at {pand.naam} ({kamer.kamer}).\n\n"
         f"Outstanding amount: EUR {openstaand:.2f}\n\n"
         f"We hereby formally give you notice of default and request - and, to the "
         f"extent necessary, demand - that you transfer the outstanding amount "

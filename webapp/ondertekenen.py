@@ -252,7 +252,7 @@ def bouw_betaal_en_tekenmail(pand: Pand, metadata: dict, teken_url: str, betaalv
     contract elektronisch te tekenen."""
     naam = metadata.get("huurder_naam") or "there"
     kamer = metadata.get("kamer", "")
-    onderwerp = f"Signature & payment request - room {kamer}, {pand.naam}".strip()
+    onderwerp = f"Signature & payment request - {pand.naam}, {kamer}".strip()
     wie_nog = "the landlord(s)" + (" and guarantor" if metadata.get("borgsteller_naam") else "")
     ingangsdatum = betaalverzoek["ingangsdatum"].strftime("%d-%m-%Y")
     laatste_dag = betaalverzoek["laatste_dag_maand"].strftime("%d-%m-%Y")
@@ -265,7 +265,7 @@ def bouw_betaal_en_tekenmail(pand: Pand, metadata: dict, teken_url: str, betaalv
         afronding = "we will send you the fully signed agreement"
     tekst = (
         f"Dear {naam},\n\n"
-        f"Thank you for confirming the draft rental agreement for room {kamer} at {pand.naam}. "
+        f"Thank you for confirming the draft rental agreement for the room at {pand.naam} ({kamer}). "
         f"Two things are needed to finalize it:\n\n"
         f"1) Payment of EUR {format_bedrag_nl(betaalverzoek['totaal'])} in total, made up of:\n"
         f"   - Security deposit: EUR {format_bedrag_nl(betaalverzoek['borg'])}\n"
@@ -288,11 +288,11 @@ def bouw_tekenmail_overig(rol: str, naam: str, pand: Pand, metadata: dict, teken
     elektronisch te tekenen."""
     kamer = metadata.get("kamer", "")
     huurder_naam = metadata.get("huurder_naam", "")
-    onderwerp = f"Signature request - room {kamer}, {pand.naam}".strip()
+    onderwerp = f"Signature request - {pand.naam}, {kamer}".strip()
     rol_tekst = _ROLNAMEN_EN.get(rol, rol)
     tekst = (
         f"Dear {naam},\n\n"
-        f"Please sign the rental agreement for room {kamer} at {pand.naam} (tenant: {huurder_naam}) "
+        f"Please sign the rental agreement for the room at {pand.naam} ({kamer}, tenant: {huurder_naam}) "
         f"in your role as {rol_tekst}, via this link:\n\n"
         f"{teken_url}\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"
@@ -313,11 +313,11 @@ def bouw_huurder_herinnering(
     naam = metadata.get("huurder_naam") or "there"
     kamer = metadata.get("kamer", "")
     if onderteken_herinnering and betaal_herinnering:
-        onderwerp = f"Reminder: signature & payment - room {kamer}, {pand.naam}".strip()
+        onderwerp = f"Reminder: signature & payment - {pand.naam}, {kamer}".strip()
     elif onderteken_herinnering:
-        onderwerp = f"Reminder: signature required - room {kamer}, {pand.naam}".strip()
+        onderwerp = f"Reminder: signature required - {pand.naam}, {kamer}".strip()
     else:
-        onderwerp = f"Reminder: payment required - room {kamer}, {pand.naam}".strip()
+        onderwerp = f"Reminder: payment required - {pand.naam}, {kamer}".strip()
 
     ingangsdatum = betaalverzoek["ingangsdatum"].strftime("%d-%m-%Y")
     laatste_dag = betaalverzoek["laatste_dag_maand"].strftime("%d-%m-%Y")
@@ -356,7 +356,7 @@ def bouw_huurder_herinnering(
 
     tekst = (
         f"Dear {naam},\n\n"
-        f"This is a follow-up regarding room {kamer} at {pand.naam}.\n\n"
+        f"This is a follow-up regarding the room at {pand.naam} ({kamer}).\n\n"
         f"1) Payment:\n   {betaal_tekst}\n\n"
         f"2) Signature:\n   {teken_tekst}\n\n"
         f"Once the payment has been received and everyone has signed ({wie_nog} still need to sign as "
@@ -373,12 +373,12 @@ def bouw_tekenmail_overig_herinnering(rol: str, naam: str, pand: Pand, metadata:
     huurder - altijd een herinnering om te tekenen."""
     kamer = metadata.get("kamer", "")
     huurder_naam = metadata.get("huurder_naam", "")
-    onderwerp = f"Reminder: signature request - room {kamer}, {pand.naam}".strip()
+    onderwerp = f"Reminder: signature request - {pand.naam}, {kamer}".strip()
     rol_tekst = _ROLNAMEN_EN.get(rol, rol)
     tekst = (
         f"Dear {naam},\n\n"
         f"This is a reminder that we have not yet received your signature on the rental agreement for "
-        f"room {kamer} at {pand.naam} (tenant: {huurder_naam}), in your role as {rol_tekst}. Please sign "
+        f"the room at {pand.naam} ({kamer}, tenant: {huurder_naam}), in your role as {rol_tekst}. Please sign "
         f"it via this link:\n\n"
         f"{teken_url}\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"
@@ -397,25 +397,25 @@ def bouw_getekend_contract_mail(
     huurder_naam = metadata.get("huurder_naam") or ""
 
     if rol == "verhuurder":
-        onderwerp = f"Getekend huurcontract - kamer {kamer}, {pand.naam}".strip()
+        onderwerp = f"Getekend huurcontract - {pand.naam}, {kamer}".strip()
         drive_regel = (
             f"\n\nJe kunt het ook terugvinden onder Documenten op de website:\n{documenten_url}"
             if documenten_url else ""
         )
         tekst = (
             f"Beste {naam},\n\n"
-            f"Bijgevoegd het volledig ondertekende huurcontract voor kamer {kamer} bij {pand.naam} "
+            f"Bijgevoegd het volledig ondertekende huurcontract voor {pand.naam} ({kamer}) "
             f"(huurder: {huurder_naam}) - alle partijen hebben nu getekend."
             f"{drive_regel}\n\n"
             f"Met vriendelijke groet,\n{AFZENDER_NAAM}"
         )
         return {"onderwerp": onderwerp, "tekst": tekst}
 
-    onderwerp = f"Signed rental agreement - room {kamer}, {pand.naam}".strip()
+    onderwerp = f"Signed rental agreement - {pand.naam}, {kamer}".strip()
     if rol == "borgsteller":
         tekst = (
             f"Dear {naam or 'there'},\n\n"
-            f"Please find attached the fully signed rental agreement for room {kamer} at {pand.naam} "
+            f"Please find attached the fully signed rental agreement for the room at {pand.naam} ({kamer}) "
             f"(tenant: {huurder_naam}) - all parties have now signed. This is for your own records as "
             f"guarantor.\n\n"
             f"Kind regards,\n{AFZENDER_NAAM}"
@@ -424,7 +424,7 @@ def bouw_getekend_contract_mail(
 
     tekst = (
         f"Dear {naam or 'there'},\n\n"
-        f"Please find attached the fully signed rental agreement for room {kamer} at {pand.naam} - "
+        f"Please find attached the fully signed rental agreement for the room at {pand.naam} ({kamer}) - "
         f"all parties have now signed.\n\n"
         f"You will need this document to register (inschrijven) at this address with the municipality "
         f"(gemeente).\n\n"

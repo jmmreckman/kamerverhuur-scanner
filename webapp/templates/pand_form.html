@@ -74,7 +74,7 @@
       <input type="number" name="aantal_eigenaren" min="1" step="1"
              value="{{ pand.aantal_eigenaren if pand and pand.aantal_eigenaren is not none else '' }}">
     </label>
-    <label>Sleutels (één per regel, bv. "Lips 961 zolder straatkant") - getoond op het
+    <label>Sleutels (één per regel, bv. "Lips 961 Second floor street side") - getoond op het
       Sleuteloverzicht van dit pand.
       <textarea name="sleutels" rows="4">{% if pand %}{% for s in pand.sleutels %}{{ s }}
 {% endfor %}{% endif %}</textarea>

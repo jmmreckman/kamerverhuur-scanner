@@ -59,7 +59,8 @@ def test_haal_wwso_bijlage_vindt_pdf_op_kamernaam(monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", _fake_run)
     naam, mimetype, inhoud = wwso.haal_wwso_bijlage(_config(), PAND, "BG Tuinkant", 2026)
-    assert naam == "bg tuinkant.pdf"
+    # de huurder krijgt een nette bijlagenaam, los van de Drive-bestandsnaam
+    assert naam == "WWSO points report - Mahoniestraat 15 - BG Tuinkant.pdf"
     assert mimetype == "application/pdf"
     assert inhoud == b"%PDF-inhoud"
     # er is in de jaar-map van dit pand gezocht.
@@ -76,7 +77,7 @@ def test_haal_wwso_bijlage_matcht_hoofdletter_en_spatie_ongevoelig(monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", _fake_run)
     naam, _, _ = wwso.haal_wwso_bijlage(_config(), PAND, "bg tuinkant", 2026)
-    assert naam == "BG  Tuinkant.PDF"
+    assert naam == "WWSO points report - Mahoniestraat 15 - bg tuinkant.pdf"
 
 
 def test_haal_wwso_bijlage_zonder_drive_koppeling_waarschuwt(monkeypatch):
@@ -117,3 +118,25 @@ def test_haal_wwso_bijlage_download_mislukt_waarschuwt(monkeypatch):
     monkeypatch.setattr(subprocess, "run", _fake_run)
     with pytest.raises(WwsoOntbreekt):
         wwso.haal_wwso_bijlage(_config(), PAND, "bg tuinkant", 2026)
+
+
+def test_haal_wwso_bijlage_vindt_rapport_onder_oude_kamernaam(monkeypatch, tmp_path):
+    """Na een kamer-hernoeming wordt een nog niet hernoemd rapport gevonden."""
+    from kamerverhuur_scanner import kamer_hernoemen
+
+    import dataclasses
+
+    config = dataclasses.replace(_config(), state_dir=str(tmp_path))
+    kamer_hernoemen._bewaar_alias(str(tmp_path), "mahoniestraat", "bg tuinkant", "Ground floor garden side")
+    gelezen = []
+
+    def _fake_run(cmd, **kwargs):
+        if cmd[1] == "lsjson":
+            return MagicMock(returncode=0, stdout=_lsjson(["bg tuinkant.pdf", "1e etage.pdf"]))
+        gelezen.append(cmd)
+        return MagicMock(returncode=0, stdout=b"%PDF")
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    naam, _, _ = wwso.haal_wwso_bijlage(config, PAND, "Ground floor garden side", 2026)
+    assert naam == "WWSO points report - Mahoniestraat 15 - Ground floor garden side.pdf"
+    assert gelezen[0][-1].endswith("/wwso/2026/bg tuinkant.pdf")

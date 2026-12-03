@@ -21,6 +21,7 @@
         <option value="{{ k.kamer }}"
           {% if k.kamer == request.args.get('kamer') %}selected{% endif %}
           data-naam="{{ k.naam }}"
+          data-omschrijving="{{ k.kamer[:1]|lower }}{{ k.kamer[1:] }}"
           data-kale="{{ k.kale_huurprijs|eur if k.kale_huurprijs is not none else '' }}"
           data-service="{{ k.servicekosten|eur if k.servicekosten is not none else '' }}"
           data-totaal="{{ k.verwacht_bedrag|eur }}"
@@ -77,7 +78,7 @@
     </label>
 
     <h2>Kamer en huurprijs</h2>
-    <label>Omschrijving van de kamer (zoals in het contract, bv. "ground floor garden side with own kitchen")
+    <label>Omschrijving van de kamer (zoals in het contract; standaard de kamernaam, aan te vullen, bv. "ground floor garden side with own kitchen")
       <input type="text" name="kamer_omschrijving" id="veld-kameromschrijving">
     </label>
     <label>Kale huurprijs per maand (EUR)
@@ -129,7 +130,8 @@
     studentnummer: "veld-studentnummer", studierichting: "veld-studierichting", email: "veld-email",
     borgstellernaam: "veld-borgstellernaam", borgstellerrelatie: "veld-borgstellerrelatie",
     kale: "veld-kale", service: "veld-service", totaal: "veld-totaal",
-    startdatum: "veld-startdatum", einddatum: "veld-einddatum"
+    startdatum: "veld-startdatum", einddatum: "veld-einddatum",
+    omschrijving: "veld-kameromschrijving"
   };
   // Velden die al vooraf zijn ingevuld vanuit een aanmelding (zie
   // Aanmeldingen > "Contract maken") mogen niet door het kiezen van een

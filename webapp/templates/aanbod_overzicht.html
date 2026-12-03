@@ -18,7 +18,7 @@
     {% endif %}
     {% if k.verhuurd %}<span class="verhuurd-badge">VERHUURD</span>{% endif %}
     </div>
-    <h2>{{ k.pand.naam }} - room {{ k.kamer.kamer }}</h2>
+    <h2>{{ k.pand.naam }} - {{ k.kamer.kamer }}</h2>
     <p class="muted">
       {{ (k.kamer.advertentie_prijs if k.kamer.advertentie_prijs is not none else k.kamer.verwacht_bedrag)|eur }} / month
       {%- if k.kamer.advertentie_oppervlakte %} · {{ k.kamer.advertentie_oppervlakte }}{% endif %}

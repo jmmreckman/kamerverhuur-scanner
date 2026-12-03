@@ -234,8 +234,8 @@ def test_aanbod_overzicht_toont_alleen_beschikbare_kamers(app_client):
     resp = app_client.get("/aanbod")
     assert resp.status_code == 200
     assert b"Mahoniestraat 15" in resp.data
-    assert b"room 1" in resp.data
-    assert b"room 2" not in resp.data
+    assert b"Mahoniestraat 15 - 1</h2>" in resp.data
+    assert b" - 2</h2>" not in resp.data
 
 
 def test_aanbod_detail_van_verhuurde_kamer_geeft_404(app_client):
@@ -320,7 +320,7 @@ def test_apply_form_op_verhuurde_kamer_geeft_404(app_client):
 def test_als_verhuurd_getoonde_kamer_staat_op_overzicht_met_badge(app_client):
     resp = app_client.get("/aanbod")
     assert resp.status_code == 200
-    assert b"room 4" in resp.data  # wordt getoond, ook al is 'ie niet beschikbaar
+    assert b" - 4</h2>" in resp.data  # wordt getoond, ook al is 'ie niet beschikbaar
     assert b"VERHUURD" in resp.data
 
 
@@ -350,7 +350,7 @@ def test_nieuwe_aanmelding_mailt_alleen_de_beheerder(app_client, verstuurde_mail
     assert melding["bcc"] == []  # expliciet leeg - geen mede-eigenaren erbij via de standaard-BCC
     assert "justin@example.com" not in melding["aan"]
     assert "Jane Doe" in melding["tekst"]
-    assert "kamer 1" in melding["onderwerp"].lower()
+    assert melding["onderwerp"].endswith(", 1")
     assert "Mahoniestraat 15" in melding["onderwerp"]
 
 
@@ -609,3 +609,14 @@ def test_kamer_aanbod_beheren_mislukte_sheet_schrijfactie_geeft_foutmelding_niet
     )
     assert resp.status_code == 200
     assert "mislukt" in resp.get_data(as_text=True).lower()
+
+
+def test_oude_kamernaam_in_aanbodlink_stuurt_door_naar_nieuwe_naam(app_client, tmp_path):
+    """Na een kamer-hernoeming blijft een al gedeelde aanbod-link werken."""
+    from kamerverhuur_scanner import kamer_hernoemen
+
+    kamer_hernoemen._bewaar_alias(str(tmp_path / "state"), "mahoniestraat", "oude kamer", "1")
+    resp = app_client.get("/aanbod/mahoniestraat/oude%20kamer?x=1")
+    assert resp.status_code == 301
+    assert resp.headers["Location"].endswith("/aanbod/mahoniestraat/1?x=1")
+    assert app_client.get("/aanbod/mahoniestraat/onbekend").status_code == 404

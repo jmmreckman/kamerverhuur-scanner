@@ -23,7 +23,7 @@ def weergave_prijs(kamer: Tenant) -> Decimal:
 
 def genereer_advertentie(pand: Pand, kamer: Tenant) -> dict[str, str]:
     prijs = weergave_prijs(kamer)
-    titel = f"Kamer te huur - {pand.naam} (kamer {kamer.kamer}) - EUR {prijs:.0f} p/m"
+    titel = f"Kamer te huur - {pand.naam} ({kamer.kamer}) - EUR {prijs:.0f} p/m"
     oppervlakte_regel = (
         f"- Oppervlakte: {kamer.advertentie_oppervlakte}\n" if kamer.advertentie_oppervlakte else ""
     )

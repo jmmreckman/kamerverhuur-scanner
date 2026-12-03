@@ -114,10 +114,10 @@ def bouw_bevestigingsmail(
         if afspraak["bezichtiging"] == "Video call"
         else f"an in-person viewing at {adres}"
     )
-    onderwerp = f"Your viewing for room {afspraak['kamer']}, {pand.naam}"
+    onderwerp = f"Your viewing for {pand.naam}, {afspraak['kamer']}"
     tekst = (
         f"Dear {afspraak['naam']},\n\n"
-        f"Your viewing for room {afspraak['kamer']} at {pand.naam} has been scheduled:\n\n"
+        f"Your viewing for the room at {pand.naam} ({afspraak['kamer']}) has been scheduled:\n\n"
         f"Date: {datum.strftime('%d-%m-%Y')}\n"
         f"Time: {afspraak['tijd_start']} - {afspraak['tijd_eind']}\n"
         f"How: {manier}\n\n"
@@ -162,7 +162,7 @@ def _bevestigingsmail_html(
         '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1a1a1a;'
         'max-width:520px;margin:0 auto;line-height:1.5">'
         f"<p>Dear {naam},</p>"
-        f"<p>Your viewing for <strong>room {kamer}</strong> at <strong>{pandnaam}</strong> "
+        f"<p>Your viewing for the room at <strong>{pandnaam}</strong> (<strong>{kamer}</strong>) "
         "has been scheduled:</p>"
         '<table style="border-collapse:collapse;margin:0 0 20px">'
         f'<tr><td style="padding:2px 10px 2px 0;color:#666">Date</td><td><strong>{datum_str}</strong></td></tr>'
@@ -202,7 +202,7 @@ def bouw_herinneringsmail(
         else f"an in-person viewing at {adres}"
     )
     wanneer = "today" if datum == date.today() else f"on {datum.strftime('%d-%m-%Y')}"
-    onderwerp = f"Reminder: your viewing {wanneer} for room {afspraak['kamer']}, {pand.naam}"
+    onderwerp = f"Reminder: your viewing {wanneer} for {pand.naam}, {afspraak['kamer']}"
     tekst = (
         f"Dear {afspraak['naam']},\n\n"
         f"Just a quick reminder of your viewing {wanneer}:\n\n"
@@ -253,7 +253,7 @@ def _herinneringsmail_html(
         'max-width:520px;margin:0 auto;line-height:1.5">'
         f"<p>Dear {naam},</p>"
         f"<p>Just a quick reminder of your viewing <strong>{wanneer_html}</strong> for "
-        f"<strong>room {kamer}</strong> at <strong>{pandnaam}</strong>:</p>"
+        f"the room at <strong>{pandnaam}</strong> (<strong>{kamer}</strong>):</p>"
         '<table style="border-collapse:collapse;margin:0 0 20px">'
         f'<tr><td style="padding:2px 10px 2px 0;color:#666">Date</td><td><strong>{datum_str}</strong></td></tr>'
         f'<tr><td style="padding:2px 10px 2px 0;color:#666">Time</td><td><strong>{tijd}</strong></td></tr>'

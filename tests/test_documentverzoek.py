@@ -104,5 +104,5 @@ def test_bouw_documentverzoek_mail_bevat_kamer_en_link():
     assert "Jane Doe" in mail["tekst"]
     assert "https://steenhub.nl/documenten/abc" in mail["tekst"]
     assert "ID card or passport" in mail["tekst"]
-    assert "room 1" in mail["onderwerp"]
+    assert mail["onderwerp"].endswith(", 1")
     assert "Mahoniestraat 15" in mail["onderwerp"]

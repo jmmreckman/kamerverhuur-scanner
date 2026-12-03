@@ -261,11 +261,11 @@ def bouw_documentverzoek_mail(
         "   - Proof of enrolment at your university/college (e.g. a recent enrolment certificate)\n"
         if vraag_inschrijving else ""
     )
-    onderwerp = f"Documents needed - room {kamer}, {pand.naam}".strip()
+    onderwerp = f"Documents needed - {pand.naam}, {kamer}".strip()
     tekst = (
         f"Dear {naam_of_daar},\n\n"
         f"Great news - following our viewing, we would love to welcome you as the new tenant for "
-        f"room {kamer} at {pand.naam}!\n\n"
+        f"the room at {pand.naam} ({kamer})!\n\n"
         f"To draw up the draft rental agreement, could you please upload the following documents "
         f"via the secure link below:\n\n"
         f"   - A copy of your ID card or passport\n"
@@ -285,10 +285,10 @@ def bouw_directe_aanvraag_mail(pand: Pand, kamer: str, naam: str, upload_url: st
     het concept-huurcontract opgesteld kan worden. Aanpasbaar op het
     voorbeeldscherm, net als de andere mails."""
     naam_of_daar = naam or "there"
-    onderwerp = f"Your details for room {kamer}, {pand.naam}".strip()
+    onderwerp = f"Your details for {pand.naam}, {kamer}".strip()
     tekst = (
         f"Dear {naam_of_daar},\n\n"
-        f"Welcome as the new tenant for room {kamer} at {pand.naam}!\n\n"
+        f"Welcome as the new tenant for the room at {pand.naam} ({kamer})!\n\n"
         f"To draw up the draft rental agreement, could you please fill in your details and upload a "
         f"few documents via the secure link below? It takes just a couple of minutes:\n\n"
         f"   - Your details (address, study, start date, income, guarantor if any)\n"
