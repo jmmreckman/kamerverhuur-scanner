@@ -428,6 +428,13 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   daarom sinds okt 2026 ook de Drive-map automatisch mee (`drive_sync.hernoem_pand_map`, vanuit
   `pand_bewerken`); vóór die fix "weesde" een hernoeming de hele map (WWSO-rapporten/huurders
   onvindbaar). Handmatig een pandnaam wijzigen? Hernoem dan óók de Drive-map mee.
+- **Drive-mapstructuur per pand (opgeschoond dec 2026, zo verwacht de code het):**
+  `Steenhub <pandnaam>/Huidige huurders/<naam exact als in de DB>/` (plat: contract + ID +
+  inkomen + inschrijving direct in de map, géén submappen), `Oude huurders/<naam>/`, en
+  `wwso/<jaar>/<kamernaam>.pdf` (kleine letters, bestandsnaam = kamernaam, mét `.pdf`).
+  Handmatig ingevoegde oude contracten heten `Huurcontract getekend - <naam> (<tekendatum>).pdf`.
+  Het oude verzamelarchief (contracten van alle panden door elkaar) staat in
+  `overig/Vóór steenhub documentatie/` - niet meer onder Dordtselaan/Huidige huurders.
 - **Getekend contract → Drive** (`_rond_ondertekening_af`): PDF naar `Huidige huurders/<huurder_naam>/`.
   Faalde vroeger **stil** (alleen logregel; zo raakte er één kwijt bij de rclone-omzetting van
   25-10-2026). Sinds dec 2026: bij een mislukte upload (mits Drive ingesteld) of mislukte PDF een
