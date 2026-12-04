@@ -55,7 +55,7 @@ from kamerverhuur_scanner.utils import format_bedrag_nl, parse_bedrag
 
 from . import (
     ads, afwijzing, bezichtiging, communicatie_ai, communicatie_db, contracts,
-    documentverzoek, ondertekenen, postvak, tekenportaal, whatsapp_import, wwso,
+    documentverzoek, ondertekenen, tekenportaal, whatsapp_import, wwso,
 )
 from .aanmeldingen import (
     AanmeldingFout,
@@ -332,8 +332,7 @@ def create_app(config: Config | None = None) -> Flask:
             "eigen_panden": eigen_panden, "alle_panden": alle_panden, "huidig_pand": getattr(g, "pand", None),
             "pand_wissel_url": _pand_wissel_url,
             "huidig_jaar": date.today().year,
-            "postvak_beschikbaar": _mag_postvak() and postvak.creds_aanwezig(config),
-            "kamernet_beschikbaar": _mag_postvak(),
+            "kamernet_beschikbaar": _volledige_toegang(),
         }
 
     def _kamer_of_404(sheet: SheetClient, kamer_naam: str) -> Tenant:
@@ -588,7 +587,7 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/kamernet")
     @login_required
     def kamernet_overzicht():
-        if not _mag_postvak():
+        if not _volledige_toegang():
             abort(403)
         a = request.args
 
@@ -629,7 +628,7 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/kamernet/ververs", methods=["POST"])
     @login_required
     def kamernet_ververs():
-        if not _mag_postvak():
+        if not _volledige_toegang():
             abort(403)
         pad = _kamernet_verzoekbestand()
         pad.parent.mkdir(parents=True, exist_ok=True)
@@ -640,7 +639,7 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/kamernet/koppel/<int:listing_id>", methods=["POST"])
     @login_required
     def kamernet_koppel(listing_id: int):
-        if not _mag_postvak():
+        if not _volledige_toegang():
             abort(403)
         pand_slug, _, kamer = (request.form.get("koppeling") or "").partition("|")
         conn = kamernet_db.verbind(config.state_dir)
@@ -655,7 +654,7 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/kamernet/keuze", methods=["POST"])
     @login_required
     def kamernet_keuze():
-        if not _mag_postvak():
+        if not _volledige_toegang():
             abort(403)
         keuze = request.form.get("keuze")
         if keuze not in kamernet_db.KEUZES:
@@ -674,149 +673,14 @@ def create_app(config: Config | None = None) -> Flask:
         terug = request.form.get("terug") or ""
         return redirect(terug if terug.startswith("/kamernet") else url_for("kamernet_overzicht"))
 
-    # --- Postvak info@ (webmail-achtig, alleen voor volledige-toegang beheerders) ---
+    # --- Volledige toegang (beheerder, geen testaccount) ---
+    # Het info@-postvak in de app (nav "Mail") is in dec 2026 weggehaald: de Gmail-
+    # app is handiger. De IMAP-basislaag webapp/postvak.py (lijst/lezen/markeren/
+    # bijlagen/verwijderen/antwoord-velden, los getest) blijft bewaard voor latere
+    # automatische taken die inkomende mail moeten uitlezen.
 
-    def _mag_postvak() -> bool:
+    def _volledige_toegang() -> bool:
         return current_user.is_authenticated and current_user.mag_gebruikers_beheren() and not current_user.is_test_account()
-
-    def _eis_postvak() -> None:
-        if not _mag_postvak():
-            abort(403)
-
-    def _met_postvak(func):
-        """Open een IMAP-verbinding naar info@, voer func(imap) uit en sluit altijd."""
-        imap = postvak.verbind(config)
-        try:
-            return func(imap)
-        finally:
-            try:
-                imap.logout()
-            except Exception:
-                pass
-
-    @app.route("/mail")
-    @login_required
-    def postvak_in():
-        _eis_postvak()
-        if not postvak.creds_aanwezig(config):
-            return render_template("postvak.html", mails=[], niet_ingesteld=True)
-        try:
-            mails = _met_postvak(lambda imap: postvak.lijst_recent(imap, aantal=50))
-        except Exception:
-            app.logger.exception("Postvak info@ laden mislukt.")
-            flash("Kon het info@-postvak niet laden - controleer of IMAP bij Strato aanstaat, of probeer het zo nog eens.")
-            return render_template("postvak.html", mails=[], fout=True)
-        return render_template("postvak.html", mails=mails)
-
-    @app.route("/mail/<uid>")
-    @login_required
-    def postvak_bericht(uid: str):
-        _eis_postvak()
-        try:
-            def _open(imap):
-                b = postvak.haal_bericht(imap, uid)
-                if b is not None and not b["gelezen"]:
-                    postvak.markeer_gelezen(imap, uid, True)
-                    b["gelezen"] = True
-                return b
-            bericht = _met_postvak(_open)
-        except Exception:
-            app.logger.exception("Mail %s openen mislukt.", uid)
-            flash("Kon deze mail niet openen.")
-            return redirect(url_for("postvak_in"))
-        if bericht is None:
-            flash("Deze mail bestaat niet (meer).")
-            return redirect(url_for("postvak_in"))
-        return render_template("postvak_bericht.html", b=bericht, antwoord=postvak.antwoord_velden(bericht))
-
-    @app.route("/mail/<uid>/markeer", methods=["POST"])
-    @login_required
-    def postvak_markeer(uid: str):
-        _eis_postvak()
-        actie = request.form.get("actie", "")
-        try:
-            def _doe(imap):
-                if actie == "gelezen":
-                    postvak.markeer_gelezen(imap, uid, True)
-                elif actie == "ongelezen":
-                    postvak.markeer_gelezen(imap, uid, False)
-                elif actie == "belangrijk":
-                    postvak.zet_belangrijk(imap, uid, True)
-                elif actie == "niet-belangrijk":
-                    postvak.zet_belangrijk(imap, uid, False)
-            _met_postvak(_doe)
-        except Exception:
-            app.logger.exception("Mail %s markeren (%s) mislukt.", uid, actie)
-            flash("Markeren mislukt - probeer het nog eens.")
-        return redirect(request.form.get("terug") or url_for("postvak_in"))
-
-    @app.route("/mail/<uid>/bijlage/<int:index>")
-    @login_required
-    def postvak_bijlage(uid: str, index: int):
-        _eis_postvak()
-        try:
-            bijlage = _met_postvak(lambda imap: postvak.haal_bijlage(imap, uid, index))
-        except Exception:
-            app.logger.exception("Bijlage ophalen mislukt (%s/%s).", uid, index)
-            abort(404)
-        if bijlage is None:
-            abort(404)
-        naam, mime, inhoud = bijlage
-        veilige_naam = re.sub(r'[\r\n"]', "", naam) or "bijlage"
-        return Response(inhoud, mimetype=mime, headers={
-            "Content-Disposition": f'attachment; filename="{veilige_naam}"',
-        })
-
-    @app.route("/mail/<uid>/beantwoorden", methods=["POST"])
-    @login_required
-    def postvak_beantwoorden(uid: str):
-        _eis_postvak()
-        aan = (request.form.get("aan") or "").strip()
-        onderwerp = (request.form.get("onderwerp") or "").strip()
-        tekst = (request.form.get("tekst") or "").strip()
-        in_reply_to = (request.form.get("in_reply_to") or "").strip()
-        if not aan or not tekst:
-            flash("Vul een ontvanger en een bericht in.")
-            return redirect(url_for("postvak_bericht", uid=uid))
-        headers = {"In-Reply-To": in_reply_to, "References": in_reply_to} if in_reply_to else {}
-        try:
-            # bcc=[] -> geen Reply-To-override: een reactie van de ontvanger komt
-            # gewoon weer bij info@ binnen (en dus in dit postvak).
-            verstuur_email(config, aan, onderwerp, tekst, bcc=[], extra_headers=headers)
-        except MailError as exc:
-            app.logger.exception("Antwoord vanuit postvak mislukt.")
-            flash(f"Antwoord versturen mislukt: {exc}")
-            return redirect(url_for("postvak_bericht", uid=uid))
-        flash(f"Antwoord verzonden naar {aan}.")
-        return redirect(url_for("postvak_in"))
-
-    @app.route("/mail/<uid>/verwijderen", methods=["POST"])
-    @login_required
-    def postvak_verwijderen(uid: str):
-        _eis_postvak()
-        try:
-            ok = _met_postvak(lambda imap: postvak.verwijder(imap, uid))
-        except Exception:
-            app.logger.exception("Mail %s verwijderen mislukt.", uid)
-            ok = False
-        flash("Mail naar de prullenbak verplaatst." if ok else "Verwijderen mislukt - probeer het nog eens.")
-        return redirect(url_for("postvak_in"))
-
-    @app.route("/aandacht/mail")
-    @login_required
-    def aandacht_mail():
-        """JSON {ongelezen, belangrijk} voor het info@-postvak - lui opgehaald door
-        de startpagina (IMAP is een netwerkcall, dus niet op het kritieke pad)."""
-        leeg = {"ongelezen": 0, "belangrijk": 0}
-        if not _mag_postvak() or not postvak.creds_aanwezig(config):
-            return jsonify(leeg)
-        try:
-            return jsonify(_met_postvak(
-                lambda imap: {"ongelezen": postvak.tel_ongelezen(imap), "belangrijk": postvak.tel_belangrijk(imap)}
-            ))
-        except Exception:
-            app.logger.exception("Postvak-aandachtsignaal mislukt.")
-            return jsonify(leeg)
 
     @app.route("/pand-volgorde", methods=["POST"])
     @login_required
@@ -2754,7 +2618,7 @@ def create_app(config: Config | None = None) -> Flask:
         media = _lees_aanbod_media_veilig(kamer_naam)
         standaard_omschrijving = kamer.advertentie_omschrijving or ads.genereer_advertentie(g.pand, kamer)["beschrijving"]
         kamernet = None
-        if _mag_postvak():
+        if _volledige_toegang():
             conn = kamernet_db.verbind(config.state_dir)
             try:
                 kamernet = {
@@ -2774,7 +2638,7 @@ def create_app(config: Config | None = None) -> Flask:
     def kamer_kamernet_reactie(pand_slug: str, kamer_naam: str):
         """Automatische eerste reactie op Kamernet voor deze kamer: tekst + filters
         opslaan, en aan/uit zetten (aan = geldt voor reacties vanaf nu)."""
-        if not _mag_postvak():
+        if not _volledige_toegang():
             abort(403)
         kamer = _kamer_of_404(SheetClient(config, g.pand), kamer_naam)
         f = request.form

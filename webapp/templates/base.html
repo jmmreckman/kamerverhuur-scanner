@@ -72,9 +72,6 @@
         {% if current_user.mag_gebruikers_beheren() %}
         <a class="nav-link {{ 'actief' if ep.startswith('pand_') or ep.startswith('panden_') }}" href="{{ url_for('panden_overzicht') }}">{{ icon_panden() }} Panden</a>
         {% endif %}
-        {% if postvak_beschikbaar %}
-        <a class="nav-link {{ 'actief' if ep.startswith('postvak') }}" href="{{ url_for('postvak_in') }}">{{ icon_inbox() }} Mail</a>
-        {% endif %}
         {% if kamernet_beschikbaar %}
         <a class="nav-link {{ 'actief' if ep.startswith('kamernet') }}" href="{{ url_for('kamernet_overzicht') }}">{{ icon_inbox() }} Kamernet</a>
         {% endif %}
