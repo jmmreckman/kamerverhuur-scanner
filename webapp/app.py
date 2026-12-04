@@ -3108,6 +3108,23 @@ def create_app(config: Config | None = None) -> Flask:
             bestandsnaam = _genereer_concept_contract_uit_ai_resultaat(pand, pand_slug, verzoek, ai_resultaat, aanmelding_rij)
             documentverzoek.zet_ai_resultaat(pand_slug, verzoek["sleutel"], ai_resultaat, mismatches, bestandsnaam, config.state_dir)
 
+            # Eerst de melding, dan pas het (trage) Drive-werk: draait op een
+            # achtergrondthread die bij een herstart (uitrol) gewoon stopt - zo
+            # ging er een "concept klaar"-mail verloren (dec 2026).
+            contract_url = url_for("contract_mailen", pand_slug=pand_slug, bestandsnaam=bestandsnaam, _external=True)
+            mismatch_tekst = ("\n\nLet op, mogelijk afwijkende gegevens:\n- " + "\n- ".join(mismatches)) if mismatches else ""
+            try:
+                verstuur_email(
+                    config, "jmmreckman@gmail.com",
+                    f"Concept-huurcontract klaar - kamer {verzoek['kamer']}, {pand.naam}",
+                    f"Het concept-huurcontract voor {verzoek['naam']} (kamer {verzoek['kamer']}, {pand.naam}) "
+                    f"staat klaar, automatisch opgesteld op basis van de aangeleverde documenten:\n{contract_url}"
+                    f"{mismatch_tekst}",
+                    bcc=[],
+                )
+            except MailError:  # de Drive-map hieronder moet dan toch nog hernoemd worden
+                app.logger.exception("Mail 'concept-huurcontract klaar' (sleutel %s) is mislukt.", verzoek["sleutel"])
+
             # De kandidaat leverde documenten aan onder haar zelf-ingevulde
             # naam; het contract is nu opgesteld met de volledige, wettelijke
             # naam van het ID-bewijs. Verhuis de al aangemaakte documentenmap
@@ -3115,17 +3132,6 @@ def create_app(config: Config | None = None) -> Flask:
             # getekende contract in één map blijven i.p.v. twee losse mapjes.
             officiele_naam = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir).get("huurder_naam", "")
             drive_sync.hernoem_huurder_map(config, pand, verzoek["naam"], officiele_naam)
-
-            contract_url = url_for("contract_mailen", pand_slug=pand_slug, bestandsnaam=bestandsnaam, _external=True)
-            mismatch_tekst = ("\n\nLet op, mogelijk afwijkende gegevens:\n- " + "\n- ".join(mismatches)) if mismatches else ""
-            verstuur_email(
-                config, "jmmreckman@gmail.com",
-                f"Concept-huurcontract klaar - kamer {verzoek['kamer']}, {pand.naam}",
-                f"Het concept-huurcontract voor {verzoek['naam']} (kamer {verzoek['kamer']}, {pand.naam}) "
-                f"staat klaar, automatisch opgesteld op basis van de aangeleverde documenten:\n{contract_url}"
-                f"{mismatch_tekst}",
-                bcc=[],
-            )
         except document_ai.DocumentAIError as exc:
             app.logger.warning(
                 "AI-uitlezen van documenten is overgeslagen (pand %s, sleutel %s): %s", pand.slug, verzoek["sleutel"], exc
@@ -3340,28 +3346,29 @@ def create_app(config: Config | None = None) -> Flask:
 
             def _verwerk_op_achtergrond() -> None:
                 with app.test_request_context(base_url=basis_url):
+                    # Meldingsmail aan de beheerder(s) EERST (best-effort, mag een
+                    # geslaagde upload nooit laten mislukken): deze thread stopt bij
+                    # een herstart van de app, en Drive + AI duren samen een halve
+                    # minuut - zo ging er bij een uitrol eens een melding verloren.
+                    ontvangers = _ontvangers(pand_slug, "contracten", config.email_bcc)
+                    if ontvangers:
+                        status_url = url_for(
+                            "documentverzoek_status", pand_slug=pand_slug, sleutel=verzoek["sleutel"], _external=True
+                        )
+                        try:
+                            verstuur_email(
+                                config, ", ".join(ontvangers),
+                                f"Documents received - {pand.naam}, {verzoek['kamer']}",
+                                f"{verzoek['naam']} heeft documenten aangeleverd voor kamer {verzoek['kamer']} "
+                                f"({pand.naam}):\n{status_url}",
+                                bcc=[],
+                            )
+                        except MailError:
+                            app.logger.exception("Melding van geuploade documenten (sleutel %s) is mislukt.", verzoek["sleutel"])
                     for doc in geuploade_documenten:
                         drive_sync.upload_bestand(config, pand, verzoek["naam"], doc["naam"], doc["inhoud"])
                     _kopieer_studie_bewijs_naar_drive(pand, verzoek)
                     _verwerk_documenten_met_ai(pand, pand_slug, verzoek)
-                    # Meldingsmail aan de beheerder(s) is best-effort, mag een
-                    # geslaagde upload nooit laten mislukken.
-                    ontvangers = _ontvangers(pand_slug, "contracten", config.email_bcc)
-                    if not ontvangers:
-                        return
-                    status_url = url_for(
-                        "documentverzoek_status", pand_slug=pand_slug, sleutel=verzoek["sleutel"], _external=True
-                    )
-                    try:
-                        verstuur_email(
-                            config, ", ".join(ontvangers),
-                            f"Documents received - {pand.naam}, {verzoek['kamer']}",
-                            f"{verzoek['naam']} heeft documenten aangeleverd voor kamer {verzoek['kamer']} "
-                            f"({pand.naam}):\n{status_url}",
-                            bcc=[],
-                        )
-                    except MailError:
-                        app.logger.exception("Melding van geuploade documenten (sleutel %s) is mislukt.", verzoek["sleutel"])
 
             if app.testing:
                 # Synchroon in tests, zodat die niet op een achtergrondthread
