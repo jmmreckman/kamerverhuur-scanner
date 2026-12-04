@@ -620,12 +620,61 @@ def lees_contract(pand_slug: str, bestandsnaam: str, state_dir: str = ".") -> st
     return pad.read_text()
 
 
+_FONT_MAPPEN = ("/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu")
+
+
+def _unicode_lettertype_css() -> str:
+    """CSS die een TrueType-lettertype met brede tekenset (DejaVu Sans) inlaadt.
+    xhtml2pdf's standaard-Helvetica kent alleen West-Europese tekens, waardoor
+    bv. Poolse namen (ł, ń) als zwarte blokjes in de PDF kwamen. Geen lettertype
+    gevonden -> lege string (oude gedrag)."""
+    map_ = _font_map()
+    if map_ is None:
+        return ""
+    vet = map_ / "DejaVuSans-Bold.ttf"
+    css = f'@font-face {{ font-family: "SteenhubSans"; src: url("{map_ / "DejaVuSans.ttf"}"); }}\n'
+    if vet.is_file():
+        css += f'@font-face {{ font-family: "SteenhubSans"; src: url("{vet}"); font-weight: bold; }}\n'
+    return css + ('body, p, li, td, th, h1, h2, h3, h4, div, span, strong, b, em '
+                  '{ font-family: "SteenhubSans"; }\n')
+
+
+def _font_map() -> Path | None:
+    for map_ in _FONT_MAPPEN:
+        if (Path(map_) / "DejaVuSans.ttf").is_file():
+            return Path(map_)
+    return None
+
+
+def _pdf_opties() -> dict:
+    """xhtml2pdf (>=0.2.2x) leest lokale bestanden alleen binnen de werkmap; de
+    lettertype-map moet daarom expliciet worden toegestaan."""
+    map_ = _font_map()
+    if map_ is None:
+        return {}
+    try:
+        from xhtml2pdf.config.resources import ResourceAccessPolicy
+    except ImportError:  # oudere xhtml2pdf zonder resource-beleid
+        return {}
+    return {"resource_policy": ResourceAccessPolicy(extra_roots=(map_,))}
+
+
+def _met_unicode_lettertype(html: str) -> str:
+    css = _unicode_lettertype_css()
+    if not css:
+        return html
+    blok = f"<style>\n{css}</style>"
+    if re.search(r"</head>", html, re.IGNORECASE):
+        return re.sub(r"</head>", lambda _m: blok + "</head>", html, count=1, flags=re.IGNORECASE)
+    return blok + html
+
+
 def genereer_pdf(pand_slug: str, bestandsnaam: str, state_dir: str = ".") -> bytes:
     """Zet een eerder gegenereerd contract om naar PDF - handig om direct te
     kunnen uploaden naar DocHub voor de handtekeningaanvraag."""
-    html = lees_contract(pand_slug, bestandsnaam, state_dir)
+    html = _met_unicode_lettertype(lees_contract(pand_slug, bestandsnaam, state_dir))
     buffer = BytesIO()
-    resultaat = pisa.CreatePDF(html, dest=buffer)
+    resultaat = pisa.CreatePDF(html, dest=buffer, **_pdf_opties())
     if resultaat.err:
         raise PdfGenerationError(f"PDF-generatie mislukt voor '{bestandsnaam}' ({resultaat.err} fout(en)).")
     return buffer.getvalue()

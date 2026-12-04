@@ -1,5 +1,6 @@
 """Tests voor het genereren van een huurcontract (HTML + PDF) op basis van het
 sjabloon in contract_templates/huurovereenkomst_voorbeeld.html."""
+import pytest
 from werkzeug.datastructures import ImmutableMultiDict
 
 from kamerverhuur_scanner.models import Pand, Verhuurder
@@ -447,3 +448,21 @@ def test_schoon_artikelen_laat_gewone_kop_met_alinea_erna_intact():
     # Een normale titel gevolgd door een losse alinea mag niet veranderen.
     ruw = "<h2>Article 1 - Rented Property</h2><p>The room located at ...</p>"
     assert contracts.schoon_artikelen(ruw) == ruw
+
+
+def test_genereer_pdf_toont_poolse_tekens_als_lettertype_aanwezig(tmp_path):
+    """ł/ń kwamen als zwarte blokjes in de PDF (Helvetica kent ze niet); met DejaVu
+    Sans (fonts-dejavu-core in de image) moeten ze als tekst in de PDF staan."""
+    if contracts._font_map() is None:
+        pytest.skip("geen DejaVu Sans op dit systeem")
+    fitz = pytest.importorskip("fitz")
+    map_ = contracts._output_dir("x", str(tmp_path))
+    map_.mkdir(parents=True)
+    (map_ / "c.html").write_text("<html><head></head><body><p>Rafał Stańczyszyn <b>Łódź</b></p></body></html>")
+    pdf = contracts.genereer_pdf("x", "c.html", state_dir=str(tmp_path))
+    assert "Rafał Stańczyszyn Łódź" in fitz.open(stream=pdf, filetype="pdf")[0].get_text()
+
+
+def test_met_unicode_lettertype_zonder_font_laat_html_ongemoeid(monkeypatch):
+    monkeypatch.setattr(contracts, "_FONT_MAPPEN", ("/bestaat/niet",))
+    assert contracts._met_unicode_lettertype("<p>x</p>") == "<p>x</p>"
