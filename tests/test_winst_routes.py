@@ -424,13 +424,36 @@ def test_pandkiezer_aandacht_toont_pand_merkje_per_signaal(opzet):
                        {"kamer": "Attic", "status": "Betaald"}],
     }))
     body = client.get("/").get_data(as_text=True)
-    # gekleurd huisje + korte pandnaam vóór het signaal, met link naar de betalingen
+    # gekleurd huisje + afkorting (eerste 3 letters van de straat, of de ingestelde)
     assert 'class="pand-merk" title="Mahoniestraat 15"' in body
-    assert ">Mahoniestraat</span>" in body.replace("\n", "").replace("  ", "")
+    assert "MAH</span>" in body
+    assert "Alle panden" not in body
     assert "achterstand: Ground floor street side" in body
-    assert "/pand/mahoniestraat/betalingen" in body
-    # de lui geladen signalen krijgen dezelfde merkjes via JS
-    assert '"kort": "Baumannlaan"' in body or '"kort":"Baumannlaan"' in body
+    # op de startpagina leidt elk punt naar de aparte aandacht-pagina
+    assert 'href="/aandacht"' in body
+    pagina = client.get("/aandacht").get_data(as_text=True)
+    assert "/pand/mahoniestraat/betalingen" in pagina and "Wegklikken" in pagina
+
+
+def test_aandacht_wegklikken_terugzetten_en_eigen_taak(opzet):
+    from kamerverhuur_scanner import aandacht
+    client, config = opzet
+    state._bestandsnaam("mahoniestraat", config.state_dir).write_text(json.dumps({
+        "resultaten": [{"kamer": "Ground floor street side", "status": "Nog niet ontvangen"}],
+    }))
+    pagina = client.get("/aandacht").get_data(as_text=True)
+    sleutel = next(s for s in __import__("re").findall(r'name="sleutel" value="([^"]+)"', pagina) if s.startswith("Betaling|"))
+    client.post("/aandacht/verbergen", data={"sleutel": sleutel, "tekst": "x"})
+    assert "achterstand: Ground floor street side" not in client.get("/").get_data(as_text=True)
+    assert "Weggeklikt (" in client.get("/aandacht").get_data(as_text=True)
+    client.post("/aandacht/terugzetten", data={"sleutel": sleutel})
+    assert "achterstand: Ground floor street side" in client.get("/").get_data(as_text=True)
+
+    client.post("/aandacht/taak", data={"tekst": "Rookmelders vervangen", "pand_slug": "mahoniestraat"})
+    assert "Rookmelders vervangen" in client.get("/").get_data(as_text=True)
+    taak_id = aandacht.laad(config.state_dir)["taken"][0]["id"]
+    client.post(f"/aandacht/taak/{taak_id}/klaar")
+    assert "Rookmelders vervangen" not in client.get("/").get_data(as_text=True)
 
 
 def test_kamernet_pagina_filter_keuze_en_koppeling(opzet):

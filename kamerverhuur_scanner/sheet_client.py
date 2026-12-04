@@ -466,6 +466,7 @@ class SheetClient:
         beschikbaar_tot: str | None = None,
         borg: Decimal | None = None,
         aanbod_verhuurd: bool = False,
+        **_genegeerd,  # nieuwere velden (bv. aanbod_optie) bestaan alleen in de DB
     ) -> None:
         # Anders dan bij nieuwe RIJEN (die de Sheets API vanzelf aanmaakt),
         # breidt de API het aantal KOLOMMEN niet automatisch uit - schrijven

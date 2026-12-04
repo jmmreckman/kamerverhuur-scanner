@@ -65,7 +65,7 @@ class FakeSheetClient:
     def update_aanbod(
         self, row_index, beschikbaar, omschrijving, map_id,
         prijs=None, oppervlakte=None, beschikbaar_per=None, beschikbaar_tot=None, borg=None,
-        aanbod_verhuurd=False, studenten_verplicht=True,
+        aanbod_verhuurd=False, studenten_verplicht=True, aanbod_optie=False,
     ):
         if self.laat_update_aanbod_falen:
             raise RuntimeError("simuleert een mislukte schrijfactie")
@@ -73,7 +73,7 @@ class FakeSheetClient:
             "row_index": row_index, "beschikbaar": beschikbaar, "omschrijving": omschrijving, "map_id": map_id,
             "prijs": prijs, "oppervlakte": oppervlakte, "beschikbaar_per": beschikbaar_per,
             "beschikbaar_tot": beschikbaar_tot, "borg": borg, "aanbod_verhuurd": aanbod_verhuurd,
-            "studenten_verplicht": studenten_verplicht,
+            "studenten_verplicht": studenten_verplicht, "aanbod_optie": aanbod_optie,
         }
 
     def add_aanmelding(self, kamer, aanmelding):
@@ -233,8 +233,9 @@ VOLLEDIG_FORMULIER = {
 def test_aanbod_overzicht_toont_alleen_beschikbare_kamers(app_client):
     resp = app_client.get("/aanbod")
     assert resp.status_code == 200
-    assert b"Mahoniestraat 15" in resp.data
-    assert b"Mahoniestraat 15 - 1</h2>" in resp.data
+    assert b"Mahoniestraat 15" not in resp.data  # huisnummer niet openbaar
+    assert b"Mahoniestraat - 1</h2>" in resp.data
+    assert b"AVAILABLE" in resp.data
     assert b" - 2</h2>" not in resp.data
 
 
@@ -321,7 +322,7 @@ def test_als_verhuurd_getoonde_kamer_staat_op_overzicht_met_badge(app_client):
     resp = app_client.get("/aanbod")
     assert resp.status_code == 200
     assert b" - 4</h2>" in resp.data  # wordt getoond, ook al is 'ie niet beschikbaar
-    assert b"VERHUURD" in resp.data
+    assert b"RENTED" in resp.data and b"VERHUURD" not in resp.data
 
 
 def test_als_verhuurd_getoonde_kamer_detail_toont_rented_zonder_apply(app_client):
@@ -620,3 +621,14 @@ def test_oude_kamernaam_in_aanbodlink_stuurt_door_naar_nieuwe_naam(app_client, t
     assert resp.status_code == 301
     assert resp.headers["Location"].endswith("/aanbod/mahoniestraat/1?x=1")
     assert app_client.get("/aanbod/mahoniestraat/onbekend").status_code == 404
+
+
+def test_kamer_aanbod_statuskeuze_in_optie(app_client):
+    app_client.post("/login", data={"username": "beheerder", "password": "geheim123"})
+    app_client.post("/pand/mahoniestraat/kamers/1/aanbod", data={"aanbod_status": "optie", "omschrijving": "x"})
+    opgeslagen = _fake_sheet_singleton["mahoniestraat"].laatste_update_aanbod
+    assert opgeslagen["beschikbaar"] is True and opgeslagen["aanbod_optie"] is True
+    assert opgeslagen["aanbod_verhuurd"] is False
+    app_client.post("/pand/mahoniestraat/kamers/1/aanbod", data={"aanbod_status": "verhuurd", "omschrijving": "x"})
+    opgeslagen = _fake_sheet_singleton["mahoniestraat"].laatste_update_aanbod
+    assert opgeslagen["beschikbaar"] is False and opgeslagen["aanbod_verhuurd"] is True

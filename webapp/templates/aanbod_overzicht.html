@@ -16,9 +16,11 @@
            loading="lazy" decoding="async" width="600" height="450"
            style="width:100%; aspect-ratio:4/3; object-fit:cover; border-radius: var(--radius-sm); margin-bottom:0.75rem">
     {% endif %}
-    {% if k.verhuurd %}<span class="verhuurd-badge">VERHUURD</span>{% endif %}
+    {% if k.verhuurd %}<span class="verhuurd-badge">RENTED</span>
+    {% elif k.optie %}<span class="status-badge optie">UNDER OPTION</span>
+    {% else %}<span class="status-badge beschikbaar">AVAILABLE</span>{% endif %}
     </div>
-    <h2>{{ k.pand.naam }} - {{ k.kamer.kamer }}</h2>
+    <h2>{{ k.pand.naam|straatnaam }} - {{ k.kamer.kamer }}</h2>
     <p class="muted">
       {{ (k.kamer.advertentie_prijs if k.kamer.advertentie_prijs is not none else k.kamer.verwacht_bedrag)|eur }} / month
       {%- if k.kamer.advertentie_oppervlakte %} · {{ k.kamer.advertentie_oppervlakte }}{% endif %}

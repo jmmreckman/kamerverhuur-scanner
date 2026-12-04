@@ -29,7 +29,7 @@ from kamerverhuur_scanner import (
     aanwezigheid, document_ai, drive_browse, drive_sync, huuroverzicht, mail_voorkeuren,
     state, verwarming_db, verwarming_regels, winst,
 )
-from kamerverhuur_scanner import db, kamer_hernoemen, kamernet_db
+from kamerverhuur_scanner import aandacht, db, kamer_hernoemen, kamernet_db
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.lokale_media import LokaleMediaClient
 from kamerverhuur_scanner.mailer import MailError, verstuur_email
@@ -51,7 +51,7 @@ from kamerverhuur_scanner.runner import (
 # nog relevant voor het legacy-veld in het pand-formulier/de back-up).
 from kamerverhuur_scanner.db_client import DbClient as SheetClient
 from kamerverhuur_scanner.sheet_client import sheet_id_uit_invoer
-from kamerverhuur_scanner.utils import format_bedrag_nl, parse_bedrag
+from kamerverhuur_scanner.utils import format_bedrag_nl, parse_bedrag, straatnaam
 
 from . import (
     ads, afwijzing, bezichtiging, communicatie_ai, communicatie_db, contracts,
@@ -205,6 +205,14 @@ def create_app(config: Config | None = None) -> Flask:
         -> 'Baumannlaan', 'Mahoniestraat 15' -> 'Mahoniestraat'."""
         woorden = [w for w in (naam or "").split() if not any(c.isdigit() for c in w)]
         return woorden[-1] if woorden else (naam or "")
+
+    app.add_template_filter(straatnaam, "straatnaam")
+
+    @app.template_filter("pand_afkorting")
+    def pand_afkorting(pand) -> str:
+        """De ingestelde afkorting (bv. 'BAU'), anders de eerste 3 letters van de
+        korte pandnaam in hoofdletters."""
+        return (getattr(pand, "afkorting", "") or korte_pandnaam(pand.naam)[:3]).upper()
 
     _MAAND_NAMEN = [
         "januari", "februari", "maart", "april", "mei", "juni",
@@ -468,16 +476,126 @@ def create_app(config: Config | None = None) -> Flask:
             return redirect(url_for("dashboard", pand_slug=eigen_panden[0].slug))
         volgorde = state.laad_pand_volgorde(current_user.id, config.state_dir)
         eigen_panden = state.sorteer_op_volgorde(eigen_panden, volgorde)
-        return render_template(
-            "pand_kiezer.html", panden=eigen_panden, aandacht=_aandacht_goedkope_signalen(eigen_panden),
-        )
+        zichtbaar, taken, _verborgen = _aandacht_overzicht(eigen_panden)
+        return render_template("pand_kiezer.html", panden=eigen_panden, aandacht=zichtbaar, taken=taken)
+
+    # --- Wat vraagt aandacht ---
+    # Elke melding is een dict {sleutel, pand_slug, soort, tekst, url}. Weggeklikte
+    # meldingen en eigen taken staan in kamerverhuur_scanner/aandacht.py.
+
+    def _aandacht_meldingen(panden: list) -> tuple[list[dict], set[str]]:
+        """Alle meldingen voor deze panden + de set panden ('' = pandoverstijgend)
+        waarvan alles goed gelezen is (voor het opruimen van verborgen sleutels)."""
+        sig = _aandacht_goedkope_signalen(panden)
+        meldingen: list[dict] = []
+        bekeken = {""} | {p.slug for p in panden}
+
+        def m(soort, slug, details, tekst, url):
+            meldingen.append({"sleutel": f"{soort}|{slug}|{details}", "pand_slug": slug,
+                              "soort": soort, "tekst": tekst, "url": url})
+
+        if sig["concepten"]:
+            m("Communicatie", "", sig["concepten"], f"{sig['concepten']} concept(en) te keuren", url_for("acties_overzicht"))
+        for o in sig["onderhoud_open"]:
+            m("Onderhoud", o["pand_slug"], o["aantal"], f"{o['aantal']} openstaande klus(sen)",
+              url_for("onderhoud_overzicht", pand=o["pand_slug"]) if o["pand_slug"] else url_for("onderhoud_overzicht"))
+        maand = date.today().strftime("%Y-%m")
+        for b in sig["betaal_achter"]:
+            m("Betaling", b["pand_slug"], f"{maand}|{','.join(sorted(b['kamers']))}",
+              "achterstand: " + ", ".join(b["kamers"]), url_for("betalingen", pand_slug=b["pand_slug"]))
+        for w in sig["verwarming_warm"]:
+            m("Verwarming", w["pand_slug"], f"{w['provider']}-{w['home_id']}-{w['zone_id']}",
+              f"{w['kamer']} stookt al dagen hoog (gem. {w['gem']}°) - overweeg een terugschakel-regel",
+              url_for("verwarming_zone", pand_slug=w["pand_slug"], provider=w["provider"], home_id=w["home_id"], zone_id=w["zone_id"]))
+        for v in sig["verwarming_vocht"]:
+            m("Vocht", v["pand_slug"], f"{v['provider']}-{v['home_id']}-{v['zone_id']}",
+              f"{v['kamer']} is al dagen vochtig (gem. {v['gem']}%, piek {v['piek']}%) - schimmelrisico, check de ventilatie",
+              url_for("verwarming_zone", pand_slug=v["pand_slug"], provider=v["provider"], home_id=v["home_id"], zone_id=v["zone_id"]))
+        for p in panden:
+            try:
+                kamers = SheetClient(config, p).get_kamers()
+            except Exception:
+                app.logger.exception("Aandacht-signalen ophalen voor pand %s mislukt.", p.slug)
+                bekeken.discard(p.slug)
+                continue
+            for k in kamers:
+                url = url_for("kamer_detail", pand_slug=p.slug, kamer_naam=k.kamer)
+                if not k.naam:
+                    m("Lege kamer", p.slug, k.kamer, k.kamer, url)
+                    continue
+                st = bereken_aanzeg_status(k.contract_einddatum)
+                if st and 0 <= st.dagen_tot_einddatum <= _AANZEG_TEGEL_DAGEN:
+                    m("Contract loopt af", p.slug, f"{k.kamer}|{k.contract_einddatum}",
+                      f"{k.kamer} ({st.dagen_tot_einddatum} dagen)", url)
+        return meldingen, bekeken
+
+    def _aandacht_overzicht(panden: list) -> tuple[list[dict], list[dict], list[dict]]:
+        """(zichtbare meldingen, eigen taken, verborgen meldingen) voor de huidige
+        gebruiker. Verborgen sleutels van voorbije situaties worden opgeruimd."""
+        meldingen, bekeken = _aandacht_meldingen(panden)
+        aandacht.ruim_verborgen_op(config.state_dir, {x["sleutel"] for x in meldingen}, bekeken)
+        data = aandacht.laad(config.state_dir)
+        verborgen = data["verborgen"]
+        zichtbaar = [x for x in meldingen if x["sleutel"] not in verborgen]
+        weg = [dict(x, verborgen_op=verborgen[x["sleutel"]]["op"]) for x in meldingen if x["sleutel"] in verborgen]
+        slugs = {p.slug for p in panden}
+        taken = [t for t in data["taken"]
+                 if (t.get("pand_slug") in slugs) or (not t.get("pand_slug") and _volledige_toegang())]
+        return zichtbaar, taken, weg
+
+    @app.route("/aandacht")
+    @login_required
+    def aandacht_pagina():
+        panden = _toegankelijke_panden()
+        zichtbaar, taken, verborgen = _aandacht_overzicht(panden)
+        return render_template("aandacht.html", panden=panden, aandacht=zichtbaar, taken=taken, verborgen=verborgen)
+
+    @app.route("/aandacht/verbergen", methods=["POST"])
+    @login_required
+    def aandacht_verbergen():
+        sleutel = request.form.get("sleutel", "")
+        slug = aandacht.pand_van_sleutel(sleutel)
+        if sleutel and (current_user.heeft_toegang(slug) if slug else _volledige_toegang()):
+            aandacht.verberg(config.state_dir, sleutel, request.form.get("tekst", ""))
+        return redirect(url_for("aandacht_pagina"))
+
+    @app.route("/aandacht/terugzetten", methods=["POST"])
+    @login_required
+    def aandacht_terugzetten():
+        sleutel = request.form.get("sleutel", "")
+        slug = aandacht.pand_van_sleutel(sleutel)
+        if sleutel and (current_user.heeft_toegang(slug) if slug else _volledige_toegang()):
+            aandacht.herstel(config.state_dir, sleutel)
+        return redirect(url_for("aandacht_pagina") + "#verborgen")
+
+    @app.route("/aandacht/taak", methods=["POST"])
+    @login_required
+    def aandacht_taak_toevoegen():
+        slug = request.form.get("pand_slug", "")
+        if slug and not current_user.heeft_toegang(slug):
+            abort(403)
+        if not slug and not _volledige_toegang():
+            abort(403)
+        if not aandacht.voeg_taak_toe(config.state_dir, request.form.get("tekst", ""), slug):
+            flash("Vul een omschrijving van de taak in.")
+        return redirect(url_for("aandacht_pagina"))
+
+    @app.route("/aandacht/taak/<taak_id>/klaar", methods=["POST"])
+    @login_required
+    def aandacht_taak_klaar(taak_id: str):
+        taak = next((t for t in aandacht.laad(config.state_dir)["taken"] if t.get("id") == taak_id), None)
+        if taak is None:
+            abort(404)
+        slug = taak.get("pand_slug") or ""
+        if not (current_user.heeft_toegang(slug) if slug else _volledige_toegang()):
+            abort(403)
+        aandacht.verwijder_taak(config.state_dir, taak_id)
+        return redirect(url_for("aandacht_pagina"))
 
     def _aandacht_goedkope_signalen(panden: list) -> dict:
-        """De 'Wat vraagt aandacht'-signalen die goedkoop op te halen zijn (geen
-        Google Sheet nodig): concepten in de wachtrij + open onderhoudsklussen
-        (uit de lokale db) en betaalachterstanden (uit de opgeslagen betaal-
-        controle-state). Lege kamers/aflopende contracten komen apart en lui via
-        aandacht_sheet_signalen(), zodat de startpagina snel blijft."""
+        """De ruwe signalen uit de lokale databases/state: concepten in de wachtrij,
+        open onderhoudsklussen, betaalachterstanden (opgeslagen betaalcontrole) en
+        verwarming/vocht. Lege kamers/aflopende contracten: _aandacht_meldingen."""
         slugs = [p.slug for p in panden]
         db = _comm_db()
         # Per pand (zodat elk signaal met het pand-merkje getoond kan worden).
@@ -551,31 +669,6 @@ def create_app(config: Config | None = None) -> Flask:
             except Exception:
                 app.logger.exception("Vocht-aandachtsignaal mislukt voor %s.", p.slug)
         return items
-
-    @app.route("/aandacht/sheet-signalen")
-    @login_required
-    def aandacht_sheet_signalen():
-        """JSON: lege kamers + binnenkort aflopende contracten per pand - leest de
-        Google Sheets, dus lui opgehaald (via AJAX) zodat de startpagina niet
-        wacht op alle sheets."""
-        uit = []
-        for p in _toegankelijke_panden():
-            try:
-                kamers = SheetClient(config, p).get_kamers()
-            except Exception:
-                app.logger.exception("Aandacht-signalen ophalen voor pand %s mislukt.", p.slug)
-                continue
-            leeg = [k.kamer for k in kamers if not k.naam]
-            aflopend = []
-            for k in kamers:
-                if not k.naam:
-                    continue
-                st = bereken_aanzeg_status(k.contract_einddatum)
-                if st and 0 <= st.dagen_tot_einddatum <= _AANZEG_TEGEL_DAGEN:
-                    aflopend.append({"kamer": k.kamer, "dagen": st.dagen_tot_einddatum})
-            if leeg or aflopend:
-                uit.append({"slug": p.slug, "naam": p.naam, "leeg": leeg, "aflopend": aflopend})
-        return jsonify(uit)
 
     # --- Kamernet-reacties (alleen volledige-toegang beheerders; het is één Kamernet-account) ---
     # De gegevens komen uit kamernet.db, gevuld door scripts/kamernet_sync.py in de
@@ -814,6 +907,7 @@ def create_app(config: Config | None = None) -> Flask:
             # <input type=color> levert altijd een geldige hex, maar we filteren
             # 'm alsnog (defensief) via het hexkleur-filter bij weergave.
             "kleur": form.get("kleur", "").strip() if form.get("kleur_aan") == "on" else "",
+            "afkorting": form.get("afkorting", "").strip(),
         }
 
     @app.route("/beheer/panden")
@@ -2573,8 +2667,17 @@ def create_app(config: Config | None = None) -> Flask:
         sheet = SheetClient(config, g.pand)
         kamer = _kamer_of_404(sheet, kamer_naam)
         if request.method == "POST":
-            beschikbaar = request.form.get("beschikbaar") == "on"
-            aanbod_verhuurd = request.form.get("aanbod_verhuurd") == "on"
+            # Eén statuskeuze: verborgen / beschikbaar (groen) / in optie (oranje) /
+            # verhuurd (rood). Zonder "aanbod_status" (oud formulier/tests): de losse vinkjes.
+            aanbod_status = request.form.get("aanbod_status")
+            if aanbod_status in ("verborgen", "beschikbaar", "optie", "verhuurd"):
+                beschikbaar = aanbod_status in ("beschikbaar", "optie")
+                aanbod_optie = aanbod_status == "optie"
+                aanbod_verhuurd = aanbod_status == "verhuurd"
+            else:
+                beschikbaar = request.form.get("beschikbaar") == "on"
+                aanbod_verhuurd = request.form.get("aanbod_verhuurd") == "on"
+                aanbod_optie = False
             studenten_verplicht = request.form.get("studenten_verplicht") == "on"
             omschrijving = request.form.get("omschrijving", "").strip() or None
             prijs = request.form.get("advertentie_prijs", "").strip()
@@ -2598,7 +2701,7 @@ def create_app(config: Config | None = None) -> Flask:
                     prijs=prijs_bedrag, oppervlakte=oppervlakte,
                     beschikbaar_per=beschikbaar_per, beschikbaar_tot=beschikbaar_tot,
                     borg=borg_bedrag, aanbod_verhuurd=aanbod_verhuurd,
-                    studenten_verplicht=studenten_verplicht,
+                    studenten_verplicht=studenten_verplicht, aanbod_optie=aanbod_optie,
                 )
             except Exception:
                 app.logger.exception(
@@ -4852,10 +4955,11 @@ def create_app(config: Config | None = None) -> Flask:
                 if not _publiek_zichtbaar(kamer):
                     continue
                 foto = _eerste_foto(media_client, kamer.kamer)
-                kaarten.append({"pand": pand, "kamer": kamer, "foto": foto, "verhuurd": kamer.aanbod_verhuurd})
-        # Beschikbare kamers eerst, verhuurde onderaan (het aanbod oogt voller, maar de
-        # echt-te-huur kamers staan bovenaan).
-        kaarten.sort(key=lambda k: k["verhuurd"])
+                kaarten.append({"pand": pand, "kamer": kamer, "foto": foto, "verhuurd": kamer.aanbod_verhuurd,
+                                "optie": kamer.aanbod_optie and not kamer.aanbod_verhuurd})
+        # Beschikbare kamers eerst, dan in optie, verhuurde onderaan (het aanbod oogt
+        # voller, maar de echt-te-huur kamers staan bovenaan).
+        kaarten.sort(key=lambda k: (k["verhuurd"], k["optie"]))
         return render_template("aanbod_overzicht.html", kaarten=kaarten)
 
     @app.route("/aanbod/<pand_slug>/<kamer_naam>")

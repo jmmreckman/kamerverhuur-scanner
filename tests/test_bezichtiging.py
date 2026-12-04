@@ -873,3 +873,10 @@ def test_licht_huurders_in_met_meerdere_datums_toont_kiezer(app_client):
     kies_body = kies.get_data(as_text=True)
     assert "05-08-2026" in kies_body
     assert "10:00" in kies_body and "10:15" in kies_body
+
+
+def test_bevestigingsmail_bevat_volledig_adres_met_postcode():
+    from dataclasses import replace
+    pand = replace(_mini_pand(), postcode="3011 AB", plaats="Rotterdam")
+    mail = bouw_bevestigingsmail(pand, _mini_afspraak(), date(2026, 8, 1))
+    assert "an in-person viewing at Teststraat 1, 3011 AB Rotterdam" in mail["tekst"]

@@ -59,6 +59,11 @@ def _parse_sleutels(waarde) -> list[str]:
 _HEX_KLEUR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
+def _normaliseer_afkorting(waarde) -> str:
+    """Hoofdletters/cijfers, max. 6 tekens (bv. "BAU", "MENK")."""
+    return "".join(c for c in str(waarde or "").upper() if c.isalnum())[:6]
+
+
 def _normaliseer_kleur(waarde) -> str:
     """Accepteert alleen een geldige 6-cijferige hexkleur (bv. "#1b7a43"). Alles
     anders -> lege string. Zo kan er nooit onveilige tekst in de inline CSS
@@ -131,6 +136,7 @@ def pand_uit_dict(item: dict) -> Pand:
         aantal_eigenaren=_parse_optioneel_int(item.get("aantal_eigenaren")),
         sleutels=_parse_sleutels(item.get("sleutels")),
         kleur=_normaliseer_kleur(item.get("kleur")),
+        afkorting=_normaliseer_afkorting(item.get("afkorting")),
     )
 
 

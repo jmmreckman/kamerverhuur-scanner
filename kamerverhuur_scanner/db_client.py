@@ -134,6 +134,7 @@ class DbClient:
             advertentie_beschikbaar_tot=_tekst(row["advertentie_beschikbaar_tot"]),
             advertentie_borg=_bedrag_uit(row["advertentie_borg"]),
             aanbod_verhuurd=bool(row["aanbod_verhuurd"]),
+            aanbod_optie=bool(row["aanbod_optie"]),
             studenten_verplicht=bool(row["studenten_verplicht"]),
         )
 
@@ -254,12 +255,13 @@ class DbClient:
         borg: Decimal | None = None,
         aanbod_verhuurd: bool = False,
         studenten_verplicht: bool = True,
+        aanbod_optie: bool = False,
     ) -> None:
         conn = self._verbind()
         try:
             conn.execute(
                 """UPDATE huurders SET
-                    beschikbaar = :beschikbaar, aanbod_verhuurd = :verhuurd,
+                    beschikbaar = :beschikbaar, aanbod_verhuurd = :verhuurd, aanbod_optie = :optie,
                     advertentie_omschrijving = :omschrijving, advertentie_map_id = :map_id,
                     advertentie_prijs = :prijs, advertentie_oppervlakte = :oppervlakte,
                     advertentie_beschikbaar_per = :per, advertentie_beschikbaar_tot = :tot,
@@ -267,6 +269,7 @@ class DbClient:
                    WHERE id = :id AND pand_slug = :slug""",
                 {
                     "beschikbaar": 1 if beschikbaar else 0, "verhuurd": 1 if aanbod_verhuurd else 0,
+                    "optie": 1 if aanbod_optie else 0,
                     "omschrijving": omschrijving or None, "map_id": map_id or None,
                     "prijs": _bedrag_db(prijs), "oppervlakte": oppervlakte or None,
                     "per": beschikbaar_per or None, "tot": beschikbaar_tot or None,

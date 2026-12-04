@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 
 from kamerverhuur_scanner.models import Pand
+from kamerverhuur_scanner.utils import volledig_adres
 
 _AANMELDER_VELDEN = ("kamer", "naam", "email", "telefoon", "bezichtiging", "videobel_nummer")
 _AFSPRAAK_VELDEN = _AANMELDER_VELDEN + ("tijd_start", "tijd_eind")
@@ -108,7 +109,7 @@ def bouw_bevestigingsmail(
     terugval. Zo krijgt de verhuurder een betrouwbaar beeld van wie er echt komt:
     wie op de rode knop drukt, valt uit het actieve bezichtigingenoverzicht
     (zie app.py)."""
-    adres = f"{pand.naam}, {pand.plaats}" if pand.plaats else pand.naam
+    adres = volledig_adres(pand)
     manier = (
         f"a video call - we will call you at {bel_nummer(afspraak)}"
         if afspraak["bezichtiging"] == "Video call"
@@ -195,7 +196,7 @@ def bouw_herinneringsmail(
 
     Verwacht een "rijke" afspraak-dict (SheetClient.get_bezichtigingen_rijk):
     sleutels `naam`, `kamer`, `manier`, `bel_nummer`, `tijd_start`, `tijd_eind`."""
-    adres = f"{pand.naam}, {pand.plaats}" if pand.plaats else pand.naam
+    adres = volledig_adres(pand)
     manier = (
         f"a video call - we'll call you at {afspraak['bel_nummer']}"
         if afspraak.get("manier") == "Video call"

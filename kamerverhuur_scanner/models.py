@@ -63,6 +63,10 @@ class Tenant:
     # je kunt 'm wel openen/bekijken, maar niet erop reageren. Los van `beschikbaar`;
     # als dit aan staat wint "verhuurd" (ook als beschikbaar ook aan zou staan).
     aanbod_verhuurd: bool = False
+    # "Under option" (oranje) op de aanbodpagina: er is een kandidaat in optie, de
+    # kamer staat nog wel online en er kan (als reserve) nog op gereageerd worden.
+    # Alleen relevant als de kamer beschikbaar is; "verhuurd" wint.
+    aanbod_optie: bool = False
     # Of de huurder van deze kamer verplicht student moet zijn. True (standaard,
     # zodat bestaande kamers hun huidige gedrag houden) = het aanmeldformulier
     # vraagt direct de studiegegevens + bewijs van inschrijving. False = het
@@ -197,6 +201,9 @@ class Pand:
     # hebben staan: dan kleurt de site-accent (navigatie, knoppen, pandkiezer)
     # mee in deze kleur op de pagina's van dit pand. Zie webapp/templates/base.html.
     kleur: str = ""
+    # Korte code in hoofdletters voor overzichten (bv. "BAU", "MENK"), o.a. als
+    # pand-merkje bij "Wat vraagt aandacht". Leeg = afgeleid van de pandnaam.
+    afkorting: str = ""
 
     @property
     def heeft_bunq_rekening(self) -> bool:

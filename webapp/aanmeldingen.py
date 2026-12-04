@@ -4,6 +4,7 @@ foutmeldingen hier."""
 from __future__ import annotations
 
 from kamerverhuur_scanner.models import Aanmelding, Pand
+from kamerverhuur_scanner.utils import straatnaam
 
 VEREISTE_VELDEN = {
     "full_name": "Full name",
@@ -95,10 +96,10 @@ def bouw_aanmelding_bevestigingsmail(pand: Pand, kamer_naam: str, aanmelding: Aa
     Engelstalig voor expats/studenten). Bewust neutraal geformuleerd - geen
     harde reactietermijn beloven. De beheerder(s) gaan als CC mee (zie de
     aanroep in webapp/app.py)."""
-    onderwerp = f"Application received - {pand.naam}, {kamer_naam}"
+    onderwerp = f"Application received - {straatnaam(pand.naam)}, {kamer_naam}"
     tekst = (
         f"Hi {aanmelding.naam},\n\n"
-        f"Thank you for your application for the room at {pand.naam} ({kamer_naam}). "
+        f"Thank you for your application for the room at {straatnaam(pand.naam)} ({kamer_naam}). "
         "We've received it and will review your details.\n\n"
         "If your application matches what we're looking for, we'll get in touch to arrange a "
         "viewing (in person or by video call). You're welcome to reply to this email if you "

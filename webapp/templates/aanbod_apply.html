@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Apply - {{ huidig_pand.naam }}, {{ kamer.kamer }}{% endblock %}
+{% block title %}Apply - {{ huidig_pand.naam|straatnaam }}, {{ kamer.kamer }}{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>Apply: {{ huidig_pand.naam }} - {{ kamer.kamer }}</h1>
-  <p class="muted">{{ huidig_pand.naam }} - {{ kamer.verwacht_bedrag|eur }} / month</p>
+  <h1>Apply: {{ huidig_pand.naam|straatnaam }} - {{ kamer.kamer }}</h1>
+  <p class="muted">{{ huidig_pand.naam|straatnaam }} - {{ kamer.verwacht_bedrag|eur }} / month</p>
 </div>
 
 <div class="card">

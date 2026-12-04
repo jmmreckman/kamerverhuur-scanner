@@ -5,7 +5,7 @@
   <h1>Thank you for your application!</h1>
 </div>
 <div class="card">
-  <p>We've received your application for the room at {{ huidig_pand.naam }} ({{ kamer.kamer }}).</p>
+  <p>We've received your application for the room at {{ huidig_pand.naam|straatnaam }} ({{ kamer.kamer }}).</p>
   <p>If your details match what we're looking for, we'll get in touch to arrange a viewing.</p>
 </div>
 <a class="btn btn-secondary" href="{{ url_for('aanbod_overzicht') }}">Back to all rooms</a>

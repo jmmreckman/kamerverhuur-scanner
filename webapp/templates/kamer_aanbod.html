@@ -8,17 +8,22 @@
 
 <div class="card">
   <form method="post" class="js-busy" data-bezig-tekst="Opslaan…">
-    <label>
-      <input type="checkbox" name="beschikbaar" style="width:auto; display:inline-block" {{ 'checked' if kamer.beschikbaar }}>
-      Deze kamer is te huur (zichtbaar op de publieke aanbodpagina)
-    </label>
-    <label>
-      <input type="checkbox" name="aanbod_verhuurd" style="width:auto; display:inline-block" {{ 'checked' if kamer.aanbod_verhuurd }}>
-      Tonen op de aanbodpagina, maar als <strong>VERHUURD</strong> markeren
-    </label>
-    <p class="muted">Met "VERHUURD markeren" staat de kamer wél op de aanbodpagina (en is 'ie te
-       openen/bekijken), maar duidelijk rood als verhuurd — en er kan niet op gereageerd worden.
-       Zo oogt het aanbod voller. Staat dit aan, dan wint "verhuurd" (ook als "te huur" ook aan staat).</p>
+    {% set st = 'verhuurd' if kamer.aanbod_verhuurd else ('optie' if kamer.beschikbaar and kamer.aanbod_optie else ('beschikbaar' if kamer.beschikbaar else 'verborgen')) %}
+    <fieldset class="aanbod-status" style="border:1px solid var(--border);border-radius:8px;padding:.6rem .9rem;margin:0 0 1rem">
+      <legend style="padding:0 .3rem"><strong>Status op de publieke aanbodpagina</strong></legend>
+      {% for waarde, label, kleur, uitleg in [
+          ('verborgen', 'Niet tonen', '#64748b', 'staat niet op de aanbodpagina'),
+          ('beschikbaar', 'AVAILABLE', '#15803d', 'te huur, aanmelden kan'),
+          ('optie', 'UNDER OPTION', '#ea7a0b', 'er is een kandidaat in optie; zichtbaar en aanmelden kan nog (als reserve)'),
+          ('verhuurd', 'RENTED', '#b42318', 'zichtbaar als verhuurd (oogt voller), aanmelden kan niet'),
+        ] %}
+      <label style="display:flex;align-items:center;gap:.5rem;margin:.25rem 0">
+        <input type="radio" name="aanbod_status" value="{{ waarde }}" {{ 'checked' if st == waarde }} style="width:auto">
+        <span style="background:{{ kleur }};color:#fff;font-weight:700;font-size:.78rem;letter-spacing:.04em;padding:.1rem .5rem;border-radius:5px">{{ label }}</span>
+        <span class="muted">{{ uitleg }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
     <label>
       <input type="checkbox" name="studenten_verplicht" style="width:auto; display:inline-block" {{ 'checked' if kamer.studenten_verplicht }}>
       Voor deze kamer is een <strong>student</strong> verplicht

@@ -11,6 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from kamerverhuur_scanner.models import Pand, Tenant
+from kamerverhuur_scanner.utils import straatnaam
 
 
 def weergave_prijs(kamer: Tenant) -> Decimal:
@@ -23,7 +24,7 @@ def weergave_prijs(kamer: Tenant) -> Decimal:
 
 def genereer_advertentie(pand: Pand, kamer: Tenant) -> dict[str, str]:
     prijs = weergave_prijs(kamer)
-    titel = f"Kamer te huur - {pand.naam} ({kamer.kamer}) - EUR {prijs:.0f} p/m"
+    titel = f"Kamer te huur - {straatnaam(pand.naam)} ({kamer.kamer}) - EUR {prijs:.0f} p/m"
     oppervlakte_regel = (
         f"- Oppervlakte: {kamer.advertentie_oppervlakte}\n" if kamer.advertentie_oppervlakte else ""
     )
@@ -36,7 +37,7 @@ def genereer_advertentie(pand: Pand, kamer: Tenant) -> dict[str, str]:
     borg = kamer.advertentie_borg if kamer.advertentie_borg is not None else kamer.borg_bedrag
     borg_regel = f"- Waarborgsom: EUR {borg:.2f}\n" if borg is not None else ""
     beschrijving = (
-        f"Te huur: gestoffeerde kamer ({kamer.kamer}) in een gedeeld studentenhuis aan de {pand.naam}.\n\n"
+        f"Te huur: gestoffeerde kamer ({kamer.kamer}) in een gedeeld studentenhuis aan de {straatnaam(pand.naam)}.\n\n"
         f"- Huurprijs: EUR {prijs:.2f} per maand (vul aan: in-/exclusief gas/water/licht)\n"
         f"{oppervlakte_regel}"
         "- Gedeelde keuken en badkamer met de andere huisgenoten\n"

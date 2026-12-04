@@ -58,3 +58,21 @@ def format_bedrag_nl(bedrag: Decimal) -> str:
     ("1234.56" -> "1.234,56"), zonder €-teken (roep dat er zelf voor als
     dat nodig is)."""
     return f"{bedrag:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def straatnaam(adres: str | None) -> str:
+    """Alleen de straatnaam, zonder huisnummer: 'Burgemeester Baumannlaan 70b' ->
+    'Burgemeester Baumannlaan'. Voor de openbare advertenties: het huisnummer krijgt
+    een kandidaat pas in de bevestigingsmail van de bezichtiging."""
+    woorden = []
+    for w in (adres or "").split():
+        if any(c.isdigit() for c in w):
+            break
+        woorden.append(w)
+    return " ".join(woorden) or (adres or "")
+
+
+def volledig_adres(pand) -> str:
+    """'Straat 12, 3011 AB Rotterdam' (postcode/plaats alleen als ingevuld)."""
+    rest = " ".join(x for x in (getattr(pand, "postcode", ""), getattr(pand, "plaats", "")) if x)
+    return f"{pand.naam}, {rest}" if rest else pand.naam

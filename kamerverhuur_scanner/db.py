@@ -41,6 +41,7 @@ _PANDEN_TEKST_VELDEN = (
     "bijzondere_bepalingen", "gemeente_meldpunt", "onderhoud_reserve_per_maand",
     "energiekosten_per_maand", "belasting_per_maand", "hypotheek_rente_per_maand",
     "hypotheek_last_per_maand", "hypotheek_schuld", "aantal_eigenaren", "kleur",
+    "afkorting",
 )
 
 _SCHEMA = """
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS panden (
     aantal_eigenaren TEXT,
     sleutels TEXT NOT NULL DEFAULT '[]',
     kleur TEXT NOT NULL DEFAULT '',
+    afkorting TEXT NOT NULL DEFAULT '',
     volgorde INTEGER NOT NULL DEFAULT 0
 );
 
@@ -106,6 +108,7 @@ CREATE TABLE IF NOT EXISTS huurders (
     advertentie_beschikbaar_tot TEXT,
     advertentie_borg TEXT,
     aanbod_verhuurd INTEGER NOT NULL DEFAULT 0,
+    aanbod_optie INTEGER NOT NULL DEFAULT 0,
     studenten_verplicht INTEGER NOT NULL DEFAULT 1,
     status TEXT,
     ontvangen_bedrag TEXT,
@@ -212,8 +215,9 @@ def verbind(config: Config) -> sqlite3.Connection:
 # (idempotent: alleen als ze nog niet bestaan). Zo migreert de bestaande
 # productie-database zichzelf bij de eerstvolgende start.
 _EXTRA_KOLOMMEN = {
-    "huurders": [("studenten_verplicht", "INTEGER NOT NULL DEFAULT 1")],
-    "panden": [("hypotheek_schuld", "TEXT")],
+    "huurders": [("studenten_verplicht", "INTEGER NOT NULL DEFAULT 1"),
+                 ("aanbod_optie", "INTEGER NOT NULL DEFAULT 0")],
+    "panden": [("hypotheek_schuld", "TEXT"), ("afkorting", "TEXT NOT NULL DEFAULT ''")],
     "bezichtigingen": [
         ("token", "TEXT"),
         ("reactie", "TEXT NOT NULL DEFAULT ''"),

@@ -80,6 +80,11 @@
 {% endfor %}{% endif %}</textarea>
     </label>
 
+    <label>Afkorting (kort, in hoofdletters - bv. BAU of MENK)
+      <input type="text" name="afkorting" maxlength="6" value="{{ pand.afkorting if pand else '' }}" placeholder="leeg = afgeleid van de naam" style="max-width:12rem; text-transform:uppercase">
+    </label>
+    <p class="muted" style="margin-top:0.25rem">Gebruikt als pand-merkje bij "Wat vraagt aandacht".</p>
+
     {% set huidige_kleur = (pand.kleur|hexkleur) if pand else '' %}
     <label style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap">
       <input type="checkbox" name="kleur_aan" id="kleur_aan" {{ 'checked' if huidige_kleur }} style="width:auto">

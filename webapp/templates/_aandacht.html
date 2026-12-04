@@ -1,0 +1,25 @@
+{# Pand-merkje voor "Wat vraagt aandacht": gekleurd huisje + afkorting (BAU, MENK, ...).
+   Pandoverstijgend (geen pand) = geen merkje. Importeren "with context". #}
+{% macro pand_merk(p) -%}
+  {%- if p -%}
+  {%- set kleur = (p.kleur|hexkleur) if current_user.kleurenherkenning else '' -%}
+  <span class="pand-merk" title="{{ p.naam }}"{% if kleur %} style="--merk-kleur: {{ kleur }}"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>{{ p|pand_afkorting }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro stijl() %}
+<style>
+  .pand-merk {
+    --merk-kleur: #64748b;
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .1rem .5rem .1rem .4rem; border-radius: 999px;
+    font-size: .78rem; font-weight: 700; letter-spacing: .04em; line-height: 1.5; white-space: nowrap; vertical-align: middle;
+    color: var(--merk-kleur);
+    background: color-mix(in srgb, var(--merk-kleur) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--merk-kleur) 35%, transparent);
+  }
+  .pand-merk svg { width: .95em; height: .95em; fill: var(--merk-kleur); }
+  .aandacht-lijst { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
+  .aandacht-lijst li { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+</style>
+{% endmacro %}

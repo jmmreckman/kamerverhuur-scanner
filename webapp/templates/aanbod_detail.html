@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ huidig_pand.naam }} - {{ kamer.kamer }}{% endblock %}
+{% block title %}{{ huidig_pand.naam|straatnaam }} - {{ kamer.kamer }}{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>{{ huidig_pand.naam }} - {{ kamer.kamer }}</h1>
+  <h1>{{ huidig_pand.naam|straatnaam }} - {{ kamer.kamer }}</h1>
   <p class="muted">
     {{ (kamer.advertentie_prijs if kamer.advertentie_prijs is not none else kamer.verwacht_bedrag)|eur }} / month
     {%- if kamer.advertentie_oppervlakte %} · {{ kamer.advertentie_oppervlakte }}{% endif %}
@@ -14,6 +14,10 @@
   {% endif %}
   {% if kamer.aanbod_verhuurd %}
   <p class="verhuurd-banner">● RENTED — this room is no longer available</p>
+  {% elif kamer.aanbod_optie %}
+  <p class="optie-banner">● UNDER OPTION — a candidate has an option on this room. You can still apply as a back-up.</p>
+  {% else %}
+  <p class="optie-banner" style="background:#dcfce7;color:#15803d">● AVAILABLE</p>
   {% endif %}
 </div>
 

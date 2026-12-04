@@ -210,7 +210,17 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   `mailer.verstuur_email(..., bcc=[], extra_headers={"In-Reply-To":..})`. Geen nav "Mail", geen
   /mail-routes en geen aandacht-seintje meer. `_volledige_toegang()` in app.py (beheerder, geen
   testaccount) is de toegangscheck die o.a. Kamernet gebruikt.
-- `kamerverhuur_scanner/utils.py` — o.a. `is_bunq_iban()`.
+- `kamerverhuur_scanner/utils.py` — o.a. `is_bunq_iban()`, `straatnaam()` (adres zonder huisnummer) en `volledig_adres()`.
+- **Wat vraagt aandacht** (dec 2026): startpagina toont meldingen + eigen taken compact (pand-merkje =
+  huisje in pandkleur + `Pand.afkorting`, bv. BAU/DOR/MAH/MENK, in te stellen bij Panden beheren; geen merkje
+  bij pandoverstijgend); klikken -> `/aandacht`: eigen taken toevoegen/afvinken, meldingen wegklikken/
+  terugzetten. Opslag `kamerverhuur_scanner/aandacht.py` (`<state_dir>/aandacht.json`). Elke melding heeft een
+  sleutel `<soort>|<pand>|<details>`; een weggeklikte sleutel die niet meer voorkomt wordt opgeruimd, zodat
+  dezelfde situatie later opnieuw verschijnt.
+- **Openbaar aanbod zonder huisnummer** (dec 2026): /aanbod-pagina's, de ontvangstbevestiging van een aanmelding
+  en de ads-tekstgenerator tonen alleen de straat (`straatnaam`); het volledige adres (met postcode) staat pas in de
+  bevestigings-/herinneringsmail van de bezichtiging. Status per kamer (Aanbod beheren): Niet tonen / AVAILABLE
+  (groen) / UNDER OPTION (oranje, `Tenant.aanbod_optie`, aanmelden kan nog als reserve) / RENTED (rood).
 - `kamerverhuur_scanner/state.py` — kleine JSON-state in `state_dir` (laatste
   resultaat, verzonden mails, winst-geschiedenis, **pand-volgorde per gebruiker**,
   handmatige huuroverzicht-regels).
