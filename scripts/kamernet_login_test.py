@@ -112,7 +112,7 @@ def _ingelogd(page) -> bool:
 
 def _beoordeel_na_submit(page) -> str:
     tekst = page.inner_text("body").lower()
-    if "onjuiste e-mail of wachtwoord" in tekst or "incorrect" in tekst:
+    if "onjuiste e-mail of wachtwoord" in tekst or (LOGIN_HOST in page.url and "incorrect" in tekst):
         return "FOUT: onjuiste e-mail of wachtwoord"
     if any(w in tekst for w in ("verificatie", "verifieer", "code", "bevestig je")) and LOGIN_HOST in page.url:
         return "VERIFICATIE GEVRAAGD: kijk in de mailbox van het account (zie screenshot)"

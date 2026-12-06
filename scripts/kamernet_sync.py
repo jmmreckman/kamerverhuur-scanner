@@ -172,6 +172,12 @@ def main() -> int:
 
             data = _open(page, ADVERTENTIES_URL)
             if "myListings" not in data:
+                # Eerst één keer opnieuw laden: een haperende Kamernet-pagina is
+                # geen verlopen sessie (6-12-2026: zo'n hapering leidde tot een
+                # onnodige nieuwe login die mislukte).
+                page.wait_for_timeout(5000)
+                data = _open(page, ADVERTENTIES_URL)
+            if "myListings" not in data:
                 if not email or not wachtwoord:
                     melding = "niet ingelogd en geen KAMERNET_EMAIL/KAMERNET_PASSWORD ingesteld"
                 else:
