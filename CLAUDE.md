@@ -5,6 +5,14 @@
 > werk het bij zodra er iets structureels verandert (nieuwe app, branch, regel,
 > architectuurkeuze), en haal verouderde dingen weg. Houd het feitelijk en bondig.
 >
+> **⚠ DEZE REPOSITORY IS OPENBAAR op GitHub.** Iedereen kan alles lezen, ook de oude
+> versies. Zet in GEEN enkel bestand (code, tests, README, CLAUDE.md, docs, voorbeelden,
+> commitberichten) gegevens die niet voor iedereen bedoeld zijn: geen namen/mail/telefoon/
+> IBAN van de eigenaar, mede-eigenaren of huurders, geen huisnummers, bedragen of
+> contractgegevens van echte panden, geen IP's/contractnummers/sleutels. Gebruik in
+> tests en voorbeelden nepwaarden (Jan Jansen, jij@example.com, NL55BUNQ2000000001).
+> Echte gegevens horen alleen in de env/database op de VPS.
+
 > **Bewust NIET in dit bestand** (want het wordt gecommit naar GitHub + uitgerold
 > naar de VPS): persoonlijke/financiële gegevens en data van derden — concrete
 > WOZ-waarden van kandidaat-panden, leningen, namen van mede-eigenaren
