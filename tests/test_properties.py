@@ -22,12 +22,12 @@ def test_zet_pand_werkt_bestaand_pand_bij_op_basis_van_slug(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL81BUNQ2163127125"},
+         "bunq_rekening_iban": "NL55BUNQ2000000001"},
     ]))
     zet_pand(str(path), "mahoniestraat", {
         "naam": "Mahoniestraat 15 (bijgewerkt)", "google_sheet_id": "x",
         "google_sheet_worksheet": "Huurders", "history_worksheet": "Historie",
-        "aanmeldingen_worksheet": "Aanmeldingen", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "aanmeldingen_worksheet": "Aanmeldingen", "bunq_rekening_iban": "NL55BUNQ2000000001",
     })
     panden = load_properties(str(path))
     assert len(panden) == 1
@@ -39,7 +39,7 @@ def test_extra_bcc_als_lijst_uit_zet_pand(tmp_path):
     path.write_text("[]")
     zet_pand(str(path), "mahoniestraat", {
         "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-        "bunq_rekening_iban": "NL81BUNQ2163127125", "extra_bcc": ["justin@example.com"],
+        "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": ["justin@example.com"],
     })
     panden = load_properties(str(path))
     assert panden[0].extra_bcc == ["justin@example.com"]
@@ -50,7 +50,7 @@ def test_onderhoud_reserve_wordt_geparsed_naar_decimal(tmp_path):
     path.write_text("[]")
     zet_pand(str(path), "mahoniestraat", {
         "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-        "bunq_rekening_iban": "NL81BUNQ2163127125", "onderhoud_reserve_per_maand": "€ 50,00",
+        "bunq_rekening_iban": "NL55BUNQ2000000001", "onderhoud_reserve_per_maand": "€ 50,00",
     })
     panden = load_properties(str(path))
     assert panden[0].onderhoud_reserve_per_maand == Decimal("50.00")
@@ -60,7 +60,7 @@ def test_onderhoud_reserve_ontbreekt_geeft_none(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text("[]")
     zet_pand(str(path), "mahoniestraat", {
-        "naam": "Mahoniestraat 15", "google_sheet_id": "x", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "x", "bunq_rekening_iban": "NL55BUNQ2000000001",
     })
     panden = load_properties(str(path))
     assert panden[0].onderhoud_reserve_per_maand is None
@@ -70,7 +70,7 @@ def test_energiekosten_en_belasting_worden_geparsed_naar_decimal(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text("[]")
     zet_pand(str(path), "mahoniestraat", {
-        "naam": "Mahoniestraat 15", "google_sheet_id": "x", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "x", "bunq_rekening_iban": "NL55BUNQ2000000001",
         "energiekosten_per_maand": "€ 120,00", "belasting_per_maand": "€ 110,00",
     })
     panden = load_properties(str(path))
@@ -82,7 +82,7 @@ def test_energiekosten_en_belasting_ontbreken_geven_none(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text("[]")
     zet_pand(str(path), "mahoniestraat", {
-        "naam": "Mahoniestraat 15", "google_sheet_id": "x", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "x", "bunq_rekening_iban": "NL55BUNQ2000000001",
     })
     panden = load_properties(str(path))
     assert panden[0].energiekosten_per_maand is None
@@ -103,7 +103,7 @@ def test_extra_bcc_als_komma_string_wordt_genormaliseerd(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL81BUNQ2163127125", "extra_bcc": "justin@example.com, extra@example.com"},
+         "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": "justin@example.com, extra@example.com"},
     ]))
     panden = load_properties(str(path))
     assert panden[0].extra_bcc == ["justin@example.com", "extra@example.com"]
@@ -114,7 +114,7 @@ def test_verhuurders_als_lijst_dicts_uit_zet_pand(tmp_path):
     path.write_text("[]")
     zet_pand(str(path), "mahoniestraat", {
         "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-        "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "bunq_rekening_iban": "NL55BUNQ2000000001",
         "verhuurders": [
             {"naam": "Jurian Reckman", "adres": "Batavierenplantsoen 33, Haarlem"},
             {"naam": "Justin Winkelman", "adres": "Rijksstraatweg 98, Haarlem"},
@@ -139,7 +139,7 @@ def test_verhuurders_als_tekst_met_pipe_wordt_genormaliseerd(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL81BUNQ2163127125",
+         "bunq_rekening_iban": "NL55BUNQ2000000001",
          "verhuurders": "Jurian Reckman | Batavierenplantsoen 33, Haarlem\nJustin Winkelman"},
     ]))
     panden = load_properties(str(path))
@@ -165,7 +165,7 @@ def test_sleutels_als_lijst_strings_uit_zet_pand(tmp_path):
     path.write_text("[]")
     zet_pand(str(path), "mahoniestraat", {
         "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-        "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "bunq_rekening_iban": "NL55BUNQ2000000001",
         "sleutels": ["Lips 961 zolder straatkant", "Nemef 1240 BG straatkant"],
     })
     panden = load_properties(str(path))
@@ -176,7 +176,7 @@ def test_sleutels_als_tekst_per_regel_wordt_genormaliseerd(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL81BUNQ2163127125",
+         "bunq_rekening_iban": "NL55BUNQ2000000001",
          "sleutels": "Lips 961 zolder straatkant\n\nNemef 1240 BG straatkant\n"},
     ]))
     panden = load_properties(str(path))
@@ -199,7 +199,7 @@ def test_verwijder_pand(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL81BUNQ2163127125"},
+         "bunq_rekening_iban": "NL55BUNQ2000000001"},
         {"slug": "baumannlaan", "naam": "Baumannlaan 70b", "google_sheet_id": "y",
          "bunq_rekening_iban": "NL00TEST0000000000"},
     ]))
@@ -212,7 +212,7 @@ def test_load_properties_leest_geldige_hexkleur(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "baumannlaan", "naam": "Baumannlaan", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL81BUNQ2163127125", "kleur": "#1b7a43"},
+         "bunq_rekening_iban": "NL55BUNQ2000000001", "kleur": "#1b7a43"},
     ]))
     assert load_properties(str(path))[0].kleur == "#1b7a43"
 
@@ -221,7 +221,7 @@ def test_load_properties_negeert_ongeldige_kleur(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "baumannlaan", "naam": "Baumannlaan", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL81BUNQ2163127125", "kleur": "javascript:alert(1)"},
+         "bunq_rekening_iban": "NL55BUNQ2000000001", "kleur": "javascript:alert(1)"},
     ]))
     # Onveilige/ongeldige waarde -> leeg, komt nooit in de CSS terecht.
     assert load_properties(str(path))[0].kleur == ""
@@ -231,6 +231,6 @@ def test_load_properties_zonder_kleur_is_leeg(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "baumannlaan", "naam": "Baumannlaan", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL81BUNQ2163127125"},
+         "bunq_rekening_iban": "NL55BUNQ2000000001"},
     ]))
     assert load_properties(str(path))[0].kleur == ""

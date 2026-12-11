@@ -12,7 +12,7 @@ def _pand(**overrides) -> Pand:
     basis = dict(
         slug="mahoniestraat", naam="Mahoniestraat 15", google_sheet_id="x",
         google_sheet_worksheet="Huurders", history_worksheet="Historie",
-        bunq_rekening_iban="NL81BUNQ2163127125",
+        bunq_rekening_iban="NL55BUNQ2000000001",
     )
     basis.update(overrides)
     return Pand(**basis)

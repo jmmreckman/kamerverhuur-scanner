@@ -98,7 +98,7 @@ push-auth. (Shell-toegang heeft 'ie al, want 'ie draait er lokaal.)
 - Strato VPS Linux S, Ubuntu 24.04, **2 vCPU / 2 GB RAM / 90 GB** — klein. ~1,2 GB
   steady-state aan containers. **4 GB swapfile** als vangnet.
 - Projectmap: **`/opt/kamerverhuur-scanner`**, docker compose in `deploy/`.
-- SSH: `root@85.215.78.192` (publiek A-record, geen geheim; sleutel wél geheim).
+- SSH: `root@<server-IP>` (= A-record van steenhub.nl; sleutel geheim).
 - Reboot/herstel via **strato.nl-paneel** (NOOIT "Opnieuw installeren").
 - **Chromium/Playwright voor Kamernet moet nog op de VPS** — checken of het app-image
   of de host het heeft; zo niet een eigen service/installatie (let op geheugen).

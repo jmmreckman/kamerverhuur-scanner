@@ -159,7 +159,7 @@ def _bouw_app_client(tmp_path, monkeypatch, config_overrides=None):
     properties_file = tmp_path / "properties.json"
     properties_file.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
-         "bunq_rekening_iban": "NL81BUNQ2163127125", "extra_bcc": ["justin@example.com"]},
+         "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": ["justin@example.com"]},
     ]))
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
@@ -182,7 +182,7 @@ def _bouw_app_client(tmp_path, monkeypatch, config_overrides=None):
     pand = Pand(
         slug="mahoniestraat", naam="Mahoniestraat 15", google_sheet_id="fake",
         google_sheet_worksheet="Huurders", history_worksheet="Historie",
-        bunq_rekening_iban="NL81BUNQ2163127125",
+        bunq_rekening_iban="NL55BUNQ2000000001",
     )
     _file_id["1"] = LokaleMediaClient(config, pand, "aanbod").upload_bestand(
         "1", "foto.jpg", "image/jpeg", b"fake-image-bytes"

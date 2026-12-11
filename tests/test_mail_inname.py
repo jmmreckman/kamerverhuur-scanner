@@ -20,10 +20,10 @@ def _maak_mail(van, naar, onderwerp, body, cc=None):
 
 
 def test_adressen_in_mail_directe_afzender_vooraan():
-    raw = _maak_mail("Nushka <ndevos1@hotmail.com>", "onderhoud@steenhub.nl",
+    raw = _maak_mail("Huurder <huurder@example.com>", "onderhoud@steenhub.nl",
                      "Lekkage", "De kraan lekt weer.")
     adressen = mail_inname.adressen_in_mail(raw)
-    assert adressen[0] == "ndevos1@hotmail.com"
+    assert adressen[0] == "huurder@example.com"
     assert "onderhoud@steenhub.nl" in adressen
 
 
@@ -43,10 +43,10 @@ def test_adressen_in_mail_vindt_doorgestuurd_huurder_adres_in_body():
 
 
 def test_parse_inkomend_velden_en_richting_in():
-    raw = _maak_mail("Nushka <ndevos1@hotmail.com>", "communicatie@steenhub.nl",
+    raw = _maak_mail("Huurder <huurder@example.com>", "communicatie@steenhub.nl",
                      "Vraag over de huur", "Wat is mijn huur?")
     g = mail_inname.parse_inkomend(raw)
-    assert g["van"] == "ndevos1@hotmail.com"
+    assert g["van"] == "huurder@example.com"
     assert g["onderwerp"] == "Vraag over de huur"
     assert g["richting"] == "in"
     assert g["message_id"] == "<test123@steenhub.nl>"

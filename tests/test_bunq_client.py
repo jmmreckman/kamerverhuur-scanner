@@ -16,7 +16,7 @@ class FakeConfig:
     bunq_conf_file: str = "fake.conf"
 
 
-def _pand(iban="NL81BUNQ2163127125"):
+def _pand(iban="NL55BUNQ2000000001"):
     return SimpleNamespace(naam="Mahoniestraat 15", bunq_rekening_iban=iban)
 
 
@@ -47,7 +47,7 @@ def _geen_echte_bunq_context():
 def test_filtert_op_iban_en_negeert_andere_rekeningen():
     accounts = [
         _account(1, "NL11PRIVE0000000001"),  # priverekening -> moet genegeerd worden
-        _account(2, "NL81BUNQ2163127125"),  # de juiste rekening
+        _account(2, "NL55BUNQ2000000001"),  # de juiste rekening
         _account(3, "NL22ANDERPAND000003"),  # ander pand -> moet genegeerd worden
     ]
     payments_per_account = {
@@ -75,7 +75,7 @@ def test_haalt_naam_en_iban_uit_geneste_label_monetary_account():
     # echte bunq SDK (het zit genest onder .label_monetary_account) - zonder
     # de juiste attribuutpaden komt hier stilletjes altijd "" / None uit,
     # waardoor naam- en IBAN-matching allebei nooit iets zouden vinden.
-    account = _account(1, "NL81BUNQ2163127125")
+    account = _account(1, "NL55BUNQ2000000001")
     payment = _payment(1, "745.00", "2026-07-03 09:00:00.000000", counterparty_iban="NL91ABNA0417164300")
 
     with mock.patch("kamerverhuur_scanner.bunq_client.MonetaryAccountBank") as MockAccount, mock.patch(
@@ -93,7 +93,7 @@ def test_haalt_naam_en_iban_uit_geneste_label_monetary_account():
 
 
 def test_paginering_stopt_pas_voorbij_since_datum():
-    account = _account(1, "NL81BUNQ2163127125")
+    account = _account(1, "NL55BUNQ2000000001")
     pagina_1 = [
         _payment(103, "100.00", "2026-07-06 10:00:00.000000"),
         _payment(102, "100.00", "2026-07-05 10:00:00.000000"),
@@ -127,7 +127,7 @@ def test_paginering_stopt_pas_voorbij_since_datum():
 
 
 def test_get_outgoing_payments_geeft_alleen_uitgaande_bedragen_als_positief_getal():
-    account = _account(1, "NL81BUNQ2163127125")
+    account = _account(1, "NL55BUNQ2000000001")
     payments = [
         _payment(1, "-45.50", "2026-07-05 10:00:00.000000"),  # uitgaand -> hoort erbij (als 45.50)
         _payment(2, "919.00", "2026-07-03 09:00:00.000000"),  # inkomend (huur) -> hoort er NIET bij
@@ -150,5 +150,5 @@ def test_get_outgoing_payments_geeft_alleen_uitgaande_bedragen_als_positief_geta
 def test_geen_matchende_rekening_geeft_duidelijke_fout():
     with mock.patch("kamerverhuur_scanner.bunq_client.MonetaryAccountBank") as MockAccount:
         MockAccount.list.return_value = SimpleNamespace(value=[_account(1, "NL00WATANDERS00000")])
-        with pytest.raises(BunqClientError, match="NL81BUNQ2163127125"):
+        with pytest.raises(BunqClientError, match="NL55BUNQ2000000001"):
             BunqClient(FakeConfig()).get_incoming_payments(_pand(), since=date(2026, 7, 1))

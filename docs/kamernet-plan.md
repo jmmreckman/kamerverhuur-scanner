@@ -114,7 +114,7 @@ opnieuw op te bouwen.
       `GET /services/api/conversation/auto-reply`, `GET /services/api/account/subscription`,
       `POST /services/api/account/verification-status`. Gratis account; telefoon/ID nog niet
       geverifieerd (doet de gebruiker).
-- [x] **Eerste advertentie live (3-12-2026)**: Menkemaborgstraat 6, listing-id `2423053`
+- [x] **Eerste advertentie live (3-12-2026)**: Menkemaborgstraat, listing-id `2423053`
       (`/voorbeeldweergave/<id>/myadverts`, bewerken `/maken-advertentie/<id>/step-1..3`).
       Telefoon/ID nu geverifieerd. De lijst "Mijn advertenties" en "Berichten" komen server-side
       gerenderd (HTML), geen JSON-call.

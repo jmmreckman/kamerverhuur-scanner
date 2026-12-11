@@ -101,12 +101,12 @@ def test_bouw_vakman_mail_bevat_vaste_instructies():
     onderwerp, body = ai.bouw_vakman_mail(
         vakman_naam="Piet", vak="loodgieter", huurder_naam="Jane Doe",
         adres="Mahoniestraat 15", reden="lekkage onder de wastafel",
-        beheerder_telefoon="06-44021086",
+        beheerder_telefoon="06-12345678",
     )
     assert "Mahoniestraat 15" in onderwerp
     assert "Jane Doe" in body and "lekkage onder de wastafel" in body
     assert "factuur rechtstreeks naar mij" in body
-    assert "150 euro" in body and "06-44021086" in body
+    assert "150 euro" in body and "06-12345678" in body
     # stijlregels: geen puntkomma's/gedachtestreepjes
     assert ";" not in body and "—" not in body
 

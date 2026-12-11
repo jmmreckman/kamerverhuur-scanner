@@ -58,7 +58,7 @@ pand-toegang en het "Wat vraagt aandacht"-dashboard is de hele waarde.
 
 - **Web-UI** in `webapp/`: per-pand verwarmingspagina (live zones + historie per
   kamer), regel-instellingen, en het mapping-scherm. Achter de bestaande login +
-  pand-toegang (Justin ziet alleen zijn panden).
+  pand-toegang (een mede-eigenaar ziet alleen zijn of haar panden).
 - **`verwarming-check`-service**: aparte compose-service die hetzelfde image deelt
   (zoals `dagelijkse-check`/`mail-inname`), draait elke ~10-15 min: uitlezen,
   loggen, regels toepassen, flaggen. Geïsoleerd zodat een hik de huur-app niet

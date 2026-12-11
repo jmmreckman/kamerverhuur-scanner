@@ -40,7 +40,7 @@ def app_client(tmp_path, monkeypatch):
     properties_file = tmp_path / "properties.json"
     properties_file.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
-         "bunq_rekening_iban": "NL81BUNQ2163127125"},
+         "bunq_rekening_iban": "NL55BUNQ2000000001"},
         {"slug": "baumannlaan", "naam": "Baumannlaan 70b", "google_sheet_id": "fake2",
          "bunq_rekening_iban": "NL00TEST0000000000"},
     ]))

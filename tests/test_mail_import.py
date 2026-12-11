@@ -29,9 +29,9 @@ def test_imap_zoek_criteria():
 
 
 def test_parse_email_ontvangen_van_huurder():
-    raw = _mail("ndevos1@hotmail.com", "jmmreckman@gmail.com", "Kraan lekt", "De kraan lekt al dagen.")
+    raw = _mail("huurder@example.com", "jmmreckman@gmail.com", "Kraan lekt", "De kraan lekt al dagen.")
     p = mi.parse_email(raw, eigen_adres="jmmreckman@gmail.com")
-    assert p["van"] == "ndevos1@hotmail.com"
+    assert p["van"] == "huurder@example.com"
     assert p["naar"] == "jmmreckman@gmail.com"
     assert p["onderwerp"] == "Kraan lekt"
     assert "kraan lekt" in p["body"].lower()
@@ -41,7 +41,7 @@ def test_parse_email_ontvangen_van_huurder():
 
 
 def test_parse_email_verzonden_door_beheerder():
-    raw = _mail("jmmreckman@gmail.com", "ndevos1@hotmail.com", "Re: Kraan", "Ik stuur de loodgieter.")
+    raw = _mail("jmmreckman@gmail.com", "huurder@example.com", "Re: Kraan", "Ik stuur de loodgieter.")
     p = mi.parse_email(raw, eigen_adres="jmmreckman@gmail.com")
     assert p["richting"] == "uit"  # beheerder is afzender
 

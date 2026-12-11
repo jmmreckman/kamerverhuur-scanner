@@ -8,7 +8,7 @@ bij het genereren van huurcontracten en advertentieteksten.
 Alle panden zitten op één domein. Na inloggen kies je (via een dropdown
 rechtsboven, als je toegang hebt tot meer dan één pand) welk pand je bekijkt.
 Toegang is per gebruiker in te stellen: jij kan bijvoorbeeld overal bij, terwijl
-Justin alleen bij de Mahoniestraat kan. Een nieuw pand toevoegen betekent een
+een mede-eigenaar alleen bij één pand kan. Een nieuw pand toevoegen betekent een
 blok toevoegen aan `properties.json` - geen nieuwe website, container of domein
 nodig.
 
@@ -376,7 +376,7 @@ zijn.
      gewoon getoond, niet stilgehouden;
   3. gebruikt om automatisch een **concept-huurcontract** op te stellen
      (dezelfde generator als "Contract maken"), met een bevestigingsmail naar
-     `jmmreckman@gmail.com` zodra het klaarstaat. Vanaf daar werkt alles
+     de beheerder zodra het klaarstaat. Vanaf daar werkt alles
      zoals bij een handmatig aangemaakt concept: bekijken, aanpassen, mailen,
      en uiteindelijk het echte ondertekenverzoek versturen.
   Elke stap hierboven is best-effort: ontbreekt `ANTHROPIC_API_KEY` of
@@ -621,7 +621,7 @@ huuradministratie. Rij 1 = koppen, data vanaf rij 2, één rij per kamer:
 
 | A Kamer | B Huurder | C Kale huurprijs | D Servicekosten | E Totale huur | F Contract einddatum | G Opmerking | H IBAN | I Zoekwoord | J Status | K Ontvangen bedrag | L Laatst gecontroleerd | M Beschikbaar | N Advertentie omschrijving | O Advertentie map-ID | P Mail | Q Telefoonnummer | R Geboortedatum | S Geboorteplaats | T Studentnummer | U Studierichting | V Borgsteller naam | W Borgsteller relatie | X Contract startdatum | Y Borg |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| BG straatkant | Henri Maarten Slendebroek | 700,94 | 44,06 | 745,00 | 31-07-2026 | gaat er per 31-07-2026 uit | | | | | | | | | | | | | | | | | | |
+| Ground floor street side | Jan Jansen | 600,00 | 50,00 | 650,00 | 31-07-2027 | voorbeeld | | | | | | | | | | | | | | | | | | |
 
 - Kolom **A t/m G** zijn je bestaande kolommen, die pas je zelf aan (of via de
   site, zie hieronder).
@@ -760,7 +760,7 @@ Zonder deze instellingen blijven de knoppen gewoon zichtbaar, maar krijg je
 bij het versturen een nette foutmelding in plaats van een crash.
 
 Wil je dat een mede-eigenaar alleen bij één specifiek pand wordt meegekopieerd
-(bv. Justin, die alleen mede-eigenaar is van Mahoniestraat en niet van je
+(bv. iemand die alleen mede-eigenaar is van één pand en niet van je
 andere panden)? Vul dat adres dan in bij "Extra BCC" op de bewerkpagina van
 dát pand (Panden > Bewerken) in plaats van in `EMAIL_BCC` - die adressen gaan
 alléén mee bij mails van dat ene pand, naast de adressen uit `EMAIL_BCC`.
@@ -826,17 +826,17 @@ cp properties.json.example properties.json
 ```json
 [
   {
-    "slug": "mahoniestraat",
-    "naam": "Mahoniestraat 15",
+    "slug": "voorbeeldstraat",
+    "naam": "Voorbeeldstraat 1",
     "google_sheet_id": "...het sheet ID uit stap 1...",
-    "google_sheet_worksheet": "Mahoniestraat",
+    "google_sheet_worksheet": "Voorbeeldstraat",
     "history_worksheet": "Historie",
-    "bunq_rekening_iban": "NL81BUNQ2163127125"
+    "bunq_rekening_iban": "NL12BUNQ2012345678"
   }
 ]
 ```
 
-- **slug**: verschijnt in de URL (`/pand/mahoniestraat/...`), alleen
+- **slug**: verschijnt in de URL (`/pand/voorbeeldstraat/...`), alleen
   kleine letters/cijfers/streepjes.
 - **bunq_rekening_iban**: het IBAN van de **specifieke rekening** waar de huur
   van dít pand op binnenkomt. Belangrijk: zonder correct IBAN scant de site de
@@ -910,7 +910,7 @@ Overige voorbereiding, ongewijzigd:
   juiste rekening op in de bunq-app en vul dat in. Alleen bij een compleet
   aparte bunq-login is een nieuwe `setup_bunq.py`-koppeling nodig.
 
-Toegang geven aan gebruikers (bijv. alleen jijzelf, niet Justin, voor een
+Toegang geven aan gebruikers (bijv. alleen jijzelf, niet een mede-eigenaar, voor een
 pand dat volledig van jou is) regel je zoals gewoonlijk via "Gebruikers".
 
 ## Stap 5: de eerste gebruiker aanmaken
@@ -931,7 +931,7 @@ python scripts/create_user.py jouw_gebruikersnaam --alle-panden
 Dit vraagt een wachtwoord (niet zichtbaar tijdens typen) en slaat het gehasht
 op in `users.json` (**nooit committen**).
 
-**Alle volgende gebruikers** (bijv. Justin) maak je niet meer via de command
+**Alle volgende gebruikers** (bijv. een mede-eigenaar) maak je niet meer via de command
 line aan, maar gewoon op de site zelf: log in als jouw net aangemaakte
 gebruiker, klik rechtsboven op **"Gebruikers"** (die knop is alleen zichtbaar
 voor gebruikers met toegang tot alle panden), en voeg daar een nieuwe
@@ -1035,7 +1035,7 @@ doet dit automatisch bij elke push naar de branch. Eenmalige instelling:
    workflow** om een deploy handmatig opnieuw te triggeren zonder nieuwe code.
 
 Log daarna in op de site als `jouw_gebruikersnaam` en maak verdere gebruikers
-(zoals Justin) aan via de **"Gebruikers"**-knop op de site zelf (zie Stap 5) -
+(zoals een mede-eigenaar) aan via de **"Gebruikers"**-knop op de site zelf (zie Stap 5) -
 dat hoeft dus niet meer via de command line.
 
 Een nieuw pand toevoegen (later): een blok toevoegen aan `properties.json` op

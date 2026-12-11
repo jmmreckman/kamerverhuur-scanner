@@ -7,7 +7,7 @@
 >
 > **Bewust NIET in dit bestand** (want het wordt gecommit naar GitHub + uitgerold
 > naar de VPS): persoonlijke/financiële gegevens en data van derden — concrete
-> WOZ-waarden van kandidaat-panden, leningen (vader, Niels), namen van mede-eigenaren
+> WOZ-waarden van kandidaat-panden, leningen, namen van mede-eigenaren
 > of huurders, koopovereenkomsten, onderhandelingsstrategie. Die horen in de lopende
 > chat of een privé-document, niet in de repo. Hieronder staan alleen technische
 > projectkennis en algemene (openbare) domeinregels.
@@ -26,12 +26,12 @@ apps**, elk op een eigen branch die naar een eigen subdomein deployt. De repo be
 de volledige boomstructuur op elke deploy-branch; per subdomein wordt een andere
 app-map/branch gedraaid.
 
-Eigenaar/hoofdgebruiker: Jurian Reckman (`jmmreckman@gmail.com`), kamerverhuur-
-belegger in Rotterdam. Mede-gebruiker van de steenhub-app: Justin (beperkte
-pandtoegang). Waarde die de gebruiker expliciet vraagt: **eerlijk, gekalibreerd,
+Eigenaar/hoofdgebruiker: de beheerder, kamerverhuur-belegger in Rotterdam
+(contactgegevens staan in de env, niet hier). Er is een mede-gebruiker met beperkte
+pandtoegang. Waarde die de gebruiker expliciet vraagt: **eerlijk, gekalibreerd,
 niet-sycofantisch** advies — liever een onderbouwde tegenwerping dan meegaan.
 
-**Tech-context gebruiker:** heeft thuis een **Homey Pro** (home-automation hub) en tweakt
+**Tech-context gebruiker:** heeft een **Homey Pro** (home-automation hub) en tweakt
 graag — mogelijk bruikbaar als relay/koppeling voor ideeën (bv. een device → Homey-flow →
 webhook naar de VPS). Heeft Bold **Elite** op (vrijwel) alle kamerverhuur-sloten, mét
 **Bold Connect**-bridges (dus cloud-activaties stromen continu).
@@ -76,11 +76,10 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   secrets** (`DEPLOY_SSH_KEY` / `DEPLOY_HOST` / `DEPLOY_USER`), **nooit in git**.
 
 ### Hosting / server (feiten)
-- **Provider: STRATO** — pakket **"STRATO VPS Linux S (a12.nl)"**, contract **10011227**.
+- **Provider: STRATO** — pakket **"STRATO VPS Linux S (a12.nl)"**.
   Draait fysiek op IONOS-infra (zelfde moederbedrijf; een IP-whois toont daarom
   "IONOS SE", niet Strato — geen tegenstrijdigheid).
-- **SSH:** `ssh root@85.215.78.192` (Ubuntu 24.04). Dit IP is ook gewoon het publieke
-  A-record van steenhub.nl, dus geen geheim; de **sleutel/wachtwoorden horen NIET in
+- **SSH:** `ssh root@<server-IP>` (Ubuntu 24.04; het IP = het A-record van steenhub.nl); de **sleutel/wachtwoorden horen NIET in
   git** (zie boven).
 - **Specs: 2 vCPU, 2 GB RAM, 90 GB schijf — klein.** Steady-state draait er ~1,2 GB
   RAM aan containers (webapp, gewicht, kansen, 3 scanners, caddy). Krap maar werkt.
@@ -330,7 +329,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   OAuth2) en haal je ze **vanaf de VPS op via polling (~30s) of webhook**. Werkt met de
   bestaande Bold Elite + Bold Connect-bridges. **Bold Pro (betaald abonnement, schaalt per slot)
   is hiervoor NIET nodig**; telefoon-notificaties doorsturen ook niet (de VPS pollt zelf).
-  Alternatieve relay als het moet: Bold → **Homey Pro** (staat bij de gebruiker thuis) → webhook
+  Alternatieve relay als het moet: Bold → **Homey Pro** → webhook
   → VPS. We willen in de kern maar één signaal: "huurder X activeerde slot Y op tijdstip T"
   (slot + gebruiker-indien-bekend + tijd + methode). Status: gebruiker heeft Bold gemaild om de
   OAuth-client; wacht op `client_id`/`secret` (+ ik lever een redirect-URI). De haakjes in de
@@ -392,7 +391,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 - `kansen_site/app.py`, `kansen_site/templates/berekening.html`,
   `kansen_site/static/berekening.js/.css`, `kansen_site/rapport_pdf.py` (PDF-export).
 - `rotterdam_scanner/mailer.py` — uitgaande mail; **stille BCC** naar
-  `jmmreckman@gmail.com` (in SMTP-envelope, niet in headers).
+  de beheerder (in SMTP-envelope, niet in headers).
 
 ---
 
@@ -440,7 +439,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   staat ~**60 leesverzoeken/min per service-account** toe; elke paginaweergave leest de sheet(s),
   dus onder belasting (veel pagina's/refreshes + achtergrondtaken, alles via hetzelfde service-
   account = één "user") → 429 → 500. **DE echte fix = de leeslimiet verhogen in Google Cloud
-  Console** (het project van het Sheets-service-account, nr. **993450403604** → APIs & Services /
+  Console** (het project van het Sheets-service-account → APIs & Services /
   IAM & Admin → Quotas → filter `sheets.googleapis.com` → "Read requests per minute per user" →
   increase aanvragen). Code houdt het bewust **simpel: verse client + open + lezen per request,
   GEEN retry/cache** (zie de lessen hieronder). **DRIE lessen (nov 2026, elk los een storing — niet

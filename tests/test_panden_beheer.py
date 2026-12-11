@@ -46,7 +46,7 @@ def client(tmp_path, monkeypatch):
     )
     # Het startpand staat in de hoofddatabase (niet meer in properties.json).
     db.zet_pand(config, "mahoniestraat", {
-        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL55BUNQ2000000001",
     })
     app = create_app(config)
     app.testing = True
@@ -120,7 +120,7 @@ def test_beheerder_kan_pand_bewerken(client):
         "google_sheet_worksheet": "Huurders",
         "history_worksheet": "Historie",
         "aanmeldingen_worksheet": "Aanmeldingen",
-        "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "bunq_rekening_iban": "NL55BUNQ2000000001",
     }, follow_redirects=True)
     assert resp.status_code == 200
     panden = _panden(config)
@@ -133,7 +133,7 @@ def test_beheerder_kan_contractgegevens_van_pand_opslaan(client):
     resp = c.post("/beheer/panden/mahoniestraat/bewerken", data={
         "naam": "Mahoniestraat 15",
         "google_sheet_id": "fake",
-        "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "bunq_rekening_iban": "NL55BUNQ2000000001",
         "postcode": "3077WD",
         "plaats": "Rotterdam",
         "verhuurders": "Jurian Reckman | Batavierenplantsoen 33, Haarlem\nJustin Winkelman | Rijksstraatweg 98, Haarlem",
@@ -161,7 +161,7 @@ def test_beheerder_kan_sleutels_opslaan(client):
     c, config = client
     _login(c, "beheerder")
     resp = c.post("/beheer/panden/mahoniestraat/bewerken", data={
-        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL55BUNQ2000000001",
         "sleutels": "Lips 961 zolder straatkant\nLips 961 zolder tuinkant\n\nNemef 1240 BG straatkant",
     }, follow_redirects=True)
     assert resp.status_code == 200
@@ -175,7 +175,7 @@ def test_sleuteloverzicht_toont_sleutels_van_pand(client):
     c, config = client
     _login(c, "beheerder")
     c.post("/beheer/panden/mahoniestraat/bewerken", data={
-        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL55BUNQ2000000001",
         "sleutels": "Lips 961 zolder straatkant\nNemef 1240 BG straatkant",
     })
     resp = c.get("/pand/mahoniestraat/sleutels")
@@ -205,7 +205,7 @@ def test_beheerder_kan_bold_slot_vinkje_uitzetten(client):
     c, config = client
     _login(c, "beheerder")
     resp = c.post("/beheer/panden/mahoniestraat/bewerken", data={
-        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL55BUNQ2000000001",
         # heeft_bold_slot NIET meegestuurd - simuleert een uitgevinkte checkbox
     }, follow_redirects=True)
     assert resp.status_code == 200
@@ -220,7 +220,7 @@ def test_beheerder_kan_bold_slot_vinkje_weer_aanzetten(client):
     c, config = client
     _login(c, "beheerder")
     c.post("/beheer/panden/mahoniestraat/bewerken", data={
-        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "fake", "bunq_rekening_iban": "NL55BUNQ2000000001",
         "heeft_bold_slot": "on",
     })
     pand = _panden(config)[0]
@@ -235,7 +235,7 @@ def test_verhuurders_met_komma_i_p_v_pipe_wordt_ook_correct_gesplitst(client):
     resp = c.post("/beheer/panden/mahoniestraat/bewerken", data={
         "naam": "Mahoniestraat 15",
         "google_sheet_id": "fake",
-        "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "bunq_rekening_iban": "NL55BUNQ2000000001",
         "verhuurders": (
             "Jurian Reckman, Batavierenplantsoen 33 2025CJ Haarlem\n"
             "Justin Winkelman, Rijksstraatweg 98, 2022 DD Haarlem"
@@ -278,7 +278,7 @@ def test_beheerder_kan_pandkleur_opslaan_en_wissen(client):
     c.post("/beheer/panden/mahoniestraat/bewerken", data={
         "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
         "google_sheet_worksheet": "Huurders", "history_worksheet": "Historie",
-        "aanmeldingen_worksheet": "Aanmeldingen", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "aanmeldingen_worksheet": "Aanmeldingen", "bunq_rekening_iban": "NL55BUNQ2000000001",
         "kleur_aan": "on", "kleur": "#7b1fa2",
     }, follow_redirects=True)
     assert _panden(config)[0]["kleur"] == "#7b1fa2"
@@ -287,7 +287,7 @@ def test_beheerder_kan_pandkleur_opslaan_en_wissen(client):
     c.post("/beheer/panden/mahoniestraat/bewerken", data={
         "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
         "google_sheet_worksheet": "Huurders", "history_worksheet": "Historie",
-        "aanmeldingen_worksheet": "Aanmeldingen", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "aanmeldingen_worksheet": "Aanmeldingen", "bunq_rekening_iban": "NL55BUNQ2000000001",
         "kleur": "#7b1fa2",
     }, follow_redirects=True)
     assert _panden(config)[0]["kleur"] == ""

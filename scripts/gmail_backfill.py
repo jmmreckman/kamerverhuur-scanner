@@ -13,7 +13,7 @@ Eenmalig draaien op de VPS (in de app-container), nadat je in de env hebt gezet:
 Voorbeeld:
     docker compose exec app python3 -m scripts.gmail_backfill
     # of eerst veilig op 1 huurder testen:
-    docker compose exec app python3 -m scripts.gmail_backfill ndevos1@hotmail.com
+    docker compose exec app python3 -m scripts.gmail_backfill huurder@example.com
 
 Na afloop kun je het Gmail app-wachtwoord weer intrekken; de doorlopende flow
 (Fase 2) gebruikt info@/onderhoud@, niet je persoonlijke Gmail.

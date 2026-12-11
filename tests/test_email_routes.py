@@ -50,7 +50,7 @@ def _app_client(tmp_path, monkeypatch, extra_bcc=None, email_bcc=None):
     properties_file = tmp_path / "properties.json"
     properties_file.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
-         "bunq_rekening_iban": "NL81BUNQ2163127125",
+         "bunq_rekening_iban": "NL55BUNQ2000000001",
          "extra_bcc": extra_bcc or []},
     ]))
     users_file = tmp_path / "users.json"

@@ -18,7 +18,7 @@ terugspitten; concepten laten voorschrijven; alles per huurder terugvindbaar.
 4. **Hergebruik wat er is.** Panden uit `properties.json`, huurders uit Google Sheets, mail via de
    bestaande `mailer`, AI via de bestaande `anthropic`-koppeling. Niet dupliceren.
 5. **Toegang per gebruiker.** Het centrale overzicht toont alleen panden waar de ingelogde gebruiker
-   bij mag (Justin ziet minder dan Jurian).
+   bij mag (een mede-eigenaar ziet minder dan de beheerder).
 6. **Gefaseerd + testbaar.** Pure logica (DB-laag, prompt-bouw, mail-parser) los testbaar houden
    (webapp.app is in de sandbox niet importeerbaar).
 7. **Geen secrets in git.** Nieuwe inloggegevens alleen als VPS-env (`app.env`).
@@ -82,7 +82,7 @@ stopwoorden markeert.
 - **Nog geen automatische mail** — berichten gaan er handmatig in.
 
 ### Fase 1b — Eenmalige Gmail-backfill (de "goede start")
-- Lees jmmreckman@gmail.com via **IMAP** (Gmail app-wachtwoord, 2FA aan) in "All Mail".
+- Lees het eigen Gmail-adres via **IMAP** (Gmail app-wachtwoord, 2FA aan) in "All Mail".
 - Per huurder zoeken op **e-mailadres** (verzonden + ontvangen), samenvatten via Claude, opslaan in DB
   (zowel ruwe berichten als samenvatting).
 - "Alle huurders in één keer"-knop → loopt over alle huurders uit de sheet.
@@ -106,13 +106,13 @@ stopwoorden markeert.
 - Bij een ticket een klusjesman aanvinken →
   1. concept naar de huurder met de vakman-gegevens erin verwerkt;
   2. tweede concept naar de vakman: huurder [naam] op [adres] neemt contact op voor [reden];
-     vaste instructies: factuur direct naar jou, en boven €150 eerst bellen (06-44021086).
+     vaste instructies: factuur direct naar jou, en boven €150 eerst bellen (`BEHEERDER_TELEFOON`).
 - Beide concepten via de goedkeuringswachtrij.
 
 ---
 
 ## Wat jij moet regelen (per fase, geen haast)
-- **Fase 1b:** Gmail **app-wachtwoord** aanmaken (2FA aan) voor jmmreckman@gmail.com. (Daarna intrekken.)
+- **Fase 1b:** Gmail **app-wachtwoord** aanmaken (2FA aan) voor het eigen Gmail-adres. (Daarna intrekken.)
 - **Fase 2:** `onderhoud@steenhub.nl` als Strato-postvak (bestaat die al?) + de **IMAP-host** van Strato
   + inloggegevens, zodat ik ze in `app.env` kan zetten.
 

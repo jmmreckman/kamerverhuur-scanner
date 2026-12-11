@@ -19,7 +19,7 @@ def _pand() -> Pand:
     return Pand(
         slug="mahoniestraat", naam="Mahoniestraat 15", google_sheet_id="",
         google_sheet_worksheet="Huurders", history_worksheet="Historie",
-        bunq_rekening_iban="NL81BUNQ2163127125",
+        bunq_rekening_iban="NL55BUNQ2000000001",
     )
 
 
@@ -40,7 +40,7 @@ def ctx(tmp_path):
         bedrag_tolerantie=Decimal("0.01"), vooruitbetaling_dagen=14, state_dir=str(state_dir),
     )
     db.zet_pand(config, "mahoniestraat", {
-        "naam": "Mahoniestraat 15", "google_sheet_id": "", "bunq_rekening_iban": "NL81BUNQ2163127125",
+        "naam": "Mahoniestraat 15", "google_sheet_id": "", "bunq_rekening_iban": "NL55BUNQ2000000001",
     })
     app = create_app(config)
     app.testing = True
@@ -66,13 +66,13 @@ def test_grid_voegt_rij_toe(ctx):
     resp = c.post("/pand/mahoniestraat/huurders/grid", data={
         "rij_indices": "new0",
         "r_new0_kamer": "Kamer 1", "r_new0_naam": "Jan",
-        "r_new0_verwacht_bedrag": "550,00", "r_new0_iban": "nl81 bunq 2163 1271 25",
+        "r_new0_verwacht_bedrag": "550,00", "r_new0_iban": "nl55 bunq 2000 0000 01",
     }, follow_redirects=True)
     assert resp.status_code == 200
     kamers = DbClient(config, _pand()).get_kamers()
     assert [(k.kamer, k.naam) for k in kamers] == [("Kamer 1", "Jan")]
     assert kamers[0].verwacht_bedrag == Decimal("550.00")
-    assert kamers[0].iban == "NL81BUNQ2163127125"  # genormaliseerd (hoofdletters, geen spaties)
+    assert kamers[0].iban == "NL55BUNQ2000000001"  # genormaliseerd (hoofdletters, geen spaties)
 
 
 def test_grid_bewerkt_bestaande_rij_en_behoudt_diepe_velden(ctx):
