@@ -1,0 +1,31 @@
+# Image voor de Kamernet-koppeling (headless Chromium via Playwright).
+# Bewust LOS van het app-image: Chromium is groot en alleen nodig voor deze
+# taak. De eerste stappen zijn identiek aan ./Dockerfile, zodat Docker die
+# lagen uit de cache hergebruikt (lichte build op de 2 GB-VPS).
+FROM python:3.12-slim
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl unzip \
+    && curl https://rclone.org/install.sh | bash \
+    && apt-get purge -y curl unzip && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Playwright + alleen de headless Chromium-shell (kleiner dan volledige Chromium)
+# met de systeembibliotheken die hij nodig heeft.
+# libatomic1 is nodig voor de meegeleverde node-driver van Playwright.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && pip install --no-cache-dir playwright==1.65.3 \
+    && playwright install --with-deps --only-shell chromium \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . .
+
+ENV PYTHONUNBUFFERED=1
+ENV RCLONE_CONFIG=/app/data/rclone.conf
+
+CMD ["python3", "-m", "scripts.kamernet_login_test"]

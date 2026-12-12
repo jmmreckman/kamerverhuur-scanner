@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Kamer adverteren - kamer {{ kamer.kamer }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Kamer adverteren - kamer {{ kamer.kamer }}</h1>
+  <p class="muted">Dit bepaalt wat er op de publieke aanbodpagina (/aanbod) te zien is.</p>
+</div>
+
+<div class="card">
+  <form method="post" class="js-busy" data-bezig-tekst="Opslaan…">
+    {% set st = 'verhuurd' if kamer.aanbod_verhuurd else ('optie' if kamer.beschikbaar and kamer.aanbod_optie else ('beschikbaar' if kamer.beschikbaar else 'verborgen')) %}
+    <fieldset class="aanbod-status" style="border:1px solid var(--border);border-radius:8px;padding:.6rem .9rem;margin:0 0 1rem">
+      <legend style="padding:0 .3rem"><strong>Status op de publieke aanbodpagina</strong></legend>
+      {% for waarde, label, kleur, uitleg in [
+          ('verborgen', 'Niet tonen', '#64748b', 'staat niet op de aanbodpagina'),
+          ('beschikbaar', 'AVAILABLE', '#15803d', 'te huur, aanmelden kan'),
+          ('optie', 'UNDER OPTION', '#ea7a0b', 'er is een kandidaat in optie; zichtbaar en aanmelden kan nog (als reserve)'),
+          ('verhuurd', 'RENTED', '#b42318', 'zichtbaar als verhuurd (oogt voller), aanmelden kan niet'),
+        ] %}
+      <label style="display:flex;align-items:center;gap:.5rem;margin:.25rem 0">
+        <input type="radio" name="aanbod_status" value="{{ waarde }}" {{ 'checked' if st == waarde }} style="width:auto">
+        <span style="background:{{ kleur }};color:#fff;font-weight:700;font-size:.78rem;letter-spacing:.04em;padding:.1rem .5rem;border-radius:5px">{{ label }}</span>
+        <span class="muted">{{ uitleg }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <label>
+      <input type="checkbox" name="studenten_verplicht" style="width:auto; display:inline-block" {{ 'checked' if kamer.studenten_verplicht }}>
+      Voor deze kamer is een <strong>student</strong> verplicht
+    </label>
+    <p class="muted">Staat dit <strong>aan</strong>, dan vraagt het aanmeldformulier meteen de
+       studiegegevens + bewijs van inschrijving. Staat het <strong>uit</strong>, dan vraagt het
+       formulier eerst "are you a student?"; kiest de aanmelder "No", dan vervallen de studievragen
+       en het inschrijvingsbewijs (handig voor een kamer die ook aan een niet-student verhuurd mag).</p>
+    <label>Omschrijving (in het Engels - dit ziet de bezoeker)
+      <textarea name="omschrijving" rows="10">{{ kamer.advertentie_omschrijving or standaard_omschrijving }}</textarea>
+    </label>
+
+    <div class="grid" style="grid-template-columns: repeat(2, 1fr); gap: 1rem">
+      <label>Prijs per maand
+        <input type="text" name="advertentie_prijs" value="{{ kamer.advertentie_prijs|eur if kamer.advertentie_prijs is not none else '' }}" placeholder="{{ kamer.verwacht_bedrag|eur }}">
+      </label>
+      <label>Oppervlakte
+        <input type="text" name="advertentie_oppervlakte" value="{{ kamer.advertentie_oppervlakte or '' }}" placeholder="bv. 18 m²">
+      </label>
+      <label>Beschikbaar per
+        <input type="text" name="advertentie_beschikbaar_per" value="{{ kamer.advertentie_beschikbaar_per or '' }}" placeholder="bv. 01-09-2026">
+      </label>
+      <label>Beschikbaar tot
+        <input type="text" name="advertentie_beschikbaar_tot" value="{{ kamer.advertentie_beschikbaar_tot or '' }}" placeholder="leeg = onbepaalde tijd">
+      </label>
+      <label>Waarborgsom
+        <input type="text" name="advertentie_borg" value="{{ kamer.advertentie_borg|eur if kamer.advertentie_borg is not none else '' }}" placeholder="bv. €1.000,00">
+      </label>
+    </div>
+    <p class="muted">Prijs/waarborgsom leeg laten = de aanbodpagina valt terug op de gewone huur/borg van deze
+       kamer (kolommen "Totale huur"/"Borg" in de sheet) - handig zolang er nog geen (nieuwe) huurder bekend is.</p>
+
+    <button class="btn" type="submit">Opslaan</button>
+  </form>
+</div>
+
+{% if kamernet %}
+{% set c = kamernet.cfg %}
+<div class="card" id="kamernet">
+  <h2 style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">Kamernet: automatische eerste reactie
+    {% if c.actief %}<span class="pil" style="background:#dcfce7;color:#166534">AAN sinds {{ c.actief_sinds[:16]|replace('T', ' ') }}</span>
+    {% else %}<span class="pil pil-neutral">UIT</span>{% endif %}</h2>
+  <p class="muted">
+    {% if kamernet.advertenties %}Gekoppelde Kamernet-advertentie:
+      {% for a in kamernet.advertenties %}<a href="https://kamernet.nl/voorbeeldweergave/{{ a.listing_id }}/myadverts" target="_blank" rel="noopener">#{{ a.listing_id }}</a>{{ ', ' if not loop.last }}{% endfor %}.
+    {% else %}<strong>Nog geen Kamernet-advertentie aan deze kamer gekoppeld</strong> - doe dat op de <a href="{{ url_for('kamernet_overzicht') }}">Kamernet-pagina</a>.{% endif %}
+    Staat dit aan, dan krijgt <em>iedereen</em> die op de gekoppelde advertentie reageerde of nog reageert
+    en aan de filters voldoet eenmalig dit bericht (bij de volgende ophaalronde, overdag elk uur). Wie je
+    al een bericht stuurde of afwees, wordt overgeslagen. Ontbreekt een gegeven waarop je filtert
+    (bv. geen leeftijd ingevuld), dan wordt er niets gestuurd. Kamernet blokkeert links met www./http: schrijf
+    gewoon <code>steenhub.nl/aanbod</code>. <code>{voornaam}</code> in de tekst wordt de voornaam van de reageerder.
+  </p>
+  <form method="post" action="{{ url_for('kamer_kamernet_reactie', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">
+    <label>Tekst van de reactie
+      <textarea name="tekst" rows="9" placeholder="Hi {voornaam}, thanks for your interest! ...">{{ c.tekst or '' }}</textarea>
+    </label>
+    <div style="display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;margin:.6rem 0">
+      <label>Geslacht
+        <select name="geslacht">
+          <option value="" {{ 'selected' if not c.geslacht }}>alle</option>
+          <option value="Man" {{ 'selected' if c.geslacht == 'Man' }}>alleen man</option>
+          <option value="Vrouw" {{ 'selected' if c.geslacht == 'Vrouw' }}>alleen vrouw</option>
+        </select></label>
+      <label>Maximale leeftijd
+        <input type="number" name="max_leeftijd" min="16" max="99" value="{{ c.max_leeftijd if c.max_leeftijd is not none else '' }}" placeholder="geen" style="width:7rem"></label>
+      <label>Student
+        <select name="student">
+          <option value="" {{ 'selected' if not c.student }}>maakt niet uit</option>
+          <option value="ja" {{ 'selected' if c.student == 'ja' }}>alleen studenten</option>
+          <option value="nee" {{ 'selected' if c.student == 'nee' }}>geen studenten</option>
+        </select></label>
+      <label>Ingangsdatum uiterlijk
+        <input type="date" name="uiterlijke_ingang" value="{{ c.uiterlijke_ingang or '' }}"></label>
+    </div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <button class="btn btn-secondary" type="submit" name="actie" value="opslaan">Opslaan</button>
+      {% if c.actief %}
+      <button class="btn" type="submit" name="actie" value="uit" style="background:#b42318;border-color:#b42318">Automatische reactie UIT</button>
+      {% else %}
+      <button class="btn" type="submit" name="actie" value="aan">Automatische reactie op deze filters AAN</button>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Foto's en video's</h2>
+  <form id="upload-form" method="post" action="{{ url_for('kamer_aanbod_upload', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}" enctype="multipart/form-data">
+    <div id="dropzone" class="dropzone">
+      <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M12 16V4M12 4l-4 4M12 4l4 4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <p>Sleep foto's/video's hierheen, of <label for="bestand-input" class="dropzone-link">kies bestanden</label></p>
+      <input id="bestand-input" type="file" name="bestand" multiple hidden accept="image/*,video/*">
+    </div>
+  </form>
+</div>
+
+<div class="bestand-grid">
+  {% for b in media %}
+  <div class="bestand-tile">
+    {% if b.mimetype.startswith('image/') %}
+      <img src="{{ url_for('kamer_aanbod_media', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer, file_id=b.id, size='thumb') }}" alt="{{ b.naam }}"
+           loading="lazy" decoding="async" width="300" height="300"
+           style="width:100%; aspect-ratio:1; object-fit:cover; border-radius: var(--radius-sm)">
+    {% else %}
+      <svg class="tile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="2" y="5" width="14" height="14" rx="2" stroke-linejoin="round"/>
+        <path d="m16 10 5-3v10l-5-3" stroke-linejoin="round"/>
+      </svg>
+    {% endif %}
+    <div class="tile-naam">{{ b.naam }}</div>
+    <form method="post" action="{{ url_for('kamer_aanbod_media_verwijderen', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer, file_id=b.id) }}"
+          onsubmit="return confirm('Bestand \'{{ b.naam }}\' verwijderen?')">
+      <button class="btn-link-danger" type="submit">Verwijderen</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="muted">Nog geen foto's/video's geupload.</p>
+  {% endfor %}
+</div>
+
+<a class="btn btn-secondary" href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">Terug naar kamer</a>
+
+<script>
+  const dropzone = document.getElementById('dropzone');
+  const bestandInput = document.getElementById('bestand-input');
+  const uploadForm = document.getElementById('upload-form');
+
+  let bezig = false;
+  function startUpload() {
+    if (bezig) return;
+    bezig = true;
+    dropzone.classList.add('dropzone-bezig');
+    dropzone.innerHTML = '<span class="knop-spinner"></span> Bezig met uploaden… even geduld aub';
+    uploadForm.submit();
+  }
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); if (!bezig) dropzone.classList.add('dropzone-actief'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dropzone-actief'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (bezig) return;
+    dropzone.classList.remove('dropzone-actief');
+    bestandInput.files = e.dataTransfer.files;
+    startUpload();
+  });
+  bestandInput.addEventListener('change', startUpload);
+</script>
+{% endblock %}

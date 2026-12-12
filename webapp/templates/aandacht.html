@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% import "_aandacht.html" as am with context %}
+{% block title %}Wat vraagt aandacht{% endblock %}
+{% block content %}
+{% set pand_per_slug = {} %}{% for p in panden %}{% set _ = pand_per_slug.update({p.slug: p}) %}{% endfor %}
+<div class="page-header">
+  <h1>Wat vraagt aandacht</h1>
+  <p class="muted">Eigen taken en automatische meldingen. Klik een melding weg als je er al mee bezig bent of
+    hem niet meer wilt zien; verandert de situatie (bv. de kamer komt later opnieuw leeg), dan verschijnt hij vanzelf weer.</p>
+</div>
+
+<div class="card" style="margin-bottom:1.2rem">
+  <h2 style="margin-top:0">Eigen taken</h2>
+  {% if taken %}
+  <ul class="aandacht-lijst">
+    {% for t in taken %}
+    <li>
+      <form method="post" action="{{ url_for('aandacht_taak_klaar', taak_id=t.id) }}" style="display:inline">
+        <button class="btn btn-secondary btn-xs" type="submit" title="Taak afvinken (verdwijnt)">&check; Klaar</button>
+      </form>
+      {{ am.pand_merk(pand_per_slug.get(t.pand_slug)) }}
+      <span>{{ t.tekst }}</span>
+      <span class="muted" style="font-size:.8rem">{{ t.op[:10] }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nog geen eigen taken.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('aandacht_taak_toevoegen') }}" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end;margin-top:1rem">
+    <label style="flex:1 1 20rem">Nieuwe taak
+      <input type="text" name="tekst" maxlength="500" required placeholder="bv. Rookmelders Dordtselaan vervangen"></label>
+    <label>Pand
+      <select name="pand_slug">
+        <option value="">geen (algemeen)</option>
+        {% for p in panden %}<option value="{{ p.slug }}">{{ p|pand_afkorting }} - {{ p.naam }}</option>{% endfor %}
+      </select></label>
+    <button class="btn" type="submit">Toevoegen</button>
+  </form>
+</div>
+
+<div class="card" style="margin-bottom:1.2rem">
+  <h2 style="margin-top:0">Meldingen</h2>
+  {% if aandacht %}
+  <ul class="aandacht-lijst">
+    {% for x in aandacht %}
+    <li>
+      <form method="post" action="{{ url_for('aandacht_verbergen') }}" style="display:inline">
+        <input type="hidden" name="sleutel" value="{{ x.sleutel }}">
+        <input type="hidden" name="tekst" value="{{ x.soort }}: {{ x.tekst }}">
+        <button class="btn btn-secondary btn-xs" type="submit" title="Melding wegklikken">&times; Wegklikken</button>
+      </form>
+      {{ am.pand_merk(pand_per_slug.get(x.pand_slug)) }}
+      <span class="pil pil-neutral">{{ x.soort }}</span>
+      <a href="{{ x.url }}">{{ x.tekst }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Geen meldingen op dit moment.</p>
+  {% endif %}
+</div>
+
+{% if verborgen %}
+<div class="card" id="verborgen">
+  <details>
+    <summary style="cursor:pointer"><strong>Weggeklikt ({{ verborgen|length }})</strong></summary>
+    <ul class="aandacht-lijst" style="margin-top:.8rem">
+      {% for x in verborgen %}
+      <li class="muted">
+        <form method="post" action="{{ url_for('aandacht_terugzetten') }}" style="display:inline">
+          <input type="hidden" name="sleutel" value="{{ x.sleutel }}">
+          <button class="btn btn-secondary btn-xs" type="submit">Terugzetten</button>
+        </form>
+        {{ am.pand_merk(pand_per_slug.get(x.pand_slug)) }}
+        <span class="pil pil-neutral">{{ x.soort }}</span> {{ x.tekst }}
+        <span style="font-size:.8rem">(weggeklikt {{ x.verborgen_op[:10] }})</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+</div>
+{% endif %}
+{{ am.stijl() }}
+{% endblock %}

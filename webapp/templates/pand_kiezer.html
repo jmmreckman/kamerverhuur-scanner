@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon_kamers %}
+{% block title %}Kies een woning{% endblock %}
+{% block content %}
+{% import "_aandacht.html" as am with context %}
+{% if panden %}
+{% set pand_per_slug = {} %}{% for p in panden %}{% set _ = pand_per_slug.update({p.slug: p}) %}{% endfor %}
+<div class="card" id="aandacht-card" style="margin-bottom:1.5rem">
+  <h2 style="margin-top:0;display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap">
+    <a href="{{ url_for('aandacht_pagina') }}" style="color:inherit;text-decoration:none">Wat vraagt aandacht</a>
+    <a class="btn btn-secondary btn-xs" href="{{ url_for('aandacht_pagina') }}">Alle taken &amp; beheren &rarr;</a></h2>
+  <ul id="aandacht-lijst" class="aandacht-lijst">
+    {% for t in taken %}
+    <li>{{ am.pand_merk(pand_per_slug.get(t.pand_slug)) }} <span class="pil" style="background:#e0e7ff;color:#3730a3">Taak</span>
+      <a href="{{ url_for('aandacht_pagina') }}">{{ t.tekst }}</a></li>
+    {% endfor %}
+    {% for x in aandacht %}
+    <li>{{ am.pand_merk(pand_per_slug.get(x.pand_slug)) }} <span class="pil pil-neutral">{{ x.soort }}</span>
+      <a href="{{ url_for('aandacht_pagina') }}">{{ x.tekst }}</a></li>
+    {% endfor %}
+    {% if not taken and not aandacht %}<li class="muted">Niets dringends op dit moment.</li>{% endif %}
+  </ul>
+</div>
+{{ am.stijl() }}
+
+<div class="grid" id="pand-grid">
+  {% for pand in panden %}
+  {% set tegelkleur = (pand.kleur|hexkleur) if current_user.kleurenherkenning else '' %}
+  <a class="card kamer-tile pand-sleepbaar {{ 'pand-getint' if tegelkleur }}"
+     href="{{ url_for('dashboard', pand_slug=pand.slug) }}" draggable="true" data-slug="{{ pand.slug }}"
+     {% if tegelkleur %}style="--tegel-kleur: {{ tegelkleur }}"{% endif %}>
+    <div class="stat-icon" style="margin-bottom:0.6rem">{{ icon_kamers() }}</div>
+    <h2>{{ pand.naam }}</h2>
+  </a>
+  {% endfor %}
+</div>
+
+<style>
+  /* Alleen een subtiele hint + feedback tijdens het slepen - verder blijft het
+     uiterlijk van de tegels ongewijzigd. */
+  .pand-sleepbaar { cursor: grab; }
+  .pand-sleepbaar.pand-sleept { opacity: 0.5; cursor: grabbing; }
+</style>
+<script>
+  (function () {
+    const grid = document.getElementById("pand-grid");
+    if (!grid) return;
+    let gesleept = null;
+    let verplaatst = false;
+
+    grid.querySelectorAll(".pand-sleepbaar").forEach(function (kaart) {
+      kaart.addEventListener("dragstart", function (e) {
+        gesleept = kaart;
+        verplaatst = false;
+        e.dataTransfer.effectAllowed = "move";
+        // setData is nodig in sommige browsers om slepen te starten.
+        try { e.dataTransfer.setData("text/plain", kaart.dataset.slug || ""); } catch (_) {}
+        requestAnimationFrame(function () { kaart.classList.add("pand-sleept"); });
+      });
+
+      kaart.addEventListener("dragover", function (e) {
+        e.preventDefault();  // nodig om drop toe te staan
+        e.dataTransfer.dropEffect = "move";
+        if (!gesleept || kaart === gesleept) return;
+        const rect = kaart.getBoundingClientRect();
+        const voor = e.clientX < rect.left + rect.width / 2;
+        grid.insertBefore(gesleept, voor ? kaart : kaart.nextSibling);
+        verplaatst = true;
+      });
+
+      // Na een echte versleep-actie de klik (navigeren naar het pand) eenmalig
+      // onderdrukken, zodat loslaten na slepen niet meteen het pand opent.
+      kaart.addEventListener("click", function (e) {
+        if (verplaatst) { e.preventDefault(); verplaatst = false; }
+      });
+    });
+
+    grid.addEventListener("dragend", function () {
+      if (gesleept) gesleept.classList.remove("pand-sleept");
+      gesleept = null;
+      if (!verplaatst) return;
+      const volgorde = Array.from(grid.querySelectorAll(".pand-sleepbaar"))
+        .map(function (k) { return k.dataset.slug; });
+      fetch("{{ url_for('pand_volgorde_opslaan') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ volgorde: volgorde }),
+      }).catch(function () { /* stil: de volgorde staat lokaal al goed */ });
+    });
+  })();
+</script>
+
+{% else %}
+<div class="card">
+  <p>Je hebt nog geen toegang tot een pand. Vraag de beheerder om je toegang te geven.</p>
+</div>
+{% endif %}
+{% endblock %}
