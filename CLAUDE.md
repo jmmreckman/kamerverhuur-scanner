@@ -59,8 +59,10 @@ webhook naar de VPS). Heeft Bold **Elite** op (vrijwel) alle kamerverhuur-sloten
 Andere remote branches gezien: `claude/funda-scraper-script-ovafC` (vroege
 funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 
-> Mapping bevestigd op de VPS (2-12-2026) via Caddyfile + container-labels. Ook in
-> `deploy/docker-compose.yml`: `apify-dagelijks`/`apify-wekelijks`.
+> Mapping bevestigd op de VPS (2-12-2026) via Caddyfile + container-labels. De oude
+> Apify-scans (`apify-dagelijks`/`-wekelijks`) zijn in juli 2026 uit de kansen-code
+> gehaald (vervangen door de gratis beschikbaarheid-check); de achtergebleven
+> containers zijn op 13-12-2026 opgeruimd.
 
 **Deze CLAUDE.md staat idealiter op beide actieve deploy-branches** (student-housing
 én rotterdam-property-scraper), zodat hij laadt ongeacht welke app in bewerking is.
