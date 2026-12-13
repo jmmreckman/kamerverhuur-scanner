@@ -43,7 +43,10 @@ def main() -> int:
     if not ontvangers:
         logger.info("Dagrapport: niemand heeft 'dagelijkse kansen' aan staan; niet verstuurd.")
     else:
-        subject = f"Kamerverhuur-scanner Rotterdam — {len(result.alle_actief)} openstaande kansen ({today.strftime('%d-%m-%Y')})"
+        aantal_nieuw = len({i.object_id for i in result.nieuw_actief})
+        subject = (f"Steenhub Kansen {today.strftime('%d-%m-%Y')}: "
+                   + (f"{aantal_nieuw} nieuwe {'kans' if aantal_nieuw == 1 else 'kansen'}" if aantal_nieuw
+                      else "geen nieuwe kansen"))
         html_body = report.build_html_report(result, today, config.gmail_address, config.listing_expiry_days)
         text_body = report.build_text_report(result, today, config.gmail_address)
         try:

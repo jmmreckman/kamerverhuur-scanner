@@ -1,5 +1,17 @@
+"""Het dagelijkse kansen-rapport (mail). Sinds dec 2026 een korte 'topmail' in de
+Steenhub-stijl: alleen de NIEUWE kansen van vandaag als kaartjes, elk met een link
+naar de woning op kansen.steenhub.nl. Het volledige overzicht (alle openstaande
+kansen, filters, kaart) staat op de site zelf - de mail is daar een verlengstuk van.
+
+Waarom kort: het oude rapport zette elke dag alle ~1.700 openstaande woningen met
+honderden links in één mail, en Gmail begon die als spam te zien.
+
+Bewust GEEN <style>-blok: veel mailclients (o.a. de Gmail-app) negeren <style>
+geheel of deels. Alle opmaak staat inline; de layout is één kolom van max. 600px
+(tabellen voor de buitenmaat, zodat ook Outlook het netjes centreert)."""
 from __future__ import annotations
 
+import os
 from datetime import date
 from html import escape
 from urllib.parse import quote, quote_plus
@@ -7,33 +19,33 @@ from urllib.parse import quote, quote_plus
 from .pipeline import RunResult
 from .state import ListingState
 
-# Bewust GEEN <style>-blok: veel e-mailclients (o.a. de Gmail-app op mobiel) negeren
-# <style> in de <head> geheel of gedeeltelijk, waardoor opmaak wegvalt en de tabel
-# door elkaar heen kan gaan lopen. Alle opmaak staat daarom inline op elk element --
-# dat is de enige manier die betrouwbaar overal hetzelfde rendert.
-_BODY_STYLE = "font-family: Arial, Helvetica, sans-serif; color: #1a1a1a;"
-_H1_STYLE = "font-size: 20px;"
-_H2_STYLE = "font-size: 16px; margin-top: 28px; border-bottom: 1px solid #ddd; padding-bottom: 4px;"
-_TABLE_STYLE = "border-collapse: collapse; width: 100%; margin-top: 8px;"
-_TH_STYLE = (
-    "text-align: left; padding: 6px 10px; border-bottom: 1px solid #eee; font-size: 14px; "
-    "vertical-align: top; background: #f4f4f4; white-space: nowrap;"
-)
-_TD_STYLE = "text-align: left; padding: 6px 10px; border-bottom: 1px solid #eee; font-size: 14px; vertical-align: top;"
-# De "Mogelijke huurprijsopslag"-cel bevat soms een lange, aaneengesloten URL zonder
-# afbreekpunten -- zonder begrenzing kan die ene cel de kolombreedte van de hele tabel
-# opblazen, waardoor andere cellen visueel niet meer bij hun kop lijken te horen.
-_TD_OPSLAG_STYLE = _TD_STYLE + " word-break: break-word; overflow-wrap: anywhere; max-width: 260px;"
-_SMALL_STYLE = "color: #666; font-size: 12px;"
-_BADGE_NIEUW_STYLE = "display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #d7f0d7; color: #1a5c1a;"
-_BADGE_CHECK_STYLE = "display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #fff3cd; color: #7a5c00;"
-_ACTIE_STYLE = "display: inline-block; white-space: nowrap;"
-_ACTIE_VERWIJDER_STYLE = _ACTIE_STYLE + " color: #a12b2b;"
+# Steenhub-huisstijl (zie webapp/static/style.css in de hoofd-app).
+_PRIMARY = "#4f46e5"
+_PRIMARY_SOFT = "#eef0ff"
+_PAARS = "#8b5cf6"
+_BG = "#f2f3f7"
+_SURFACE = "#ffffff"
+_TEXT = "#14161c"
+_MUTED = "#6b7280"
+_BORDER = "#e7e8ee"
+_OK = "#059669"
+_OK_SOFT = "#ecfdf5"
+_WARN = "#b45309"
+_WARN_SOFT = "#fffbeb"
+_BAD = "#dc2626"
+_BAD_SOFT = "#fef2f2"
+_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
-_VERWIJDER_BODY = (
-    "Automatisch gegenereerd -- niet aanpassen. Verstuur deze mail om dit huis uit "
-    "de lijst te halen."
-)
+_STANDAARD_SITE = "https://kansen.steenhub.nl"
+
+
+def site_url() -> str:
+    return (os.environ.get("KANSEN_SITE_URL") or _STANDAARD_SITE).rstrip("/")
+
+
+def woning_url(item: ListingState) -> str:
+    """De woning op kansen.steenhub.nl (rekentool-pagina van die woning)."""
+    return f"{site_url()}/woning/{quote(item.object_id, safe='')}/berekening"
 
 
 def _dagen_bekend(item: ListingState, today: date) -> int:
@@ -48,409 +60,246 @@ def _euro(bedrag: int | float | None) -> str:
     return f"{teken}€{abs(bedrag):,.0f}".replace(",", ".")
 
 
-def _verwijder_mailto(scanner_email: str, object_id: str) -> str:
-    subject = quote(f"Verwijder {object_id}")
-    body = quote(_VERWIJDER_BODY)
-    return f"mailto:{scanner_email}?subject={subject}&body={body}"
-
-
-def _maps_zoeklink(plaatsnaam: str, stad: str = "Rotterdam") -> str:
-    # Ook de wijknaam moet al in een eigen link staan: Gmail's adres-auto-linking laat
-    # tekst die al in een <a> zit met rust, maar springt anders naar de eerstvolgende
-    # ongelinkte tekst (precies wat er met de wijknaam-cel gebeurde, zie report.py-log).
-    return f"https://www.google.com/maps/search/{quote(f'{plaatsnaam}, {stad}')}"
-
-
 def _advertentie_url(item: ListingState) -> str:
-    """De link achter 'Bekijk advertentie' en de adresnaam. Funda-woningen hebben een
-    echte advertentie-URL; NVM/Move-woningen niet (url=""), dus daar maken we er een
-    Google-zoeklink op het adres van -- zo kom je alsnog in één klik bij de
-    makelaarsvermelding. (Zelfde truc als de handmatige-invoer-fallback.)"""
+    """Funda-woningen hebben een echte advertentie-URL; NVM/Move-woningen niet
+    (url=""), dan een Google-zoeklink op het adres."""
     url = (item.url or "").strip()
     if url.startswith(("http://", "https://")):
         return url
     return f"https://www.google.com/search?q={quote_plus((item.weergavenaam or '') + ' te koop')}"
 
 
-def _acties_html(item: ListingState, scanner_email: str) -> str:
-    verwijder_url = _verwijder_mailto(scanner_email, item.object_id)
+def _stad(item: ListingState) -> str:
+    return "Den Haag" if item.stad == "den_haag" else "Rotterdam"
+
+
+def _sorteer(items: list[ListingState]) -> list[ListingState]:
+    """Laagste eigen inleg p.p. bovenaan (zelfde volgorde als op de site); onbekend achteraan."""
+    return sorted(items, key=lambda i: (i.eigen_inleg_pp is None, i.eigen_inleg_pp or 0))
+
+
+def _nieuwe_kansen(result: RunResult) -> list[ListingState]:
+    ids = {i.object_id for i in result.nieuw_actief}
+    gezien, lijst = set(), []
+    for i in list(result.alle_actief) + list(result.nieuw_actief):
+        if i.object_id in ids and i.object_id not in gezien:
+            gezien.add(i.object_id)
+            lijst.append(i)
+    return _sorteer(lijst)
+
+
+# --- HTML-bouwstenen ---------------------------------------------------------
+
+def _pil(tekst: str, kleur: str, achtergrond: str) -> str:
     return (
-        f'<span style="{_ACTIE_STYLE}"><a href="{escape(_advertentie_url(item))}">Bekijk advertentie &rarr;</a></span><br>'
-        f'<span style="{_ACTIE_VERWIJDER_STYLE}"><a href="{escape(verwijder_url)}">Verwijderen</a></span>'
+        f'<span style="display:inline-block;padding:3px 9px;margin:0 4px 4px 0;border-radius:999px;'
+        f'font-size:12px;font-weight:600;color:{kleur};background:{achtergrond}">{escape(tekst)}</span>'
     )
 
 
-def _row(item: ListingState, today: date, scanner_email: str) -> str:
-    dagen = _dagen_bekend(item, today)
-    is_nieuw = dagen == 0
-    badges = []
-    if is_nieuw:
-        badges.append(f'<span style="{_BADGE_NIEUW_STYLE}">nieuw vandaag</span>')
+def _knop(href: str, tekst: str, primair: bool = True) -> str:
+    stijl = (
+        f"background:{_PRIMARY};color:#ffffff;border:1px solid {_PRIMARY};" if primair
+        else f"background:{_SURFACE};color:{_PRIMARY};border:1px solid {_BORDER};"
+    )
+    return (
+        f'<a href="{escape(href)}" style="display:inline-block;{stijl}padding:10px 18px;'
+        f'border-radius:10px;font-size:14px;font-weight:600;text-decoration:none;margin:0 6px 6px 0">'
+        f"{tekst}</a>"
+    )
+
+
+def _cijfer(label: str, waarde: str, kleur: str = _TEXT) -> str:
+    return (
+        f'<td style="padding:8px 10px 8px 0;vertical-align:top;width:33%">'
+        f'<div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:{_MUTED}">{label}</div>'
+        f'<div style="font-size:15px;font-weight:700;color:{kleur};margin-top:2px">{waarde}</div></td>'
+    )
+
+
+def _kaart(item: ListingState, today: date) -> str:
+    link = woning_url(item)
+    m2 = f"{item.primaire_oppervlakte} m²" if item.primaire_oppervlakte else "-"
+    kamers_label = "Max bewoners" if item.stad == "den_haag" else "Kamers"
+    kamers = str(item.aantal_kamers_mogelijk) if item.aantal_kamers_mogelijk is not None else "-"
+    per_m2 = f"{_euro(item.prijs_per_m2)}/m²" if item.prijs_per_m2 else "-"
+    winst = f"{_euro(item.winst_pm_pp)}/mnd" if item.winst_pm_pp is not None else "-"
+    inleg = _euro(item.eigen_inleg_pp)
+    inleg_kleur = _OK if (item.eigen_inleg_pp is not None and item.eigen_inleg_pp <= 0) else _TEXT
+
+    pillen = []
+    if item.verkoopstatus in ("onder_bod", "in_optie"):
+        pillen.append(_pil("onder bod" if item.verkoopstatus == "onder_bod" else "in optie", _WARN, _WARN_SOFT))
     if item.woz_check_nodig:
-        badges.append(f'<span style="{_BADGE_CHECK_STYLE}">check WOZ-waarde</span>')
-
-    opmerking_html = f'<br><span style="{_SMALL_STYLE}">{escape(item.opmerking)}</span>' if item.opmerking else ""
-    oppervlakte_tekst = f"{item.primaire_oppervlakte} m²" if item.primaire_oppervlakte else "onbekend"
-    bag_oppervlakte_tekst = f"{item.bag_oppervlakte} m² (BAG, ter info)" if item.bag_oppervlakte else "-"
-    aantal_kamers_tekst = str(item.aantal_kamers_mogelijk) if item.aantal_kamers_mogelijk is not None else "-"
-    prijs_per_m2_tekst = _euro(item.prijs_per_m2) + "/m²" if item.prijs_per_m2 else "-"
-    opslag_html = (
-        "<br>".join(f'<span style="{_SMALL_STYLE}">{escape(s)}</span>' for s in item.huurprijsopslag_signalen)
-        or f'<span style="{_SMALL_STYLE}">geen gevonden</span>'
+        pillen.append(_pil("WOZ nog checken", _WARN, _WARN_SOFT))
+    if item.huurprijsopslag_signalen:
+        pillen.append(_pil("mogelijke huurprijsopslag", _OK, _OK_SOFT))
+    if item.stad == "den_haag" and item.check_signalen:
+        pillen.append(_pil(f"{len(item.check_signalen)} aandachtspunten", _WARN, _WARN_SOFT))
+    if item.zelfbewoningsplicht:
+        pillen.append(_pil("zelfbewoningsplicht in advertentie", _BAD, _BAD_SOFT))
+    if item.anti_speculatie:
+        pillen.append(_pil("anti-speculatiebeding", _BAD, _BAD_SOFT))
+    if item.eigendom_soort == "erfpacht":
+        pillen.append(_pil("erfpacht", _MUTED, _BG))
+    opmerking = (
+        f'<div style="font-size:13px;color:{_MUTED};margin-top:6px">{escape(item.opmerking)}</div>'
+        if item.opmerking else ""
     )
-
-    # "wijk: " ervoor is geen opmaak-grapje: zonder dat label leest "<adres>\n<wijknaam>"
-    # voor Gmail als regel 2 van een adres (straat+huisnr, postcode+plaats \n buurt), en
-    # linkt het dat zelf door naar Maps -- inclusief een kapotte lege <td> op de plek waar
-    # het de boel splitst, ook als beide teksten al in een eigen link staan. Dat label
-    # breekt het patroon zodat Gmail's detectie er niet meer op aanslaat.
-    wijk_html = (
-        f'wijk: <a href="{escape(_maps_zoeklink(item.wijknaam))}">{escape(item.wijknaam)}</a>'
-        if item.wijknaam
-        else "-"
-    )
-
-    winst_tekst = f"{_euro(item.winst_pm_pp)}/mnd" if item.winst_pm_pp is not None else "-"
-    eigen_inleg_tekst = _euro(item.eigen_inleg_pp) if item.eigen_inleg_pp is not None else "-"
+    # "wijk " als label: zonder label ziet Gmail "adres + wijknaam" als een adres van
+    # twee regels en gaat het zelf (kapotte) Maps-links invoegen.
+    wijknaam = (item.wijknaam or "").strip()
+    if wijknaam.lower().startswith("wijk "):
+        wijknaam = wijknaam[5:].strip()  # Den Haag: "Wijk 04 Benoordenhout" -> geen "wijk Wijk"
+    wijk = f"wijk {escape(wijknaam)} &middot; " if wijknaam else ""
 
     return f"""
-    <tr>
-      <td style="{_TD_STYLE}"><a href="{escape(_advertentie_url(item))}">{escape(item.weergavenaam)}</a></td>
-      <td style="{_TD_STYLE}">{wijk_html}</td>
-      <td style="{_TD_STYLE}">{_euro(item.prijs)}</td>
-      <td style="{_TD_STYLE}">{oppervlakte_tekst}</td>
-      <td style="{_TD_STYLE}">{bag_oppervlakte_tekst}</td>
-      <td style="{_TD_STYLE}">{aantal_kamers_tekst}</td>
-      <td style="{_TD_STYLE}">{prijs_per_m2_tekst}</td>
-      <td style="{_TD_STYLE}">{winst_tekst}</td>
-      <td style="{_TD_STYLE}">{eigen_inleg_tekst}</td>
-      <td style="{_TD_STYLE}">{dagen} dag{'en' if dagen != 1 else ''}</td>
-      <td style="{_TD_STYLE}">{' '.join(badges)}{opmerking_html}</td>
-      <td style="{_TD_OPSLAG_STYLE}">{opslag_html}</td>
-      <td style="{_TD_STYLE}">{_acties_html(item, scanner_email)}</td>
-    </tr>
-    """
+<tr><td style="padding:0 0 14px 0">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_SURFACE};border:1px solid {_BORDER};border-radius:16px">
+    <tr><td style="padding:18px 20px">
+      <a href="{escape(link)}" style="font-size:17px;font-weight:700;color:{_TEXT};text-decoration:none">{escape(item.weergavenaam)}</a>
+      <div style="font-size:13px;color:{_MUTED};margin-top:3px">{wijk}{_stad(item)}</div>
+      <div style="font-size:22px;font-weight:800;color:{_PRIMARY};margin-top:10px">{_euro(item.prijs)}</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px">
+        <tr>{_cijfer("Oppervlakte", m2)}{_cijfer(kamers_label, kamers)}{_cijfer("Prijs/m²", per_m2)}</tr>
+        <tr>{_cijfer("Winst p.p.", winst, _OK if item.winst_pm_pp and item.winst_pm_pp > 0 else _TEXT)}{_cijfer("Eigen inleg p.p.", inleg, inleg_kleur)}<td></td></tr>
+      </table>
+      {('<div style="margin-top:8px">' + ''.join(pillen) + '</div>') if pillen else ''}
+      {opmerking}
+      <div style="margin-top:12px">
+        {_knop(link, "Bekijk op Steenhub Kansen &rarr;")}{_knop(_advertentie_url(item), "Advertentie", primair=False)}
+      </div>
+    </td></tr>
+  </table>
+</td></tr>"""
 
 
-def _actief_tabel_header() -> str:
-    koppen = [
-        "Adres", "Wijk", "Vraagprijs", "Oppervlakte", "m² (BAG, ter info)", "Kamers mogelijk", "€/m²",
-        "Winst p.p./mnd", "Eigen inleg p.p.", "Dagen bekend", "Nog te checken", "Mogelijke huurprijsopslag", "Acties",
-    ]  # fmt: skip
-    ths = "".join(f'<th style="{_TH_STYLE}">{kop}</th>' for kop in koppen)
-    return f"<tr>{ths}</tr>"
-
-
-def _den_haag_header() -> str:
-    koppen = [
-        "Adres", "Wijk", "Vraagprijs", "Oppervlakte", "€/m²", "Max bewoners",
-        "Winst p.p./mnd", "Eigen inleg p.p.", "Dagen bekend",
-        "Aandachtspunten (zelf natrekken)", "Acties",
-    ]  # fmt: skip
-    ths = "".join(f'<th style="{_TH_STYLE}">{kop}</th>' for kop in koppen)
-    return f"<tr>{ths}</tr>"
-
-
-def _den_haag_row(item: ListingState, today: date, scanner_email: str) -> str:
-    dagen = _dagen_bekend(item, today)
-    badges = f'<span style="{_BADGE_NIEUW_STYLE}">nieuw vandaag</span>' if dagen == 0 else ""
-    oppervlakte_tekst = f"{item.primaire_oppervlakte} m²" if item.primaire_oppervlakte else "onbekend"
-    prijs_per_m2_tekst = _euro(item.prijs_per_m2) + "/m²" if item.prijs_per_m2 else "-"
-    max_bewoners_tekst = str(item.aantal_kamers_mogelijk) if item.aantal_kamers_mogelijk is not None else "-"
-    winst_tekst = f"{_euro(item.winst_pm_pp)}/mnd" if item.winst_pm_pp is not None else "-"
-    eigen_inleg_tekst = _euro(item.eigen_inleg_pp) if item.eigen_inleg_pp is not None else "-"
-    signalen_html = (
-        "<br>".join(f'<span style="{_SMALL_STYLE}">{escape(s)}</span>' for s in item.check_signalen)
-        or f'<span style="{_SMALL_STYLE}">-</span>'
+def _tegel(waarde: int, label: str, kleur: str) -> str:
+    return (
+        f'<td width="33%" style="padding:0 4px;text-align:center">'
+        f'<div style="background:{_SURFACE};border:1px solid {_BORDER};border-radius:14px;padding:12px 6px">'
+        f'<div style="font-size:24px;font-weight:800;color:{kleur}">{waarde}</div>'
+        f'<div style="font-size:12px;color:{_MUTED};margin-top:2px">{label}</div></div></td>'
     )
-    opmerking_html = f'<br><span style="{_SMALL_STYLE}">{escape(item.opmerking)}</span>' if item.opmerking else ""
-    wijk_html = (
-        f'wijk: <a href="{escape(_maps_zoeklink(item.wijknaam, "Den Haag"))}">{escape(item.wijknaam)}</a>'
-        if item.wijknaam
-        else "-"
-    )
-    return f"""
-    <tr>
-      <td style="{_TD_STYLE}"><a href="{escape(_advertentie_url(item))}">{escape(item.weergavenaam)}</a>{opmerking_html}</td>
-      <td style="{_TD_STYLE}">{wijk_html}</td>
-      <td style="{_TD_STYLE}">{_euro(item.prijs)}</td>
-      <td style="{_TD_STYLE}">{oppervlakte_tekst}</td>
-      <td style="{_TD_STYLE}">{prijs_per_m2_tekst}</td>
-      <td style="{_TD_STYLE}">{max_bewoners_tekst}{('<br>' + badges) if badges else ''}</td>
-      <td style="{_TD_STYLE}">{winst_tekst}</td>
-      <td style="{_TD_STYLE}">{eigen_inleg_tekst}</td>
-      <td style="{_TD_STYLE}">{dagen} dag{'en' if dagen != 1 else ''}</td>
-      <td style="{_TD_OPSLAG_STYLE}">{signalen_html}</td>
-      <td style="{_TD_STYLE}">{_acties_html(item, scanner_email)}</td>
-    </tr>
-    """
 
 
-def _afvallen_row(item: ListingState) -> str:
-    return f"""
-    <tr>
-      <td style="{_TD_STYLE}"><a href="{escape(_advertentie_url(item))}">{escape(item.weergavenaam)}</a></td>
-      <td style="{_TD_STYLE}">{escape(item.afvalreden or '-')}</td>
-    </tr>
-    """
+def build_html_report(result: RunResult, today: date, scanner_email: str = "", expiry_days: int = 30) -> str:
+    """`scanner_email` en `expiry_days` worden niet meer gebruikt (bleven voor de
+    bestaande aanroepen); verwijderen gaat nu op de site zelf."""
+    nieuw = _nieuwe_kansen(result)
+    site = site_url()
+    datum = today.strftime("%d-%m-%Y")
 
+    if nieuw:
+        intro = (f"Er {'is' if len(nieuw) == 1 else 'zijn'} vandaag <strong>{len(nieuw)} nieuwe "
+                 f"{'kans' if len(nieuw) == 1 else 'kansen'}</strong> bijgekomen die door alle checks komen. "
+                 "De beste staat bovenaan (laagste eigen inleg per persoon).")
+        kaarten = "".join(_kaart(i, today) for i in nieuw)
+    else:
+        intro = "Vandaag zijn er geen nieuwe kansen bijgekomen. Het volledige overzicht staat op de site."
+        kaarten = ""
 
-def _eenvoudige_header(*koppen: str) -> str:
-    ths = "".join(f'<th style="{_TH_STYLE}">{kop}</th>' for kop in koppen)
-    return f"<tr>{ths}</tr>"
-
-
-def build_html_report(result: RunResult, today: date, scanner_email: str, expiry_days: int = 30) -> str:
-    nieuw_actief_ids = {item.object_id for item in result.nieuw_actief}
-    rotterdam_actief = [item for item in result.alle_actief if item.stad != "den_haag"]
-    den_haag_actief = [item for item in result.alle_actief if item.stad == "den_haag"]
-    actief_header = _actief_tabel_header()
-    nieuwe_kansen_rows = "".join(
-        _row(item, today, scanner_email) for item in rotterdam_actief if item.object_id in nieuw_actief_ids
-    )
-    actieve_rows = "".join(_row(item, today, scanner_email) for item in rotterdam_actief)
-    den_haag_rows = "".join(_den_haag_row(item, today, scanner_email) for item in den_haag_actief)
-    nieuw_afgevallen_rows = "".join(_afvallen_row(item) for item in result.nieuw_afgevallen)
-    handmatig_verwijderd_rows = "".join(_afvallen_row(item) for item in result.handmatig_verwijderd)
-    onbekend_rows = "".join(_afvallen_row(item) for item in result.nieuw_onbekend_adres)
-
-    fouten_html = ""
+    fouten = ""
     if result.fouten:
-        items = "".join(f"<li>{escape(f)}</li>" for f in result.fouten)
-        fouten_html = f"<h2>Let op: fouten tijdens dit run</h2><ul>{items}</ul>"
+        regels = "".join(f"<li>{escape(f)}</li>" for f in result.fouten)
+        fouten = (
+            f'<tr><td style="padding:0 0 14px 0"><div style="background:{_WARN_SOFT};border:1px solid #fde68a;'
+            f'border-radius:14px;padding:12px 16px;font-size:13px;color:{_WARN}"><strong>Let op: er ging iets mis '
+            f'bij het lezen van de bronnen</strong><ul style="margin:6px 0 0 18px;padding:0">{regels}</ul></div></td></tr>'
+        )
+
+    onbekend = ""
+    if result.nieuw_onbekend_adres:
+        regels = "".join(
+            f'<li><a href="{escape(_advertentie_url(i))}" style="color:{_PRIMARY}">{escape(i.weergavenaam or i.url)}</a></li>'
+            for i in result.nieuw_onbekend_adres
+        )
+        onbekend = (
+            f'<tr><td style="padding:0 0 14px 0"><div style="background:{_SURFACE};border:1px solid {_BORDER};'
+            f'border-radius:14px;padding:12px 16px;font-size:13px;color:{_TEXT}"><strong>Zelf even bekijken</strong> '
+            f'<span style="color:{_MUTED}">(adres niet automatisch te herleiden)</span>'
+            f'<ul style="margin:6px 0 0 18px;padding:0">{regels}</ul></div></td></tr>'
+        )
 
     return f"""<!doctype html>
 <html lang="nl">
-<head><meta charset="utf-8"><meta name="format-detection" content="address=no, telephone=no, email=no"></head>
-<body style="{_BODY_STYLE}">
-  <h1 style="{_H1_STYLE}">Kamerverhuur-scanner Rotterdam &amp; Den Haag — {today.strftime('%d-%m-%Y')}</h1>
-  <p style="{_SMALL_STYLE}">
-    {len(nieuw_actief_ids)} nieuwe kandidaten vandaag, {len(result.alle_actief)} in totaal nog open
-    ({len(rotterdam_actief)} Rotterdam, {len(den_haag_actief)} Den Haag),
-    {len(result.nieuw_afgevallen)} vandaag afgevallen op de checks.
-  </p>
-  <p style="{_SMALL_STYLE}">
-    Vandaag uit de bronnen gelezen: {result.move_gelezen} via Move.nl (volledig NVM-dossier),
-    {result.nvm_gelezen} via NVM-mails, {result.funda_gelezen} via
-    Funda-alerts. Daarvan waren {len(result.al_bekend)} al bekend (stonden al op de lijst) en
-    {len(nieuw_actief_ids)} echt nieuw. Dat "al bekend" hoog is en "nieuw" laag is normaal: de
-    makelaarsmails sturen elke dag dezelfde matchende set opnieuw, dus alleen een woning die écht
-    nieuw op de markt komt telt als nieuwe kandidaat. Move.nl is de volledige, actuele NVM-bron;
-    staat die hier structureel op 0, dan wordt de bron niet gelezen — meld dat dan.
-  </p>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="address=no, telephone=no, email=no">
+<title>Steenhub Kansen {datum}</title></head>
+<body style="margin:0;padding:0;background:{_BG};font-family:{_FONT};color:{_TEXT}">
+<div style="display:none;max-height:0;overflow:hidden">{len(nieuw)} nieuwe {'kans' if len(nieuw) == 1 else 'kansen'} vandaag &middot; {len(result.alle_actief)} open</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_BG}">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
 
-  {fouten_html}
+  <tr><td style="padding:0 0 18px 0">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td style="width:36px;height:36px;border-radius:10px;background:{_PRIMARY};background-image:linear-gradient(135deg,{_PRIMARY},{_PAARS});color:#ffffff;font-weight:800;font-size:16px;text-align:center;vertical-align:middle">S</td>
+      <td style="padding-left:10px">
+        <a href="{escape(site)}" style="font-size:17px;font-weight:800;color:{_TEXT};text-decoration:none">Steenhub Kansen</a>
+        <div style="font-size:12px;color:{_MUTED}">Dagoverzicht {datum}</div>
+      </td>
+    </tr></table>
+  </td></tr>
 
-  <h2 style="{_H2_STYLE}">Rotterdam — nieuwe kansen vandaag ({sum(1 for i in rotterdam_actief if i.object_id in nieuw_actief_ids)})</h2>
-  <table style="{_TABLE_STYLE}">
-    {actief_header}
-    {nieuwe_kansen_rows or f'<tr><td style="{_TD_STYLE}" colspan="13">Geen nieuwe kansen vandaag.</td></tr>'}
-  </table>
+  <tr><td style="padding:0 0 16px 0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      {_tegel(len(nieuw), "nieuw vandaag", _PRIMARY)}{_tegel(len(result.alle_actief), "open in totaal", _TEXT)}{_tegel(len(result.nieuw_afgevallen), "vandaag afgevallen", _MUTED)}
+    </tr></table>
+  </td></tr>
 
-  <h2 style="{_H2_STYLE}">Rotterdam — openstaande kansen ({len(rotterdam_actief)})</h2>
-  <p style="{_SMALL_STYLE}">
-    Deze huizen zijn NIET afgevallen op nul-quotumgebied, de 50-meter kamerverhuurvergunning-check of
-    (waar van toepassing) de automatische WOZ-check voor opkoopbescherming. Gesorteerd op de laagste
-    verwachte eigen inleg per persoon (na ophoging van de financiering, zie hieronder) — de beste kans
-    staat bovenaan. "Winst p.p./mnd" en "Eigen inleg p.p." staan op "-" zolang oppervlakte of vraagprijs
-    nog onbekend zijn. "Dagen bekend" = dagen sinds dit systeem het huis voor het eerst zag in je
-    Funda-alertmail. Een dagelijkse check bezoekt elke woning op de eigen Funda-pagina en haalt 'm er
-    automatisch uit zodra die "verkocht" is; een woning die gewoon te koop blijft staan blijft juist
-    staan (ook een langlopende, onverkochte woning kan een kans zijn) en verdwijnt pas na {expiry_days}
-    dagen zónder enig bevestigd te-koop-signaal (bijv. als de pagina al die tijd niet te lezen was).
-    "Onder bod" telt op Funda meestal nog als "te koop", dus zo'n woning blijft staan.
-    Klik "Verwijderen" om een huis er zelf direct uit te halen (bijv. als het toch niet voldoet).
-  </p>
-  <table style="{_TABLE_STYLE}">
-    {actief_header}
-    {actieve_rows or f'<tr><td style="{_TD_STYLE}" colspan="13">Geen openstaande kansen.</td></tr>'}
-  </table>
+  <tr><td style="padding:0 0 16px 0;font-size:15px;line-height:1.5">{intro}</td></tr>
 
-  <h2 style="{_H2_STYLE}">Den Haag — openstaande kansen ({len(den_haag_actief)})</h2>
-  <p style="{_SMALL_STYLE}">
-    Den Haag heeft een andere regelset dan Rotterdam: een omzettingsvergunning voor kamerbewoning
-    kan alleen in wijken die op de Leefbaarometer 'goed'-'uitstekend' scoren (2 laatste metingen), en
-    max. aantal bewoners = gebruiksoppervlakte / 18 (harde cap 8). Deze woningen komen door die twee
-    harde checks. Winst p.p./mnd en eigen inleg p.p. worden met hetzelfde model als Rotterdam berekend
-    (met het max. aantal bewoners als kameraantal, zonder monumentenopslag). De "Aandachtspunten"
-    (geluidsisolatie, brandveiligheid, pand-/wijk-quotum, MSW) zijn niet publiek te controleren — die
-    moet je zelf bij de gemeente natrekken. Opkoopbescherming/WOZ is voor omzetting geschrapt en dus
-    geen belemmering.
-  </p>
-  <table style="{_TABLE_STYLE}">
-    {_den_haag_header()}
-    {den_haag_rows or f'<tr><td style="{_TD_STYLE}" colspan="11">Geen openstaande Den Haag-kansen.</td></tr>'}
-  </table>
+  {fouten}
+  {kaarten}
+  {onbekend}
 
-  <h2 style="{_H2_STYLE}">Handmatig verwijderd ({len(result.handmatig_verwijderd)})</h2>
-  <table style="{_TABLE_STYLE}">
-    {_eenvoudige_header("Adres", "Reden")}
-    {handmatig_verwijderd_rows or f'<tr><td style="{_TD_STYLE}" colspan="2">Geen.</td></tr>'}
-  </table>
+  <tr><td align="center" style="padding:8px 0 24px 0">
+    {_knop(site, "Alle kansen op kansen.steenhub.nl &rarr;")}
+  </td></tr>
 
-  <h2 style="{_H2_STYLE}">Vandaag afgevallen op de checks ({len(result.nieuw_afgevallen)})</h2>
-  <table style="{_TABLE_STYLE}">
-    {_eenvoudige_header("Adres", "Reden")}
-    {nieuw_afgevallen_rows or f'<tr><td style="{_TD_STYLE}" colspan="2">Geen.</td></tr>'}
-  </table>
+  <tr><td style="padding:0 4px;font-size:12px;line-height:1.5;color:{_MUTED};text-align:center">
+    Winst en eigen inleg komen uit het rekenmodel met de standaard-aannames; reken een woning na in de
+    rekentool op de site voordat je een bod doet. Woningen die verkocht zijn of die je niet meer wilt
+    zien haal je weg op de site.<br>
+    <a href="{escape(site)}/mail-voorkeuren" style="color:{_MUTED}">Mailvoorkeuren aanpassen</a>
+  </td></tr>
 
-  <h2 style="{_H2_STYLE}">Kon niet automatisch verwerkt worden ({len(result.nieuw_onbekend_adres)})</h2>
-  <p style="{_SMALL_STYLE}">Bekijk deze zelf even handmatig op funda — het adres kon niet automatisch herleid worden.</p>
-  <table style="{_TABLE_STYLE}">
-    {_eenvoudige_header("Link", "Reden")}
-    {onbekend_rows or f'<tr><td style="{_TD_STYLE}" colspan="2">Geen.</td></tr>'}
-  </table>
-
-  <p style="{_SMALL_STYLE} margin-top: 32px;">
-    Herinnering: de WOZ-waarde wordt normaal automatisch opgehaald (via de WOZ-API) en huizen
-    boven de opkoopbeschermingsgrens vallen dan al niet meer af — de badge "check WOZ-waarde"
-    verschijnt alleen als dat een keer niet is gelukt (zie eventuele opmerking bij het huis).
-    Vraagprijs komt uit de opmaak van je Funda-mail zelf en is daardoor iets kwetsbaarder dan de
-    rest — klopt een prijs een keer niet, meld dat dan even. "Verwijderen" opent een kant-en-klare
-    e-mail; gewoon versturen (niet aanpassen) en het huis is er de volgende run uit.
-  </p>
-  <p style="{_SMALL_STYLE}">
-    "Mogelijke huurprijsopslag" checkt automatisch op rijksmonument en rijksbeschermd
-    stads-/dorpsgezicht (officiële Rijksdienst-data, dat laatste alleen bij bouwjaar vóór 1965) en
-    nieuwbouwopslag (BAG-bouwjaar) — deze zijn betrouwbaar maar altijd met "mogelijk" gemarkeerd omdat
-    de exacte toepassing van de opslag (bijv. niet ook al een andere monumentenopslag) je zelf moet
-    checken. Gemeentelijk monument wordt ook gecheckt, maar op basis van een door een derde
-    gepubliceerde lijst uit 2021 — dus minder zeker, altijd verifiëren op
-    monumentenregister.rotterdam.nl. Provinciaal monument (ook 15%) wordt niet automatisch gecheckt
-    (geen bevraagbare open data beschikbaar, en komt in Rotterdam vrijwel nooit voor) — check dit zelf
-    als het voor jouw pand relevant lijkt. "geen gevonden" betekent dus niet dat er zeker geen opslag
-    mogelijk is, alleen dat de automatische checks niets vonden. De hoogste gevonden opslag (niet
-    gestapeld) telt mee in de "Winst p.p./mnd" en "Eigen inleg p.p."-berekening hieronder.
-  </p>
-  <p style="{_SMALL_STYLE}">
-    "Winst p.p./mnd" en "Eigen inleg p.p." gaan uit van een aanname-model met vaste aannames (BAR
-    7,6%, overdrachtsbelasting 8%, rente 5,8%, kosten koper €6.000, verbouwkosten €25.000, kale huur
-    €550/kamer) en een tweetraps-financiering: eerst een lening o.b.v. 80% van 87,5% van de koopsom,
-    daarna "opgehoogd" naar 80% van de taxatie ná vergunning (o.b.v. de verwachte huurinkomsten) zodra
-    die vergunning er is. "Eigen inleg p.p." is dus wat er ná die ophoging definitief zelf ingelegd
-    blijft, gedeeld door twee (bij twee investeerders) — een negatief bedrag betekent dat de lening na
-    ophoging alle kosten dekt. Puur een rekenmodel op basis van aannames, geen advies — check zelf de
-    actuele rente/voorwaarden voordat je hierop een bod uitbrengt.
-  </p>
+</table>
+</td></tr>
+</table>
 </body>
 </html>
 """
 
 
-def _item_regels(item: ListingState, today: date, scanner_email: str) -> list[str]:
-    dagen = _dagen_bekend(item, today)
-    extra = []
-    if item.woz_check_nodig:
-        extra.append("check WOZ-waarde")
-    oppervlakte_tekst = f"{item.primaire_oppervlakte} m²" if item.primaire_oppervlakte else "oppervlakte onbekend"
-    if item.bag_oppervlakte and item.bag_oppervlakte != item.primaire_oppervlakte:
-        oppervlakte_tekst += f" ({item.bag_oppervlakte} m² BAG, ter info)"
-    prijs_per_m2_tekst = f"{_euro(item.prijs_per_m2)}/m²" if item.prijs_per_m2 else "€/m² onbekend"
-    regels = [
-        f"- {item.weergavenaam} ({item.wijknaam or '-'}, {dagen} dagen bekend)",
-        f"    bekijk: {_advertentie_url(item)}",
-        f"    verwijderen: {_verwijder_mailto(scanner_email, item.object_id)}",
-        f"    {_euro(item.prijs)}, {oppervlakte_tekst}, {prijs_per_m2_tekst}",
-    ]
-    if item.aantal_kamers_mogelijk is not None:
-        regels.append(f"    kamers mogelijk: {item.aantal_kamers_mogelijk}")
-    if item.winst_pm_pp is not None and item.eigen_inleg_pp is not None:
-        regels.append(
-            f"    winst p.p./mnd: {_euro(item.winst_pm_pp)}, eigen inleg p.p.: {_euro(item.eigen_inleg_pp)}"
-        )
-    if extra:
-        regels.append(f"    nog te checken: {', '.join(extra)}")
-    if item.huurprijsopslag_signalen:
-        regels.append("    mogelijke huurprijsopslag:")
-        for signaal in item.huurprijsopslag_signalen:
-            regels.append(f"      - {signaal}")
-    if item.opmerking:
-        regels.append(f"    let op: {item.opmerking}")
-    return regels
-
-
-def _den_haag_item_regels(item: ListingState, today: date, scanner_email: str) -> list[str]:
-    dagen = _dagen_bekend(item, today)
-    oppervlakte_tekst = f"{item.primaire_oppervlakte} m²" if item.primaire_oppervlakte else "oppervlakte onbekend"
-    prijs_per_m2_tekst = f"{_euro(item.prijs_per_m2)}/m²" if item.prijs_per_m2 else "€/m² onbekend"
-    regels = [
-        f"- {item.weergavenaam} ({item.wijknaam or '-'}, {dagen} dagen bekend)",
-        f"    bekijk: {_advertentie_url(item)}",
-        f"    verwijderen: {_verwijder_mailto(scanner_email, item.object_id)}",
-        f"    {_euro(item.prijs)}, {oppervlakte_tekst}, {prijs_per_m2_tekst}",
-    ]
-    if item.aantal_kamers_mogelijk is not None:
-        regels.append(f"    max bewoners: {item.aantal_kamers_mogelijk}")
-    if item.winst_pm_pp is not None and item.eigen_inleg_pp is not None:
-        regels.append(
-            f"    winst p.p./mnd: {_euro(item.winst_pm_pp)}, eigen inleg p.p.: {_euro(item.eigen_inleg_pp)}"
-        )
-    if item.check_signalen:
-        regels.append("    aandachtspunten (zelf natrekken):")
-        for signaal in item.check_signalen:
-            regels.append(f"      - {signaal}")
-    if item.opmerking:
-        regels.append(f"    let op: {item.opmerking}")
-    return regels
-
-
-def build_text_report(result: RunResult, today: date, scanner_email: str) -> str:
-    nieuw_actief_ids = {item.object_id for item in result.nieuw_actief}
-    rotterdam_actief = [item for item in result.alle_actief if item.stad != "den_haag"]
-    den_haag_actief = [item for item in result.alle_actief if item.stad == "den_haag"]
-    lines = [f"Kamerverhuur-scanner Rotterdam & Den Haag — {today.strftime('%d-%m-%Y')}", ""]
-    lines.append(
-        f"Uit de bronnen gelezen: {result.move_gelezen} via Move.nl, {result.nvm_gelezen} via NVM-mails, "
-        f"{result.funda_gelezen} via Funda; "
-        f"{len(result.al_bekend)} al bekend, {len(nieuw_actief_ids)} echt nieuw."
-    )
+def build_text_report(result: RunResult, today: date, scanner_email: str = "") -> str:
+    nieuw = _nieuwe_kansen(result)
+    site = site_url()
+    lines = [f"Steenhub Kansen - dagoverzicht {today.strftime('%d-%m-%Y')}", ""]
+    lines.append(f"{len(nieuw)} nieuw vandaag, {len(result.alle_actief)} open in totaal, "
+                 f"{len(result.nieuw_afgevallen)} vandaag afgevallen.")
     lines.append("")
-
     if result.fouten:
-        lines.append("Let op: fouten tijdens dit run:")
-        for fout in result.fouten:
-            lines.append(f"- {fout}")
+        lines.append("Let op, er ging iets mis bij het lezen van de bronnen:")
+        lines.extend(f"- {f}" for f in result.fouten)
         lines.append("")
-
-    rotterdam_nieuw = [item for item in rotterdam_actief if item.object_id in nieuw_actief_ids]
-    lines.append(f"Rotterdam - nieuwe kansen vandaag ({len(rotterdam_nieuw)}):")
-    for item in rotterdam_nieuw:
-        lines.extend(_item_regels(item, today, scanner_email))
-    if not rotterdam_nieuw:
-        lines.append("  (geen)")
-
-    lines.append("")
-    lines.append(f"Rotterdam - openstaande kansen ({len(rotterdam_actief)}), gesorteerd op laagste eigen inleg p.p.:")
-    for item in rotterdam_actief:
-        lines.extend(_item_regels(item, today, scanner_email))
-    if not rotterdam_actief:
-        lines.append("  (geen)")
-
-    lines.append("")
-    lines.append(f"Den Haag - openstaande kansen ({len(den_haag_actief)}):")
-    for item in den_haag_actief:
-        lines.extend(_den_haag_item_regels(item, today, scanner_email))
-    if not den_haag_actief:
-        lines.append("  (geen)")
-
-    lines.append("")
-    lines.append(f"Handmatig verwijderd ({len(result.handmatig_verwijderd)}):")
-    for item in result.handmatig_verwijderd:
-        lines.append(f"- {item.weergavenaam}: {item.afvalreden} ({_advertentie_url(item)})")
-    if not result.handmatig_verwijderd:
-        lines.append("  (geen)")
-
-    lines.append("")
-    lines.append(f"Vandaag afgevallen op de checks ({len(result.nieuw_afgevallen)}):")
-    for item in result.nieuw_afgevallen:
-        lines.append(f"- {item.weergavenaam}: {item.afvalreden} ({_advertentie_url(item)})")
-    if not result.nieuw_afgevallen:
-        lines.append("  (geen)")
-
+    if nieuw:
+        lines.append("Nieuwe kansen (laagste eigen inleg p.p. bovenaan):")
+        for i in nieuw:
+            m2 = f"{i.primaire_oppervlakte} m²" if i.primaire_oppervlakte else "m² onbekend"
+            kamers = f", {i.aantal_kamers_mogelijk} kamers" if i.aantal_kamers_mogelijk is not None else ""
+            lines.append(f"- {i.weergavenaam} ({i.wijknaam or '-'}, {_stad(i)})")
+            lines.append(f"    {_euro(i.prijs)}, {m2}{kamers}")
+            if i.winst_pm_pp is not None:
+                lines.append(f"    winst p.p. {_euro(i.winst_pm_pp)}/mnd, eigen inleg p.p. {_euro(i.eigen_inleg_pp)}")
+            lines.append(f"    {woning_url(i)}")
+    else:
+        lines.append("Geen nieuwe kansen vandaag.")
     if result.nieuw_onbekend_adres:
         lines.append("")
-        lines.append(f"Kon niet automatisch verwerkt worden ({len(result.nieuw_onbekend_adres)}):")
-        for item in result.nieuw_onbekend_adres:
-            lines.append(f"- {item.url}: {item.afvalreden}")
-
+        lines.append("Zelf even bekijken (adres niet automatisch te herleiden):")
+        lines.extend(f"- {_advertentie_url(i)}" for i in result.nieuw_onbekend_adres)
+    lines.append("")
+    lines.append(f"Alle kansen: {site}")
     return "\n".join(lines)
