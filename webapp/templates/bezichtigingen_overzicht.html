@@ -15,7 +15,7 @@
     <table>
       <tr>
         <th>Kies</th><th>Status</th><th>Datum</th><th>Tijdstip</th><th>Naam</th><th>Kamer</th><th>Manier</th>
-        <th>Bel nummer</th><th>Email</th>
+        <th>Bel nummer</th><th>Email</th><th>Actie</th>
       </tr>
       {% for b in actief %}
       <tr>
@@ -34,6 +34,22 @@
         <td>{{ b.manier }}</td>
         <td>{{ b.bel_nummer }}</td>
         <td>{{ b.email }}</td>
+        <td style="white-space:nowrap">
+          {% if not b.reactie and b.token %}
+          <button class="btn btn-secondary btn-xs js-busy" type="submit" name="bezichtiging_id" value="{{ b.id }}"
+                  formaction="{{ url_for('bezichtiging_bevestig_reminder', pand_slug=huidig_pand.slug) }}"
+                  onclick="return confirm('Opnieuw vragen of het lukt (groene/rode knop)?')">
+            {% if b.reminder_op %}Reminder opnieuw sturen{% else %}Stuur reminder bevestiging{% endif %}</button>
+          {% if b.reminder_op %}
+          <div class="muted" style="font-size:.8rem;margin:.25rem 0">&#9993; Reminder verstuurd {{ b.reminder_op }}</div>
+          <button class="btn btn-xs js-busy" type="submit" name="bezichtiging_id" value="{{ b.id }}"
+                  style="background:#d73027;border-color:#d73027"
+                  formaction="{{ url_for('bezichtiging_afwijzen', pand_slug=huidig_pand.slug) }}"
+                  onclick="return confirm('Afwijzen? Diegene krijgt een mail dat de plek door het niet reageren is vervallen, en het tijdslot komt vrij.')">
+            Afwijzen</button>
+          {% endif %}
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
     </table>
@@ -103,7 +119,7 @@
       {% for b in afgezegd %}
       <tr style="color:#999">
         <td><input type="checkbox" name="rijnummers" value="{{ b.id }}" style="width:auto"></td>
-        <td>{{ b.reactie_op }}</td>
+        <td>{{ b.reactie_op }}{% if b.afgewezen_op %}<br><span style="font-size:.8rem">door jou afgewezen (geen reactie)</span>{% endif %}</td>
         <td style="text-decoration:line-through">{{ b.datum }}</td>
         <td style="text-decoration:line-through">{{ b.tijd_start }} - {{ b.tijd_eind }}</td>
         <td>{{ b.naam }}</td>

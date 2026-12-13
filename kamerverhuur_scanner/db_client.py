@@ -491,7 +491,48 @@ class DbClient:
         d["token"] = str(row["token"] or "")
         d["reactie"] = str(row["reactie"] or "")
         d["reactie_op"] = str(row["reactie_op"] or "")
+        d["reminder_op"] = str(row["reminder_op"] or "")
+        d["afgewezen_op"] = str(row["afgewezen_op"] or "")
         return d
+
+    def get_bezichtiging(self, rijnummer: int) -> dict | None:
+        conn = self._verbind()
+        try:
+            row = conn.execute(
+                "SELECT * FROM bezichtigingen WHERE id = ? AND pand_slug = ?", (rijnummer, self._slug)
+            ).fetchone()
+        finally:
+            conn.close()
+        return self._bezichtiging_dict(row) if row else None
+
+    def zet_reminder_verstuurd(self, rijnummer: int) -> None:
+        """Onthoudt wanneer de laatste bevestig-reminder naar deze aanmelder ging."""
+        conn = self._verbind()
+        try:
+            conn.execute(
+                "UPDATE bezichtigingen SET reminder_op = ? WHERE id = ? AND pand_slug = ?",
+                (nu_amsterdam().strftime("%d-%m-%Y %H:%M"), rijnummer, self._slug),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def wijs_bezichtiging_af(self, rijnummer: int) -> None:
+        """De verhuurder geeft het tijdslot vrij (geen reactie op de reminder):
+        zelfde effect als de rode knop (reactie 'afgezegd', zakt naar Afgezegd),
+        plus afgewezen_op, zodat een latere klik op de mailknoppen niets meer
+        verandert (zie zet_reactie_via_token)."""
+        nu = nu_amsterdam().strftime("%d-%m-%Y %H:%M")
+        conn = self._verbind()
+        try:
+            conn.execute(
+                "UPDATE bezichtigingen SET reactie = 'afgezegd', reactie_op = ?, afgewezen_op = ? "
+                "WHERE id = ? AND pand_slug = ?",
+                (nu, nu, rijnummer, self._slug),
+            )
+            conn.commit()
+        finally:
+            conn.close()
 
     def zet_reactie_via_token(self, token: str, reactie: str) -> dict | None:
         """Zet de reactie ('bevestigd'/'afgezegd') van een aanmelder op basis van
@@ -503,13 +544,13 @@ class DbClient:
             return None
         conn = self._verbind()
         try:
-            cur = conn.execute(
-                "UPDATE bezichtigingen SET reactie = ?, reactie_op = ? WHERE pand_slug = ? AND token = ?",
+            # Door de verhuurder afgewezen (tijdslot vrijgegeven): niets meer wijzigen.
+            conn.execute(
+                "UPDATE bezichtigingen SET reactie = ?, reactie_op = ? "
+                "WHERE pand_slug = ? AND token = ? AND afgewezen_op = ''",
                 (reactie, nu_amsterdam().strftime("%d-%m-%Y %H:%M"), self._slug, token),
             )
             conn.commit()
-            if cur.rowcount == 0:
-                return None
             row = conn.execute(
                 "SELECT * FROM bezichtigingen WHERE pand_slug = ? AND token = ?", (self._slug, token)
             ).fetchone()

@@ -122,8 +122,19 @@ class FakeSheetClient:
                 "manier": a["bezichtiging"], "bel_nummer": a["bel_nummer"], "bevestigd_op": "10-07-2026 12:00",
                 "token": a.get("token") or "", "reactie": a.get("reactie") or "",
                 "reactie_op": a.get("reactie_op") or "",
+                "reminder_op": a.get("reminder_op") or "", "afgewezen_op": a.get("afgewezen_op") or "",
             })
         return rijk
+
+    def get_bezichtiging(self, rijnummer):
+        return next((r for r in self.get_bezichtigingen_rijk() if r["id"] == rijnummer), None)
+
+    def zet_reminder_verstuurd(self, rijnummer):
+        self.bezichtigingen[rijnummer - 2][1]["reminder_op"] = "11-07-2026 09:00"
+
+    def wijs_bezichtiging_af(self, rijnummer):
+        a = self.bezichtigingen[rijnummer - 2][1]
+        a.update(reactie="afgezegd", reactie_op="12-07-2026 09:00", afgewezen_op="12-07-2026 09:00")
 
     def zet_reactie_via_token(self, token, reactie):
         if not token:
@@ -632,3 +643,56 @@ def test_kamer_aanbod_statuskeuze_in_optie(app_client):
     app_client.post("/pand/mahoniestraat/kamers/1/aanbod", data={"aanbod_status": "verhuurd", "omschrijving": "x"})
     opgeslagen = _fake_sheet_singleton["mahoniestraat"].laatste_update_aanbod
     assert opgeslagen["beschikbaar"] is False and opgeslagen["aanbod_verhuurd"] is True
+
+
+def _plan_bezichtiging(app_client, token="tok-1"):
+    import webapp.app as appmodule  # noqa: F401
+    sheet = _fake_sheet_singleton["mahoniestraat"]
+    sheet.add_bezichtiging("2026-12-17", {
+        "tijd_start": "13:45", "tijd_eind": "14:00", "kamer": "Attic", "naam": "Jan Jansen",
+        "email": "jan@example.com", "telefoon": "0612345678", "bezichtiging": "In person",
+        "bel_nummer": "",
+    }, token=token)
+    return sheet
+
+
+def test_bevestig_reminder_en_afwijzen(app_client, verstuurde_mails):
+    app_client.post("/login", data={"username": "beheerder", "password": "geheim123"})
+    app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
+    sheet = _plan_bezichtiging(app_client)
+
+    resp = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
+    assert b"Stuur reminder bevestiging" in resp.data
+    assert b"Afwijzen" not in resp.data  # pas na een reminder
+
+    app_client.post("/pand/mahoniestraat/aanmeldingen/bezichtigingen/bevestig-reminder",
+                    data={"bezichtiging_id": "2"})
+    assert len(verstuurde_mails) == 1
+    assert verstuurde_mails[0]["aan"] == "jan@example.com"
+    assert "/bezichtiging/tok-1/bevestigen" in verstuurde_mails[0]["tekst"]
+    resp = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
+    assert b"Reminder verstuurd 11-07-2026 09:00" in resp.data
+    assert b"Afwijzen" in resp.data
+
+    app_client.post("/pand/mahoniestraat/aanmeldingen/bezichtigingen/afwijzen",
+                    data={"bezichtiging_id": "2"})
+    assert len(verstuurde_mails) == 2
+    assert "cancelled" in verstuurde_mails[1]["onderwerp"]
+    assert sheet.get_bezichtiging(2)["reactie"] == "afgezegd"
+    resp = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
+    assert b"door jou afgewezen" in resp.data
+
+
+def test_geen_reminder_als_al_bevestigd(app_client, verstuurde_mails):
+    app_client.post("/login", data={"username": "beheerder", "password": "geheim123"})
+    app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
+    sheet = _plan_bezichtiging(app_client)
+    sheet.zet_reactie_via_token("tok-1", "bevestigd")
+    resp = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
+    assert b"Stuur reminder bevestiging" not in resp.data
+    app_client.post("/pand/mahoniestraat/aanmeldingen/bezichtigingen/bevestig-reminder",
+                    data={"bezichtiging_id": "2"})
+    app_client.post("/pand/mahoniestraat/aanmeldingen/bezichtigingen/afwijzen",
+                    data={"bezichtiging_id": "2"})
+    assert verstuurde_mails == []
+    assert sheet.get_bezichtiging(2)["reactie"] == "bevestigd"

@@ -170,7 +170,9 @@ CREATE TABLE IF NOT EXISTS bezichtigingen (
     bevestigd_op TEXT NOT NULL DEFAULT '',
     token TEXT,
     reactie TEXT NOT NULL DEFAULT '',
-    reactie_op TEXT NOT NULL DEFAULT ''
+    reactie_op TEXT NOT NULL DEFAULT '',
+    reminder_op TEXT NOT NULL DEFAULT '',
+    afgewezen_op TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_bezichtigingen_pand ON bezichtigingen(pand_slug, id);
 
@@ -222,6 +224,8 @@ _EXTRA_KOLOMMEN = {
         ("token", "TEXT"),
         ("reactie", "TEXT NOT NULL DEFAULT ''"),
         ("reactie_op", "TEXT NOT NULL DEFAULT ''"),
+        ("reminder_op", "TEXT NOT NULL DEFAULT ''"),
+        ("afgewezen_op", "TEXT NOT NULL DEFAULT ''"),
     ],
 }
 

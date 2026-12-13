@@ -2877,6 +2877,8 @@ def create_app(config: Config | None = None) -> Flask:
             bez = None
         if bez is None:
             return render_template("bezichtiging_reactie.html", pand=g.pand, onbekend=True), 404
+        if bez.get("afgewezen_op"):
+            return render_template("bezichtiging_reactie.html", pand=g.pand, bez=bez, vrijgegeven=True)
         return render_template(
             "bezichtiging_reactie.html", pand=g.pand, bez=bez, token=token,
             bevestigd=(reactie == bezichtiging.REACTIE_BEVESTIGD),
@@ -2955,6 +2957,75 @@ def create_app(config: Config | None = None) -> Flask:
         if mislukt:
             flash("Mislukt voor: " + ", ".join(mislukt) + " - controleer het e-mailadres.")
         return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+
+    def _bezichtiging_uit_form(sheet):
+        try:
+            bez = sheet.get_bezichtiging(int(request.form.get("bezichtiging_id", "")))
+        except ValueError:
+            bez = None
+        if bez is None:
+            flash("Bezichtiging niet gevonden - ververs de pagina en probeer opnieuw.")
+        return bez
+
+    @app.route("/pand/<pand_slug>/aanmeldingen/bezichtigingen/bevestig-reminder", methods=["POST"])
+    @login_required
+    def bezichtiging_bevestig_reminder(pand_slug: str):
+        """Eén aanmelder die nog niet reageerde opnieuw vragen of hij komt
+        (groene/rode knop, zelfde token). Het tijdstip wordt onthouden en op het
+        overzicht getoond; daarna verschijnt daar de knop Afwijzen."""
+        sheet = SheetClient(config, g.pand)
+        terug = redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        bez = _bezichtiging_uit_form(sheet)
+        if bez is None:
+            return terug
+        if bez["reactie"] or not bez["token"]:
+            flash(f"{bez['naam']} heeft al gereageerd of heeft geen knoppen-link - geen reminder verstuurd.")
+            return terug
+        try:
+            datum = date.fromisoformat(bez["datum"])
+        except ValueError:
+            flash("Ongeldige datum bij deze bezichtiging.")
+            return terug
+
+        def link(actie):
+            return url_for("bezichtiging_reactie", pand_slug=pand_slug, token=bez["token"],
+                           actie=actie, _external=True)
+
+        mail = bezichtiging.bouw_bevestig_reminder(g.pand, bez, datum, link("bevestigen"), link("afzeggen"))
+        kopie = _ontvangers(g.pand.slug, "bezichtigingen", config.email_bcc_beheerder or config.email_bcc)
+        try:
+            verstuur_email(config, bez["email"], mail["onderwerp"], mail["tekst"], bcc=kopie, html=mail["html"])
+        except MailError:
+            app.logger.exception("Bevestig-reminder bezichtiging mislukt (id %s).", bez["id"])
+            flash(f"Reminder naar {bez['naam']} mislukt - controleer het e-mailadres.")
+            return terug
+        sheet.zet_reminder_verstuurd(bez["id"])
+        flash(f"Reminder met bevestigknoppen verstuurd naar {bez['naam']}.")
+        return terug
+
+    @app.route("/pand/<pand_slug>/aanmeldingen/bezichtigingen/afwijzen", methods=["POST"])
+    @login_required
+    def bezichtiging_afwijzen(pand_slug: str):
+        """Geen reactie op de reminder: tijdslot vrijgeven. Zelfde effect als de
+        rode knop (naar Afgezegd), plus een mail dat de plek vervallen is."""
+        sheet = SheetClient(config, g.pand)
+        terug = redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        bez = _bezichtiging_uit_form(sheet)
+        if bez is None:
+            return terug
+        if bez["reactie"]:
+            flash(f"{bez['naam']} heeft inmiddels zelf gereageerd - niet afgewezen.")
+            return terug
+        sheet.wijs_bezichtiging_af(bez["id"])
+        try:
+            mail = bezichtiging.bouw_afwijsmail(g.pand, bez, date.fromisoformat(bez["datum"]))
+            kopie = _ontvangers(g.pand.slug, "bezichtigingen", config.email_bcc_beheerder or config.email_bcc)
+            verstuur_email(config, bez["email"], mail["onderwerp"], mail["tekst"], bcc=kopie)
+            flash(f"{bez['naam']} afgewezen en gemaild dat de plek vervallen is. Het tijdslot is weer vrij.")
+        except (ValueError, MailError):
+            app.logger.exception("Afwijsmail bezichtiging mislukt (id %s).", bez["id"])
+            flash(f"{bez['naam']} staat op Afgezegd, maar de mail is niet verstuurd - controleer het e-mailadres.")
+        return terug
 
     # --- Documenten opvragen bij de gekozen kandidaat (na de bezichtiging) ---
 

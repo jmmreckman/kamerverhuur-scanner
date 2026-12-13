@@ -519,3 +519,18 @@ def test_panden_volgorde_blijft(tmp_path):
     for slug in ["een", "twee", "drie"]:
         db.zet_pand(cfg, slug, {"naam": slug, "google_sheet_id": "s", "bunq_rekening_iban": "NL00"})
     assert [p.slug for p in db.laad_panden(cfg)] == ["een", "twee", "drie"]
+
+
+def test_bezichtiging_reminder_en_afwijzen(client):
+    c, _ = client
+    c.add_bezichtiging("2026-08-10", _afspraak("Kees"), token="kees-token")
+    bid = c.get_bezichtigingen_rijk()[0]["id"]
+    assert c.get_bezichtiging(bid)["reminder_op"] == ""
+    c.zet_reminder_verstuurd(bid)
+    assert c.get_bezichtiging(bid)["reminder_op"]
+    c.wijs_bezichtiging_af(bid)
+    b = c.get_bezichtiging(bid)
+    assert b["reactie"] == "afgezegd" and b["afgewezen_op"]
+    # na afwijzen verandert een klik op de mailknop niets meer
+    na = c.zet_reactie_via_token("kees-token", "bevestigd")
+    assert na["reactie"] == "afgezegd" and na["afgewezen_op"]

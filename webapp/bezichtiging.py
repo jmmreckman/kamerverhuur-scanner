@@ -272,6 +272,78 @@ def _herinneringsmail_html(
     )
 
 
+def _manier_rijk(pand: Pand, afspraak: dict) -> str:
+    if afspraak.get("manier") == "Video call":
+        return f"a video call - we'll call you at {afspraak.get('bel_nummer', '')}"
+    return f"an in-person viewing at {volledig_adres(pand)}"
+
+
+def bouw_bevestig_reminder(
+    pand: Pand, afspraak: dict, datum: date, bevestig_url: str, afzeg_url: str,
+) -> dict[str, str]:
+    """Reminder voor wie nog niet op de bevestigingsmail reageerde: opnieuw de
+    groene en rode knop (zelfde token), met de vraag even te laten weten of het
+    lukt. Verwacht een rijke afspraak-dict (get_bezichtigingen_rijk)."""
+    from markupsafe import escape
+
+    manier = _manier_rijk(pand, afspraak)
+    datum_str = datum.strftime("%d-%m-%Y")
+    tijd = f"{afspraak['tijd_start']} - {afspraak['tijd_eind']}"
+    onderwerp = f"Please confirm: your viewing on {datum_str} for {pand.naam}, {afspraak['kamer']}"
+    tekst = (
+        f"Dear {afspraak['naam']},\n\n"
+        f"We haven't heard from you yet about your viewing for the room at {pand.naam} "
+        f"({afspraak['kamer']}):\n\n"
+        f"Date: {datum_str}\nTime: {tijd}\nHow: {manier}\n\n"
+        "Could you please let us know whether you can make it? If we don't hear from you, "
+        "we may give your slot to someone else.\n\n"
+        f"  YES, I confirm and will attend: {bevestig_url}\n"
+        f"  NO, I'm no longer interested: {afzeg_url}\n\n"
+        "Kind regards,\nSteenhub"
+    )
+    knop = (
+        "display:inline-block;padding:14px 26px;margin:6px 0;border-radius:8px;"
+        "font-weight:700;font-size:16px;text-decoration:none;color:#ffffff;"
+    )
+    html = (
+        '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1a1a1a;'
+        'max-width:520px;margin:0 auto;line-height:1.5">'
+        f"<p>Dear {escape(afspraak['naam'])},</p>"
+        "<p>We haven't heard from you yet about your viewing for the room at "
+        f"<strong>{escape(pand.naam)}</strong> (<strong>{escape(afspraak['kamer'])}</strong>):</p>"
+        '<table style="border-collapse:collapse;margin:0 0 20px">'
+        f'<tr><td style="padding:2px 10px 2px 0;color:#666">Date</td><td><strong>{datum_str}</strong></td></tr>'
+        f'<tr><td style="padding:2px 10px 2px 0;color:#666">Time</td><td><strong>{escape(tijd)}</strong></td></tr>'
+        f'<tr><td style="padding:2px 10px 2px 0;color:#666">How</td><td>{escape(manier)}</td></tr>'
+        "</table>"
+        '<p style="margin:0 0 10px;font-weight:700">Can you make it? Please let us know with one click:</p>'
+        f'<p style="margin:0 0 6px"><a href="{bevestig_url}" '
+        f'style="{knop}background:#1a9850">&#10003;&nbsp; Yes, I confirm and will attend</a></p>'
+        f'<p style="margin:0 0 18px"><a href="{afzeg_url}" '
+        f'style="{knop}background:#d73027">&#10007;&nbsp; No, I\'m no longer interested</a></p>'
+        '<p style="color:#666;font-size:13px">If we don\'t hear from you, we may give your slot '
+        "to someone else.</p>"
+        "<p>Kind regards,<br>Steenhub</p>"
+        "</div>"
+    )
+    return {"onderwerp": onderwerp, "tekst": tekst, "html": html}
+
+
+def bouw_afwijsmail(pand: Pand, afspraak: dict, datum: date) -> dict[str, str]:
+    """Na geen reactie op de reminder: het tijdslot is vrijgegeven."""
+    datum_str = datum.strftime("%d-%m-%Y")
+    onderwerp = f"Your viewing on {datum_str} for {pand.naam} has been cancelled"
+    tekst = (
+        f"Dear {afspraak['naam']},\n\n"
+        f"Since we didn't receive a confirmation from you, we have cancelled your viewing for "
+        f"the room at {pand.naam} ({afspraak['kamer']}) on {datum_str} at "
+        f"{afspraak['tijd_start']}, and given the slot to someone else.\n\n"
+        "Thank you for your interest, and good luck with your search.\n\n"
+        "Kind regards,\nSteenhub"
+    )
+    return {"onderwerp": onderwerp, "tekst": tekst}
+
+
 def bouw_huurders_inlichten_mail(datum: date, tijd_vanaf: str, tijd_tot: str) -> dict[str, str]:
     """De (Engelstalige) mail naar de huidige huurders om ze op de hoogte te
     stellen van een ingeplande bezichtiging - ze hoeven zelf niets te doen,

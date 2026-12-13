@@ -6,6 +6,11 @@
   <h1 style="font-size:1.3rem">Link no longer valid</h1>
   <p class="muted">This viewing link is not valid (anymore). The viewing may have been cancelled or removed.
      If you think this is a mistake, just reply to our email and we'll help you out.</p>
+  {% elif vrijgegeven %}
+  <h1 style="font-size:1.3rem">This viewing has been cancelled</h1>
+  <p>Because we didn't receive a confirmation in time, your viewing slot for the room at
+     <strong>{{ pand.naam }}</strong> ({{ bez.kamer }}) has been given to someone else.</p>
+  <p class="muted">Still interested? Just reply to our email and we'll see what we can do.</p>
   {% elif bevestigd %}
   <div style="font-size:2.4rem;line-height:1">&#9989;</div>
   <h1 style="font-size:1.3rem;color:#1a7a3c">Thanks{% if bez.naam %}, {{ bez.naam }}{% endif %}! See you there.</h1>
