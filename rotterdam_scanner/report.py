@@ -103,7 +103,7 @@ def _knop(href: str, tekst: str, primair: bool = True) -> str:
         else f"background:{_SURFACE};color:{_PRIMARY};border:1px solid {_BORDER};"
     )
     return (
-        f'<a href="{escape(href)}" style="display:inline-block;{stijl}padding:10px 18px;'
+        f'<a href="{escape(href)}" style="display:inline-block;{stijl}padding:10px 14px;'
         f'border-radius:10px;font-size:14px;font-weight:600;text-decoration:none;margin:0 6px 6px 0">'
         f"{tekst}</a>"
     )
@@ -111,8 +111,8 @@ def _knop(href: str, tekst: str, primair: bool = True) -> str:
 
 def _cijfer(label: str, waarde: str, kleur: str = _TEXT) -> str:
     return (
-        f'<td style="padding:8px 10px 8px 0;vertical-align:top;width:33%">'
-        f'<div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:{_MUTED}">{label}</div>'
+        f'<td style="padding:6px 8px 6px 0;vertical-align:top;width:50%">'
+        f'<div style="font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:{_MUTED}">{label}</div>'
         f'<div style="font-size:15px;font-weight:700;color:{kleur};margin-top:2px">{waarde}</div></td>'
     )
 
@@ -156,18 +156,19 @@ def _kaart(item: ListingState, today: date) -> str:
     return f"""
 <tr><td style="padding:0 0 14px 0">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_SURFACE};border:1px solid {_BORDER};border-radius:16px">
-    <tr><td style="padding:18px 20px">
-      <a href="{escape(link)}" style="font-size:17px;font-weight:700;color:{_TEXT};text-decoration:none">{escape(item.weergavenaam)}</a>
+    <tr><td style="padding:14px 14px">
+      <a href="{escape(link)}" style="font-size:16px;font-weight:700;color:{_TEXT};text-decoration:none;word-break:break-word">{escape(item.weergavenaam)}</a>
       <div style="font-size:13px;color:{_MUTED};margin-top:3px">{wijk}{_stad(item)}</div>
       <div style="font-size:22px;font-weight:800;color:{_PRIMARY};margin-top:10px">{_euro(item.prijs)}</div>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px">
-        <tr>{_cijfer("Oppervlakte", m2)}{_cijfer(kamers_label, kamers)}{_cijfer("Prijs/m²", per_m2)}</tr>
-        <tr>{_cijfer("Winst p.p.", winst, _OK if item.winst_pm_pp and item.winst_pm_pp > 0 else _TEXT)}{_cijfer("Eigen inleg p.p.", inleg, inleg_kleur)}<td></td></tr>
+        <tr>{_cijfer("Oppervlakte", m2)}{_cijfer(kamers_label, kamers)}</tr>
+        <tr>{_cijfer("Prijs/m²", per_m2)}{_cijfer("Winst p.p.", winst, _OK if item.winst_pm_pp and item.winst_pm_pp > 0 else _TEXT)}</tr>
+        <tr>{_cijfer("Eigen inleg p.p.", inleg, inleg_kleur)}<td></td></tr>
       </table>
       {('<div style="margin-top:8px">' + ''.join(pillen) + '</div>') if pillen else ''}
       {opmerking}
       <div style="margin-top:12px">
-        {_knop(link, "Bekijk op Steenhub Kansen &rarr;")}{_knop(_advertentie_url(item), "Advertentie", primair=False)}
+        {_knop(link, "Bekijk woning &rarr;")}{_knop(_advertentie_url(item), "Advertentie", primair=False)}
       </div>
     </td></tr>
   </table>
@@ -176,10 +177,10 @@ def _kaart(item: ListingState, today: date) -> str:
 
 def _tegel(waarde: int, label: str, kleur: str) -> str:
     return (
-        f'<td width="33%" style="padding:0 4px;text-align:center">'
-        f'<div style="background:{_SURFACE};border:1px solid {_BORDER};border-radius:14px;padding:12px 6px">'
-        f'<div style="font-size:24px;font-weight:800;color:{kleur}">{waarde}</div>'
-        f'<div style="font-size:12px;color:{_MUTED};margin-top:2px">{label}</div></div></td>'
+        f'<td width="33%" style="padding:0 3px;text-align:center">'
+        f'<div style="background:{_SURFACE};border:1px solid {_BORDER};border-radius:12px;padding:10px 2px">'
+        f'<div style="font-size:20px;font-weight:800;color:{kleur}">{waarde}</div>'
+        f'<div style="font-size:11px;color:{_MUTED};margin-top:2px">{label}</div></div></td>'
     )
 
 
@@ -229,7 +230,7 @@ def build_html_report(result: RunResult, today: date, scanner_email: str = "", e
 <body style="margin:0;padding:0;background:{_BG};font-family:{_FONT};color:{_TEXT}">
 <div style="display:none;max-height:0;overflow:hidden">{len(nieuw)} nieuwe {'kans' if len(nieuw) == 1 else 'kansen'} vandaag &middot; {len(result.alle_actief)} open</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_BG}">
-<tr><td align="center" style="padding:24px 12px">
+<tr><td align="center" style="padding:16px 6px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
 
   <tr><td style="padding:0 0 18px 0">
@@ -244,7 +245,7 @@ def build_html_report(result: RunResult, today: date, scanner_email: str = "", e
 
   <tr><td style="padding:0 0 16px 0">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-      {_tegel(len(nieuw), "nieuw vandaag", _PRIMARY)}{_tegel(len(result.alle_actief), "open in totaal", _TEXT)}{_tegel(len(result.nieuw_afgevallen), "vandaag afgevallen", _MUTED)}
+      {_tegel(len(nieuw), "nieuw", _PRIMARY)}{_tegel(len(result.alle_actief), "open", _TEXT)}{_tegel(len(result.nieuw_afgevallen), "afgevallen", _MUTED)}
     </tr></table>
   </td></tr>
 
