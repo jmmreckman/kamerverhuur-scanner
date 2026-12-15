@@ -92,11 +92,6 @@
 
 {{ tegels(resultaten, problemen) }}
 
-{% if cache["niet_gekoppelde_betalingen"] %}
-<div class="card">
-  <p class="muted">{{ cache["niet_gekoppelde_betalingen"] }} inkomende betaling(en) konden niet gekoppeld worden - zie de betalingenpagina.</p>
-</div>
-{% endif %}
 
 {% if problemen %}
 <div class="card">
