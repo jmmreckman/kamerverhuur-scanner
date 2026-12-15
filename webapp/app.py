@@ -1143,12 +1143,6 @@ def create_app(config: Config | None = None) -> Flask:
     @login_required
     def dashboard(pand_slug: str):
         cache = state.load(pand_slug, config.state_dir)
-        totalen = None
-        if cache:
-            totalen = {
-                "verwacht": sum(Decimal(r["verwacht_bedrag"]) for r in cache["resultaten"]),
-                "ontvangen": sum(Decimal(r["ontvangen_bedrag"]) for r in cache["resultaten"]),
-            }
         sheet = SheetClient(config, g.pand)
         kamer_statussen = [
             (kamer, bereken_aanzeg_status(kamer.contract_einddatum))
@@ -1181,9 +1175,8 @@ def create_app(config: Config | None = None) -> Flask:
             (kamer, status) for kamer, status in niet_afgehandeld if status.moet_nu_aanzeggen or status.venster_verstreken
         ]
         return render_template(
-            "dashboard.html", cache=cache, totalen=totalen,
+            "dashboard.html", cache=cache,
             aanzeg_waarschuwingen=aanzeg_waarschuwingen, aflopende_contracten=aflopende_contracten,
-            winst_laatste=_laatste_winst(pand_slug),
         )
 
     @app.route("/pand/<pand_slug>/sleutels")

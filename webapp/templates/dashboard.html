@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon_check, icon_alert, icon_clock, icon_euro, icon_contracten, icon_inbox, icon_sleutel %}
+{% from "_icons.html" import icon_check, icon_alert, icon_clock, icon_contracten, icon_inbox, icon_sleutel %}
 {% block title %}Dashboard - {{ huidig_pand.naam }}{% endblock %}
 
 {% macro overige_tegels() %}
@@ -29,11 +29,11 @@
       <div class="stat-label">het hele huishouden</div>
     </div>
   </a>
-  <a class="stat-card" href="{{ url_for('winstberekening', pand_slug=huidig_pand.slug) }}">
-    <div class="stat-icon {{ 'ok' if winst_laatste is none or winst_laatste >= 0 else 'bad' }}">{{ icon_euro() }}</div>
+  <a class="stat-card" href="{{ url_for('contracten_overzicht', pand_slug=huidig_pand.slug) }}">
+    <div class="stat-icon">{{ icon_contracten() }}</div>
     <div>
-      <div class="stat-value">{{ winst_laatste|eur if winst_laatste is not none else 'Bereken' }}</div>
-      <div class="stat-label">winstberekening</div>
+      <div class="stat-value">Contracten</div>
+      <div class="stat-label">huurcontracten opstellen en tekenen</div>
     </div>
   </a>
   <a class="stat-card" href="{{ url_for('huuropzegging_doorgeven', pand_slug=huidig_pand.slug) }}">
@@ -102,13 +102,6 @@
     <div>
       <div class="stat-value">{{ resultaten|length - problemen|length }} / {{ resultaten|length }}</div>
       <div class="stat-label">huurpenningen ontvangen</div>
-    </div>
-  </a>
-  <a class="stat-card" href="{{ url_for('betalingen', pand_slug=huidig_pand.slug) }}">
-    <div class="stat-icon">{{ icon_euro() }}</div>
-    <div>
-      <div class="stat-value">{{ totalen.ontvangen|eur }}</div>
-      <div class="stat-label">van {{ totalen.verwacht|eur }} ontvangen</div>
     </div>
   </a>
   {{ overige_tegels() }}

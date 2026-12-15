@@ -99,19 +99,12 @@ def test_winstberekening_legt_snapshot_vast(opzet):
     assert len(geschiedenis) == 1
 
 
-def test_dashboard_toont_bereken_zonder_snapshot(opzet):
-    client, _config = opzet
-    resp = client.get("/pand/mahoniestraat/")
-    assert "Bereken" in resp.get_data(as_text=True)
-
-
-def test_dashboard_toont_laatste_winst_na_bezoek_winstpagina(opzet):
+def test_dashboard_heeft_geen_winsttegel_meer(opzet):
+    # Op verzoek weggehaald van het pand-dashboard; winst staat nog in het menu.
     client, _config = opzet
     client.get("/pand/mahoniestraat/winst")  # legt een snapshot vast
-    resp = client.get("/pand/mahoniestraat/")
-    body = resp.get_data(as_text=True)
-    assert "winstberekening" in body.lower()
-    assert "Bereken" not in body
+    body = client.get("/pand/mahoniestraat/").get_data(as_text=True)
+    assert 'stat-label">winstberekening' not in body
 
 
 def test_winst_overzicht_combineert_meerdere_panden(opzet):
