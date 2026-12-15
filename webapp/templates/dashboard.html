@@ -3,12 +3,11 @@
 {% block title %}Dashboard - {{ huidig_pand.naam }}{% endblock %}
 
 {% macro tegel(url, onderwerp, titel, status, icoon, signaal="") %}
-  <a class="pt pt-{{ onderwerp }} {{ ('pt-' ~ signaal) if signaal }}" href="{{ url }}">
-    <span class="pt-icoon">{{ icoon }}</span>
-    <span class="pt-tekst">
-      <span class="pt-titel">{{ titel }}</span>
-      {% if status %}<span class="pt-status">{{ status }}</span>{% endif %}
-    </span>
+  <a class="card kamer-tile pand-getint onderwerp-tegel {{ ('tegel-' ~ signaal) if signaal }}" href="{{ url }}"
+     style="--tegel-kleur: var(--c-{{ onderwerp }})">
+    <div class="stat-icon" style="margin-bottom:0.6rem">{{ icoon }}</div>
+    <h2>{{ titel }}</h2>
+    {% if status %}<p class="tegel-status">{{ status }}</p>{% endif %}
   </a>
 {% endmacro %}
 
@@ -21,7 +20,12 @@
   {% else %}
     {% set kamer_status = (aflopende_contracten|length ~ " komen binnenkort vrij") if aflopende_contracten else "" %}
   {% endif %}
-  <div class="pand-tegels">
+  <div class="pand-acties">
+    <a href="{{ url_for('huishouden_mailen', pand_slug=p) }}">{{ icon_mail() }} Mail huishouden</a>
+    <a href="{{ url_for('huuropzegging_doorgeven', pand_slug=p) }}">{{ icon_clock() }} Opzegging</a>
+    <a href="{{ url_for('sleuteloverzicht', pand_slug=p) }}">{{ icon_sleutel() }} Sleutels</a>
+  </div>
+  <div class="grid tegel-lijst onderwerp-kleuren">
   {% if resultaten is not none %}
     {{ tegel(url_for('betalingen', pand_slug=p), "betalingen", "Betalingen",
              (resultaten|length - problemen|length) ~ "/" ~ resultaten|length ~ " ontvangen",
@@ -36,11 +40,6 @@
            "warn" if aflopende_contracten else "") }}
   {{ tegel(url_for('aanmeldingen_overzicht', pand_slug=p), "aanmeldingen", "Aanmeldingen", "", icon_inbox()) }}
   {{ tegel(url_for('verwarming_overzicht', pand_slug=p), "verwarming", "Verwarming", "", thermo_icoon()) }}
-  </div>
-  <div class="pand-acties">
-    <a href="{{ url_for('huishouden_mailen', pand_slug=p) }}">{{ icon_mail() }} Mail huishouden</a>
-    <a href="{{ url_for('huuropzegging_doorgeven', pand_slug=p) }}">{{ icon_clock() }} Opzegging</a>
-    <a href="{{ url_for('sleuteloverzicht', pand_slug=p) }}">{{ icon_sleutel() }} Sleutels</a>
   </div>
 {% endmacro %}
 

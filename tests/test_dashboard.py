@@ -178,9 +178,9 @@ def test_pandmenu_is_weg_en_tegels_tonen_status(app_client):
     assert 'class="nav-links"' not in body
     for titel in ("Huurders", "Kamers", "Betalingen", "Verwarming", "Contracten",
                   "Aanmeldingen"):
-        assert f'<span class="pt-titel">{titel}</span>' in body
+        assert f'<h2>{titel}</h2>' in body
     assert "Opzegging" in body and "Sleutels" in body and "Mail huishouden" in body
-    assert "pt-titel\">Documenten" not in body
+    assert "<h2>Documenten</h2>" not in body
     assert "getekend, niets open" not in body  # contracten: alleen status als er iets wacht
     assert "nog niet gecontroleerd" in body
 

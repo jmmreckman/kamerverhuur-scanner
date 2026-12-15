@@ -23,7 +23,7 @@
 </div>
 {{ am.stijl() }}
 
-<div class="grid" id="pand-grid">
+<div class="grid tegel-lijst" id="pand-grid">
   {% for pand in panden %}
   {% set tegelkleur = (pand.kleur|hexkleur) if current_user.kleurenherkenning else '' %}
   <a class="card kamer-tile pand-sleepbaar {{ 'pand-getint' if tegelkleur }}"
