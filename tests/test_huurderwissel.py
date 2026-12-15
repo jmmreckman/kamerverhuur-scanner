@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from kamerverhuur_scanner.config import Config
 from kamerverhuur_scanner.matcher import _matches_los, _matches_sterk, betaling_matcht_naam
-from kamerverhuur_scanner.models import Pand, Payment, Status, Tenant, VertrokkenHuurder
+from kamerverhuur_scanner.models import HistorieRegel, Pand, Payment, Status, Tenant, VertrokkenHuurder
 from kamerverhuur_scanner.runner import _pro_rata_tot_en_met, _verwacht_bedrag_voor_maand, run_check
 import kamerverhuur_scanner.runner as runner
 
@@ -123,3 +123,39 @@ def test_zonder_vertrokken_huurder_geen_extra_verwachting(monkeypatch, tmp_path)
     assert results[0].tenant.verwacht_bedrag == Decimal("1380.00")
     assert results[0].ontvangen_bedrag == Decimal("1380.00")
     assert len(unmatched) == 1  # de betaling van de oude huurder blijft dan los staan
+
+
+class FakeSheetWisselMetOudeInstap(FakeSheetWissel):
+    def get_geschiedenis(self, kamer):
+        # instapbetaling (huur + borg) van de VORIGE huurder, maanden eerder - mag
+        # niet tellen als "instap van de nieuwe huurder al voldaan"
+        return [HistorieRegel(maand="2026-03", kamer=kamer, huurder="Jan Jansen",
+                              verwacht_bedrag=Decimal("1620.00"), ontvangen_bedrag=Decimal("1620.00"),
+                              status=Status.BETAALD, betaaldatum=date(2026, 3, 1))]
+
+
+def test_instapbetaling_vorige_huurder_telt_niet_voor_nieuwe(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "SheetClient", FakeSheetWisselMetOudeInstap)
+    monkeypatch.setattr(runner, "BunqClient", FakeBunqWissel)
+    _t, results, _u = run_check(_config(tmp_path), _pand(), dry_run=True, vandaag=date(2026, 12, 15))
+    assert results[0].tenant.verwacht_bedrag == Decimal("1640.00")
+    assert results[0].status == Status.BETAALD
+
+
+class FakeSheetAchterhaaldeEinddatum(FakeSheetWissel):
+    def get_tenants(self):
+        # huidige huurder woont er al sinds september; de vorige had op papier nog
+        # een contract t/m 1 december - geen wissel in december
+        return [Tenant(row_index=7, naam="Piotr Wiśniewski", kamer="Ground floor", verwacht_bedrag=Decimal("620.00"),
+                       contract_startdatum="01-09-2026")]
+
+    def get_alle_vertrokken_huurders(self):
+        return [VertrokkenHuurder(kamer="Ground floor", naam="Jan Jansen", email=None, telefoonnummer=None,
+                                  contract_einddatum="01-12-2026", vertrokken_op=date(2026, 8, 20))]
+
+
+def test_achterhaalde_einddatum_vorige_huurder_geeft_geen_extra_verwachting(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "SheetClient", FakeSheetAchterhaaldeEinddatum)
+    monkeypatch.setattr(runner, "BunqClient", FakeBunqWissel)
+    _t, results, _u = run_check(_config(tmp_path), _pand(), dry_run=True, vandaag=date(2026, 12, 15))
+    assert results[0].tenant.verwacht_bedrag == Decimal("620.00")

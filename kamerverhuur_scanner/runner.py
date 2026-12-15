@@ -193,6 +193,12 @@ def _vertrekkers_in_maand(sheet, tenants: list[Tenant], maand_sleutel: tuple[int
         if (not t or v.kamer in gezien or not eind or (eind.year, eind.month) != maand_sleutel
                 or v.naam.strip() == (t.naam or "").strip()):
             continue
+        # Begon de huidige huurder al vóór deze maand, dan is het geen wissel in
+        # déze maand (de einddatum van de vorige was dan een achterhaald contract-
+        # einde, terwijl de kamer allang aan de nieuwe verhuurd is).
+        start_nieuw = _tenant_startdatum(t)
+        if start_nieuw and (start_nieuw.year, start_nieuw.month) < maand_sleutel:
+            continue
         gezien.add(v.kamer)
         maandhuur = v.verwacht_bedrag or t.verwacht_bedrag
         pseudo.append(Tenant(
@@ -228,7 +234,8 @@ def _instapbedrag(tenant: Tenant, start: date) -> Decimal:
 
 
 def _instapbetaling_al_ontvangen(
-    geschiedenis: list, voor_maand: str, instapbedrag: Decimal, tolerantie: Decimal
+    geschiedenis: list, voor_maand: str, instapbedrag: Decimal, tolerantie: Decimal,
+    vanaf_maand: str = "",
 ) -> bool:
     """True als er al een eerdere Historie-maand is (vóór `voor_maand`)
     waarin het volledige instapbedrag (pro-rata huur + borg) al ontvangen is
@@ -238,8 +245,11 @@ def _instapbetaling_al_ontvangen(
     webapp/ondertekenen.py: bouw_betaal_en_tekenmail). Zonder deze check zou
     de instapmaand zelf het instapbedrag nog een keer verwachten, terwijl dat
     - in de maand ervóór - al binnen is."""
+    # `vanaf_maand`: alleen de eigen vooruitbetaalmaand van déze huurder telt - de
+    # Historie is per kamer, dus anders telde de instapbetaling van een vórige
+    # huurder (maanden eerder) ook, en werd voor de nieuwe niets meer verwacht.
     return any(
-        regel.maand < voor_maand and regel.ontvangen_bedrag >= instapbedrag - tolerantie
+        vanaf_maand <= regel.maand < voor_maand and regel.ontvangen_bedrag >= instapbedrag - tolerantie
         for regel in geschiedenis
     )
 
@@ -347,6 +357,7 @@ def run_check(
             instapbetaling_al_ontvangen = _instapbetaling_al_ontvangen(
                 geschiedenis_per_kamer[t.kamer], huidige_maand_string,
                 _instapbedrag(t, start), config.bedrag_tolerantie,
+                vanaf_maand=_maand_sleutel_naar_string(_vorige_maand(start.year, start.month)),
             )
         tenants_voor_match.append(dataclasses.replace(
             t, verwacht_bedrag=_verwacht_bedrag_voor_maand(t, huidige_maand_sleutel, instapbetaling_al_ontvangen)
