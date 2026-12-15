@@ -430,6 +430,10 @@ def test_onverzonden_ronde_krijgt_later_toegevoegde_verhuurder_erbij(tmp_path):
     daarna = ondertekenen.start_ondertekenronde(pand2, "testpand", "c.html", meta, ["beheerder@example.com"], str(tmp_path))
     assert [o["naam"] for o in daarna["ondertekenaars"] if o["rol"] == "verhuurder"] == ["Joost Hendriks", "Bram Dekker"]
     assert next(o["token"] for o in daarna["ondertekenaars"] if o["rol"] == "huurder") == token_huurder
+    # de link van de toegevoegde verhuurder moet ook echt werken (token in de index)
+    token_bram = next(o["token"] for o in daarna["ondertekenaars"] if o["naam"] == "Bram Dekker")
+    gevonden = ondertekenen.zoek_via_token(token_bram, str(tmp_path))
+    assert gevonden is not None and gevonden[2]["naam"] == "Bram Dekker"
 
 
 def test_verhuurder_regel_met_email_wordt_gesplitst():

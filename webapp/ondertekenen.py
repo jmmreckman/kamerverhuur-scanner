@@ -151,6 +151,7 @@ def start_ondertekenronde(
             if nieuw:
                 bestaand["ondertekenaars"].extend(nieuw)
                 _schrijf_ronde(pand_slug, bestandsnaam, state_dir, bestaand)
+                _registreer_tokens(state_dir, pand_slug, bestandsnaam, nieuw)
         return bestaand
 
     ondertekenaars = [
@@ -171,12 +172,16 @@ def start_ondertekenronde(
     }
     _schrijf_ronde(pand_slug, bestandsnaam, state_dir, ronde)
 
+    _registreer_tokens(state_dir, pand_slug, bestandsnaam, ondertekenaars)
+    return ronde
+
+
+def _registreer_tokens(state_dir: str, pand_slug: str, bestandsnaam: str, ondertekenaars: list[dict]) -> None:
+    """Zet de tokens in de index, zodat /tekenen/<token> ze terugvindt."""
     index = _lees_index(state_dir)
     for ondertekenaar in ondertekenaars:
         index[ondertekenaar["token"]] = {"pand_slug": pand_slug, "bestandsnaam": bestandsnaam}
     _schrijf_index(state_dir, index)
-
-    return ronde
 
 
 def markeer_verzonden(pand_slug: str, bestandsnaam: str, state_dir: str = ".") -> dict:
