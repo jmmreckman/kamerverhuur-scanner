@@ -35,7 +35,7 @@ from kamerverhuur_scanner.lokale_media import LokaleMediaClient
 from kamerverhuur_scanner.mailer import MailError, verstuur_email
 from kamerverhuur_scanner.matcher import betaling_matcht_naam
 from kamerverhuur_scanner.models import Status, Tenant
-from kamerverhuur_scanner.properties import find_pand
+from kamerverhuur_scanner.properties import find_pand, splits_verhuurder_regel
 from kamerverhuur_scanner.runner import (
     backfill_geschiedenis,
     bereken_winstoverzicht,
@@ -870,15 +870,11 @@ def create_app(config: Config | None = None) -> Flask:
             regel = regel.strip()
             if not regel:
                 continue
-            if "|" in regel:
-                naam, adres = regel.split("|", 1)
-            elif "," in regel:
-                # bv. "Joost Hendriks, Testplantsoen 33 1234AB Haarlem" -
-                # naam en adres los van elkaar op de eerste komma splitsen.
-                naam, adres = regel.split(",", 1)
-            else:
-                naam, adres = regel, ""
-            verhuurders.append({"naam": naam.strip(), "adres": adres.strip()})
+            # "Naam | Adres | e-mail" of "Naam, Adres" (adres en e-mail optioneel)
+            v = splits_verhuurder_regel(regel)
+            if not v["email"]:
+                del v["email"]  # zonder adres: opslag ongewijzigd t.o.v. vroeger
+            verhuurders.append(v)
         return {
             "naam": form.get("naam", "").strip(),
             "google_sheet_id": sheet_id_uit_invoer(form.get("google_sheet_id", "")),
@@ -4518,6 +4514,11 @@ def create_app(config: Config | None = None) -> Flask:
             g.pand, pand_slug, bestandsnaam, metadata, verhuurder_emails, config.state_dir
         )
         huurder = next(o for o in ronde["ondertekenaars"] if o["rol"] == "huurder")
+        zonder_adres = ondertekenen.verhuurders_zonder_adres(g.pand, verhuurder_emails)
+        if zonder_adres and request.method == "GET":
+            flash("Geen e-mailadres bekend voor verhuurder " + ", ".join(zonder_adres)
+                  + ": die krijgt geen tekenverzoek. Vul het adres in bij Panden beheren "
+                  "(Verhuurder(s): \"Naam | Adres | e-mail\") en open dit scherm opnieuw.")
 
         if request.method == "POST":
             if request.form.get("schrijf_terug_naar_sheet") == "on":

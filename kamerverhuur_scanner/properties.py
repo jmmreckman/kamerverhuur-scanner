@@ -87,18 +87,25 @@ def _parse_verhuurders(waarde) -> list[Verhuurder]:
         if isinstance(regel, dict):
             naam = str(regel.get("naam", "")).strip()
             adres = str(regel.get("adres", "")).strip()
+            email = str(regel.get("email", "") or "").strip()
             if naam:
-                verhuurders.append(Verhuurder(naam=naam, adres=adres))
+                verhuurders.append(Verhuurder(naam=naam, adres=adres, email=email))
             continue
         tekst = str(regel).strip()
         if not tekst:
             continue
-        if "|" in tekst:
-            naam, adres = tekst.split("|", 1)
-            verhuurders.append(Verhuurder(naam=naam.strip(), adres=adres.strip()))
-        else:
-            verhuurders.append(Verhuurder(naam=tekst, adres=""))
+        verhuurders.append(Verhuurder(**splits_verhuurder_regel(tekst)))
     return verhuurders
+
+
+def splits_verhuurder_regel(tekst: str) -> dict:
+    """"Naam | Adres | e-mail" (adres en e-mail optioneel, ook "Naam, Adres").
+    Een deel met een @ is het e-mailadres, ongeacht de plek."""
+    delen = [d.strip() for d in tekst.split("|")] if "|" in tekst else (
+        [d.strip() for d in tekst.split(",", 1)] if "," in tekst else [tekst.strip()])
+    email = next((d for d in delen[1:] if "@" in d and " " not in d), "")
+    rest = [d for d in delen[1:] if d and d != email]
+    return {"naam": delen[0], "adres": " | ".join(rest), "email": email}
 
 
 def pand_uit_dict(item: dict) -> Pand:

@@ -113,6 +113,9 @@ class Verhuurder:
     """Eén verhuurder/eigenaar zoals genoemd in het huurcontract."""
     naam: str
     adres: str = ""
+    # Mailadres voor het ondertekenverzoek. Leeg = oude koppeling op volgorde
+    # met EMAIL_BCC + extra_bcc van het pand (zie ondertekenen.start_ondertekenronde).
+    email: str = ""
 
 
 @dataclass(frozen=True)

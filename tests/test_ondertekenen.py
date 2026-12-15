@@ -392,3 +392,51 @@ def test_markeer_verzonden_zet_tijdstip(tmp_path):
     assert ondertekenen.lees_ondertekenronde(
         "mahoniestraat", "contract.html", str(tmp_path)
     )["verzonden_op"] == ronde["verzonden_op"]
+
+
+# --- Verhuurders met een eigen e-mailadres (Panden beheren) ---
+
+def _pand_met(verhuurders):
+    from kamerverhuur_scanner.models import Pand, Verhuurder
+    return Pand(slug="testpand", naam="Testpand 1", google_sheet_id="x",
+                google_sheet_worksheet="Huurders", history_worksheet="Historie",
+                bunq_rekening_iban="NL55BUNQ2000000001", verhuurders=[Verhuurder(**v) for v in verhuurders])
+
+
+def test_tweede_verhuurder_zonder_tweede_bcc_adres_krijgt_eigen_adres(tmp_path):
+    from webapp import ondertekenen
+    pand = _pand_met([{"naam": "Joost Hendriks"},
+                      {"naam": "Bram Dekker", "email": "mede@example.com"}])
+    ronde = ondertekenen.start_ondertekenronde(
+        pand, "testpand", "c.html", {"huurder_naam": "Jan", "email": "jan@example.com"},
+        ["beheerder@example.com"], str(tmp_path))
+    verh = [(o["naam"], o["email"]) for o in ronde["ondertekenaars"] if o["rol"] == "verhuurder"]
+    assert verh == [("Joost Hendriks", "beheerder@example.com"), ("Bram Dekker", "mede@example.com")]
+
+
+def test_verhuurder_zonder_adres_wordt_gemeld(tmp_path):
+    from webapp import ondertekenen
+    pand = _pand_met([{"naam": "Joost Hendriks"}, {"naam": "Bram Dekker"}])
+    assert ondertekenen.verhuurders_zonder_adres(pand, ["beheerder@example.com"]) == ["Bram Dekker"]
+
+
+def test_onverzonden_ronde_krijgt_later_toegevoegde_verhuurder_erbij(tmp_path):
+    from webapp import ondertekenen
+    meta = {"huurder_naam": "Jan", "email": "jan@example.com"}
+    pand = _pand_met([{"naam": "Joost Hendriks"}, {"naam": "Bram Dekker"}])
+    eerst = ondertekenen.start_ondertekenronde(pand, "testpand", "c.html", meta, ["beheerder@example.com"], str(tmp_path))
+    token_huurder = next(o["token"] for o in eerst["ondertekenaars"] if o["rol"] == "huurder")
+    pand2 = _pand_met([{"naam": "Joost Hendriks"}, {"naam": "Bram Dekker", "email": "mede@example.com"}])
+    daarna = ondertekenen.start_ondertekenronde(pand2, "testpand", "c.html", meta, ["beheerder@example.com"], str(tmp_path))
+    assert [o["naam"] for o in daarna["ondertekenaars"] if o["rol"] == "verhuurder"] == ["Joost Hendriks", "Bram Dekker"]
+    assert next(o["token"] for o in daarna["ondertekenaars"] if o["rol"] == "huurder") == token_huurder
+
+
+def test_verhuurder_regel_met_email_wordt_gesplitst():
+    from kamerverhuur_scanner.properties import splits_verhuurder_regel
+    assert splits_verhuurder_regel("Bram Dekker | Proefweg 1 Haarlem | mede@example.com") == {
+        "naam": "Bram Dekker", "adres": "Proefweg 1 Haarlem", "email": "mede@example.com"}
+    assert splits_verhuurder_regel("Bram Dekker | mede@example.com") == {
+        "naam": "Bram Dekker", "adres": "", "email": "mede@example.com"}
+    assert splits_verhuurder_regel("Bram Dekker, Proefweg 1") == {
+        "naam": "Bram Dekker", "adres": "Proefweg 1", "email": ""}

@@ -105,8 +105,9 @@
     <label>Plaats
       <input type="text" name="plaats" value="{{ pand.plaats if pand else '' }}">
     </label>
-    <label>Verhuurder(s) - één per regel, formaat "Naam | Adres" of "Naam, Adres" (adres is optioneel)
-      <textarea name="verhuurders" rows="3">{% if pand %}{% for v in pand.verhuurders %}{{ v.naam }}{% if v.adres %} | {{ v.adres }}{% endif %}
+    <label>Verhuurder(s) - één per regel, formaat "Naam | Adres | e-mail" (adres en e-mail optioneel).
+      Het e-mailadres krijgt het verzoek om het huurcontract mee te tekenen.
+      <textarea name="verhuurders" rows="3">{% if pand %}{% for v in pand.verhuurders %}{{ v.naam }}{% if v.adres %} | {{ v.adres }}{% endif %}{% if v.email %} | {{ v.email }}{% endif %}
 {% endfor %}{% endif %}</textarea>
     </label>
     <label>Naam rekeninghouder (zoals genoemd in het contract als ontvanger van de huur)

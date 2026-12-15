@@ -104,6 +104,25 @@ def _nieuwe_ondertekenaar(id_: str, rol: str, naam: str, email: str) -> dict:
     }
 
 
+def verhuurder_adressen(pand: Pand, verhuurder_emails: list[str]) -> list[tuple[int, tuple[str, str]]]:
+    """(volgnummer, (naam, e-mail)) per verhuurder die een mailadres heeft. Een
+    eigen adres bij de verhuurder (Panden beheren) gaat voor; anders het adres op
+    dezelfde plek in verhuurder_emails (EMAIL_BCC + extra_bcc, oude koppeling)."""
+    uit = []
+    for i, verhuurder in enumerate(pand.verhuurders, start=1):
+        email = (getattr(verhuurder, "email", "") or "").strip()
+        if not email and i <= len(verhuurder_emails):
+            email = verhuurder_emails[i - 1]
+        if email:
+            uit.append((i, (verhuurder.naam, email)))
+    return uit
+
+
+def verhuurders_zonder_adres(pand: Pand, verhuurder_emails: list[str]) -> list[str]:
+    met = {i for i, _ in verhuurder_adressen(pand, verhuurder_emails)}
+    return [v.naam for i, v in enumerate(pand.verhuurders, start=1) if i not in met]
+
+
 def start_ondertekenronde(
     pand: Pand, pand_slug: str, bestandsnaam: str, metadata: dict,
     verhuurder_emails: list[str], state_dir: str = ".",
@@ -120,15 +139,25 @@ def start_ondertekenronde(
     functie verstuurt zelf geen mail (dat gebeurt pas na bevestiging op het
     voorbeeldscherm, zie markeer_verzonden() hieronder) - alleen zo al
     aangemaakt zodat het voorbeeldscherm de echte ondertekenlinks kan tonen."""
+    verhuurders = verhuurder_adressen(pand, verhuurder_emails)
     bestaand = lees_ondertekenronde(pand_slug, bestandsnaam, state_dir)
     if bestaand is not None:
+        # Nog niet verstuurd en sindsdien een verhuurder(-adres) bijgekomen? Dan
+        # die erbij zetten; bestaande tokens (en dus de al getoonde links) blijven.
+        if not bestaand.get("verzonden_op"):
+            bekend = {o["id"] for o in bestaand["ondertekenaars"]}
+            nieuw = [_nieuwe_ondertekenaar(f"verhuurder-{i}", "verhuurder", naam, email)
+                     for i, (naam, email) in verhuurders if f"verhuurder-{i}" not in bekend]
+            if nieuw:
+                bestaand["ondertekenaars"].extend(nieuw)
+                _schrijf_ronde(pand_slug, bestandsnaam, state_dir, bestaand)
         return bestaand
 
     ondertekenaars = [
         _nieuwe_ondertekenaar("huurder", "huurder", metadata.get("huurder_naam", ""), metadata.get("email", "")),
     ]
-    for i, (verhuurder, email) in enumerate(zip(pand.verhuurders, verhuurder_emails), start=1):
-        ondertekenaars.append(_nieuwe_ondertekenaar(f"verhuurder-{i}", "verhuurder", verhuurder.naam, email))
+    for i, (naam, email) in verhuurders:
+        ondertekenaars.append(_nieuwe_ondertekenaar(f"verhuurder-{i}", "verhuurder", naam, email))
     if metadata.get("borgsteller_naam") and metadata.get("borgsteller_email"):
         ondertekenaars.append(_nieuwe_ondertekenaar(
             "borgsteller", "borgsteller", metadata["borgsteller_naam"], metadata["borgsteller_email"]
