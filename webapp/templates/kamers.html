@@ -1,26 +1,31 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon_kamers %}
 {% block title %}Kamers - {{ huidig_pand.naam }}{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1>Kamers</h1>
   <p class="muted">Klik op een kamer voor huurder, contract en betaalgeschiedenis</p>
 </div>
-<div class="grid">
+<div class="grid tegel-lijst onderwerp-kleuren">
   {% for k in kamers %}
   {% set cache_regel = (cache["resultaten"]|selectattr("kamer", "equalto", k.kamer)|first) if cache else none %}
-  <a class="card kamer-tile" href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">
-    <h2>Kamer {{ k.kamer }}</h2>
-    {% if k.naam %}
-      <p>{{ k.naam }}</p>
-      <p class="muted">{{ k.verwacht_bedrag|eur }} / maand</p>
-      {% if cache_regel %}
-        <span class="pil {{ cache_regel['status']|status_klasse }}">{{ cache_regel["status"] }}</span>
+  <a class="card kamer-tile pand-getint onderwerp-tegel tegel-rij" style="--tegel-kleur: var(--c-kamers)"
+     href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">
+    <div class="tegel-tekst">
+      <h2>{{ k.kamer }}</h2>
+      {% if k.naam %}
+        <p class="tegel-status">{{ k.naam }}</p>
+        <p class="tegel-status">{{ k.verwacht_bedrag|eur }} / maand</p>
+        {% if cache_regel %}
+          <span class="pil {{ cache_regel['status']|status_klasse }}" style="margin-top:0.4rem">{{ cache_regel["status"] }}</span>
+        {% else %}
+          <p class="tegel-status">Nog niet gecontroleerd</p>
+        {% endif %}
       {% else %}
-        <p class="muted">Nog niet gecontroleerd</p>
+        <p class="tegel-status">Leegstaand</p>
       {% endif %}
-    {% else %}
-      <p class="muted">Leegstaand</p>
-    {% endif %}
+    </div>
+    <div class="stat-icon">{{ icon_kamers() }}</div>
   </a>
   {% endfor %}
 </div>

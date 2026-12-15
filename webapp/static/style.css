@@ -1070,3 +1070,24 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 /* Actieknoppen: iets hoger, met een kleurrandje links in de pandkleur (zoals de tegels) */
 .pand-acties a { border-left: 3px solid var(--primary); border-radius: 12px; padding-top: 0.9rem; padding-bottom: 0.9rem; }
 @media (max-width: 640px) { .pand-acties a { padding-top: 0.85rem; padding-bottom: 0.85rem; } }
+/* Info-tegels (Huurders, Verwarming): kop zoals de dashboardtegels, daaronder de gegevens. */
+.info-tegels { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.info-tegel .tegel-rij { color: inherit; text-decoration: none; }
+.tegel-rij .tegel-status + .tegel-status { margin-top: 0.1rem; }
+.tegel-pillen { display: flex; gap: 0.35rem; justify-content: center; flex-wrap: wrap; margin-top: 0.45rem; }
+.tegel-temp { font-size: 1.1rem; font-weight: 700; }
+.tegel-feiten { margin: 0.9rem 0 0; border-top: 1px solid var(--border); }
+.tegel-feiten > div {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 0.5rem 0; border-bottom: 1px solid var(--border);
+}
+.tegel-feiten > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.tegel-feiten dt { color: var(--muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.tegel-feiten dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-size: 0.92rem; }
+.tegel-knoppen { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+.tegel-knoppen a {
+  flex: 1 1 0; text-align: center; padding: 0.55rem; border: 1px solid var(--border);
+  border-radius: 10px; color: inherit; text-decoration: none; font-size: 0.85rem; font-weight: 500;
+}
+.tegel-knoppen a:hover { border-color: var(--muted); }
+.tegel-voormalig { opacity: 0.7; }

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon_instellingen %}
 {% block title %}Verwarming - {{ huidig_pand.naam }}{% endblock %}
 
 {% macro temp(v) %}{% if v is not none %}{{ "%.1f"|format(v) }}&deg;{% else %}<span class="muted">-</span>{% endif %}{% endmacro %}
@@ -6,7 +7,9 @@
 {% block content %}
 <div class="page-header">
   <h1>Verwarming</h1>
-  <a class="btn btn-secondary" href="{{ url_for('verwarming_koppelen', pand_slug=huidig_pand.slug) }}">Knoppen aan kamers koppelen</a>
+</div>
+<div class="pand-acties">
+  <a href="{{ url_for('verwarming_koppelen', pand_slug=huidig_pand.slug) }}">{{ icon_instellingen() }} Knoppen aan kamers koppelen</a>
 </div>
 
 {% if not tado_ingelogd %}
@@ -19,41 +22,34 @@
 {% endif %}
 
 {% if rijen %}
-<div class="card">
-  <p class="muted" style="margin-top:0">Elk kwartier automatisch uitgelezen. Klik een kamer aan voor historie, conclusies en de terugschakel-regel.</p>
-  <div class="tabel-scroll tabel-responsief">
-  <table>
-    <thead><tr><th>Kamer</th><th>Knop (zone)</th><th>Nu</th><th>Ingesteld</th><th>Stookt</th><th>Stand</th><th>Regel</th><th>Laatst</th></tr></thead>
-    <tbody>
-    {% for r in rijen %}
-    {% set z = r.zone %}{% set s = r.laatste %}
-    <tr>
-      <td data-label="Kamer">
-        <a href="{{ url_for('verwarming_zone', pand_slug=huidig_pand.slug, provider=z.provider, home_id=z.home_id, zone_id=z.zone_id) }}">
-          {{ z.kamer or z.zone_naam or ('zone ' ~ z.zone_id) }}</a>
-        {% if s and s.online == 0 %}<span class="pil" style="background:var(--warn-soft);color:var(--warn)" title="Knop offline - laatste meting is verouderd">offline</span>{% endif %}
-        {% set aw = r.aanwezig.status %}
-        {% if aw == 'thuis' %}<span class="pil status-betaald" title="Lijkt thuis (recente thermostaat-activiteit)">thuis</span>
-        {% elif aw == 'afwezig' %}<span class="pil" style="background:var(--border);color:var(--muted)" title="Lijkt afwezig (lang geen activiteit)">afwezig</span>
-        {% else %}<span class="pil" style="background:var(--warn-soft);color:var(--warn)" title="Onzeker - te weinig signaal">onzeker?</span>{% endif %}
-      </td>
-      <td data-label="Knop">{{ z.zone_naam or '-' }}</td>
-      <td data-label="Nu">{% if s %}{% if s.online == 0 %}<span class="muted" title="verouderd (knop offline)">{{ temp(s.inside) }}</span>{% else %}{{ temp(s.inside) }}{% endif %}{% else %}<span class="muted">-</span>{% endif %}</td>
-      <td data-label="Ingesteld">
-        {% if s %}{% if s.power == 'OFF' %}<span class="muted">uit</span>{% else %}{{ temp(s.setpoint) }}{% endif %}{% else %}<span class="muted">-</span>{% endif %}
-      </td>
-      <td data-label="Stookt">{% if s and s.heating_pct is not none %}{{ s.heating_pct|round|int }}%{% else %}<span class="muted">-</span>{% endif %}</td>
-      <td data-label="Stand">
-        {% if s and s.overlay_type %}<span class="pil" style="background:var(--warn-soft);color:var(--warn)">handmatig</span>
-        {% elif s %}<span class="pil status-betaald">schema</span>{% else %}<span class="muted">-</span>{% endif %}
-      </td>
-      <td data-label="Regel">{% if z.regel_actief %}<span class="pil status-betaald">aan</span>{% else %}<span class="muted">uit</span>{% endif %}</td>
-      <td data-label="Laatst">{% if s %}<span class="muted" style="font-size:0.8rem">{{ s.ts[:16]|replace('T',' ') }}</span>{% else %}<span class="muted">nog niet</span>{% endif %}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
+<p class="muted" style="margin-top:0">Elk kwartier automatisch uitgelezen. Klik een kamer aan voor historie, conclusies en de terugschakel-regel.</p>
+<div class="grid tegel-lijst info-tegels onderwerp-kleuren">
+  {% for r in rijen %}
+  {% set z = r.zone %}{% set s = r.laatste %}{% set aw = r.aanwezig.status %}
+  <a class="card kamer-tile pand-getint onderwerp-tegel info-tegel" style="--tegel-kleur: var(--c-verwarming)"
+     href="{{ url_for('verwarming_zone', pand_slug=huidig_pand.slug, provider=z.provider, home_id=z.home_id, zone_id=z.zone_id) }}">
+    <div class="tegel-rij">
+      <div class="tegel-tekst">
+        <h2>{{ z.kamer or z.zone_naam or ('zone ' ~ z.zone_id) }}</h2>
+        <p class="tegel-status">{{ z.zone_naam or '-' }}</p>
+        <div class="tegel-pillen">
+          {% if s and s.online == 0 %}<span class="pil" style="background:var(--warn-soft);color:var(--warn)" title="Knop offline - laatste meting is verouderd">offline</span>{% endif %}
+          {% if aw == 'thuis' %}<span class="pil status-betaald" title="Lijkt thuis (recente thermostaat-activiteit)">thuis</span>
+          {% elif aw == 'afwezig' %}<span class="pil" style="background:var(--border);color:var(--muted)" title="Lijkt afwezig (lang geen activiteit)">afwezig</span>
+          {% else %}<span class="pil" style="background:var(--warn-soft);color:var(--warn)" title="Onzeker - te weinig signaal">onzeker?</span>{% endif %}
+        </div>
+      </div>
+      <div class="stat-icon tegel-temp{% if s and s.online == 0 %} muted{% endif %}">{% if s %}{{ temp(s.inside) }}{% else %}-{% endif %}</div>
+    </div>
+    <dl class="tegel-feiten">
+      <div><dt>Ingesteld</dt><dd>{% if s %}{% if s.power == 'OFF' %}<span class="muted">uit</span>{% else %}{{ temp(s.setpoint) }}{% endif %}{% else %}-{% endif %}</dd></div>
+      <div><dt>Stookt</dt><dd>{% if s and s.heating_pct is not none %}{{ s.heating_pct|round|int }}%{% else %}-{% endif %}</dd></div>
+      <div><dt>Stand</dt><dd>{% if s and s.overlay_type %}<span class="pil" style="background:var(--warn-soft);color:var(--warn)">handmatig</span>{% elif s %}<span class="pil status-betaald">schema</span>{% else %}-{% endif %}</dd></div>
+      <div><dt>Regel</dt><dd>{% if z.regel_actief %}<span class="pil status-betaald">aan</span>{% else %}<span class="muted">uit</span>{% endif %}</dd></div>
+      <div><dt>Laatst</dt><dd class="muted">{% if s %}{{ s.ts[:16]|replace('T',' ') }}{% else %}nog niet{% endif %}</dd></div>
+    </dl>
+  </a>
+  {% endfor %}
 </div>
 {% else %}
 <div class="card">
