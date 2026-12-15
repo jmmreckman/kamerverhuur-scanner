@@ -1056,3 +1056,10 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 .onderwerp-tegel .stat-icon { grid-column: 2; width: 60px; height: 60px; border-radius: 16px; }
 .onderwerp-tegel .stat-icon svg { width: 32px; height: 32px; }
 .tegel-warn.onderwerp-tegel::after { top: 0.7rem; right: auto; left: 1rem; }
+/* Actieknoppen bovenaan verdelen de volle breedte */
+.pand-acties a { flex: 1 1 0; justify-content: center; }
+/* Op grotere schermen de tegeltekst iets kleiner (mobiel blijft zoals hierboven) */
+@media (min-width: 641px) {
+  .onderwerp-tegel h2 { font-size: 1.12rem; }
+  .onderwerp-tegel .tegel-status { font-size: 0.92rem; }
+}
