@@ -167,8 +167,8 @@ def test_huurpenningen_tegel_linkt_naar_betalingen_en_contracten_tegel_staat_er(
     body = resp.get_data(as_text=True)
     betalingen_link = '/pand/mahoniestraat/betalingen'
     # alleen de huurpenningen-tegel linkt naar Betalingen (de euro-tegel is weg)
-    assert body.count(f'<a class="stat-card" href="{betalingen_link}"') == 1
-    assert '<a class="stat-card" href="/pand/mahoniestraat/contracten"' in body
+    assert body.count(f'href="{betalingen_link}"') == 1
+    assert 'href="/pand/mahoniestraat/contracten"' in body
     assert "stat-label\">winstberekening" not in body
 
 
@@ -177,8 +177,9 @@ def test_pandmenu_is_weg_en_tegels_tonen_status(app_client):
     body = client.get("/pand/mahoniestraat/").get_data(as_text=True)
     assert 'class="nav-links"' not in body
     for titel in ("Huurders", "Kamers", "Betalingen", "Verwarming", "Contracten",
-                  "Documenten", "Aanmeldingen", "Opzegging", "Sleutels"):
-        assert f'<div class="stat-value">{titel}</div>' in body
+                  "Documenten", "Aanmeldingen"):
+        assert f'<span class="pt-titel">{titel}</span>' in body
+    assert "Opzegging" in body and "Sleutels" in body and "Mail huishouden" in body
     assert "1 huurder" in body
     assert "nog niet gecontroleerd" in body
     assert "geen knoppen gekoppeld" in body

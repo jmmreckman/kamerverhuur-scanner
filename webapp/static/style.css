@@ -1002,3 +1002,67 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 /* Terug naar het pand-dashboard (het pandmenu is weg; de tegels zijn de navigatie) */
 .terug-dashboard { display: inline-block; margin-bottom: 0.6rem; color: var(--muted); text-decoration: none; font-size: 0.9rem; }
 .terug-dashboard:hover { color: inherit; text-decoration: underline; }
+
+/* ---------- Pand-dashboard: tegels per onderwerp ----------
+   Vaste kleur per onderwerp (los van de pandkleur), zodat je tegels op kleur
+   en plek herkent. Status alleen via de statusregel + een stipje (oranje/rood);
+   een tegel waar alles goed is blijft rustig. */
+.pand-tegels {
+  --c-betalingen: #0d9488; --c-contracten: #4f46e5; --c-huurders: #2563eb;
+  --c-kamers: #7c3aed; --c-aanmeldingen: #db2777; --c-verwarming: #ea580c;
+  --c-documenten: #64748b;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 0.9rem;
+}
+@media (prefers-color-scheme: dark) {
+  .pand-tegels {
+    --c-betalingen: #2dd4bf; --c-contracten: #818cf8; --c-huurders: #60a5fa;
+    --c-kamers: #a78bfa; --c-aanmeldingen: #f472b6; --c-verwarming: #fb923c;
+    --c-documenten: #94a3b8;
+  }
+}
+.pt {
+  --c: var(--muted);
+  position: relative; display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.9rem 1rem; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  text-decoration: none; color: inherit; min-width: 0;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.pt:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+.pt-betalingen { --c: var(--c-betalingen); } .pt-contracten { --c: var(--c-contracten); }
+.pt-huurders { --c: var(--c-huurders); } .pt-kamers { --c: var(--c-kamers); }
+.pt-aanmeldingen { --c: var(--c-aanmeldingen); } .pt-verwarming { --c: var(--c-verwarming); }
+.pt-documenten { --c: var(--c-documenten); }
+.pt-icoon {
+  width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--c); background: color-mix(in srgb, var(--c) 13%, var(--surface));
+}
+.pt-icoon svg { width: 21px; height: 21px; }
+.pt-tekst { display: flex; flex-direction: column; min-width: 0; }
+.pt-titel { font-weight: 700; font-size: 1rem; line-height: 1.2; }
+.pt-status { color: var(--muted); font-size: 0.8rem; margin-top: 0.1rem; line-height: 1.25; }
+.pt-warn .pt-status { color: var(--warn); font-weight: 600; }
+.pt-bad .pt-status { color: var(--bad); font-weight: 600; }
+.pt-warn::after, .pt-bad::after {
+  content: ""; position: absolute; top: 0.6rem; right: 0.6rem;
+  width: 8px; height: 8px; border-radius: 50%; background: var(--warn);
+}
+.pt-bad::after { background: var(--bad); }
+
+.pand-acties { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.75rem; }
+.pand-acties a {
+  display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.8rem;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
+  color: inherit; text-decoration: none; font-size: 0.85rem; font-weight: 500;
+}
+.pand-acties a:hover { border-color: var(--muted); }
+.pand-acties svg { width: 16px; height: 16px; color: var(--muted); }
+
+@media (max-width: 860px) { .pand-tegels { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) {
+  .pand-tegels { gap: 0.55rem; }
+  .pt { flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.8rem 0.85rem; }
+  .pt-icoon { width: 34px; height: 34px; }
+  .pt-icoon svg { width: 19px; height: 19px; }
+}

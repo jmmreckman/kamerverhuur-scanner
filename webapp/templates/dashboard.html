@@ -1,55 +1,58 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon_check, icon_alert, icon_clock, icon_contracten, icon_inbox, icon_sleutel, icon_huurders, icon_kamers, icon_betalingen, icon_documenten %}
+{% from "_icons.html" import icon_clock, icon_contracten, icon_inbox, icon_sleutel, icon_huurders, icon_kamers, icon_betalingen, icon_documenten %}
 {% block title %}Dashboard - {{ huidig_pand.naam }}{% endblock %}
 
-{% macro tegel(url, titel, status, icoon, klasse="") %}
-  <a class="stat-card" href="{{ url }}">
-    <div class="stat-icon {{ klasse }}">{{ icoon }}</div>
-    <div>
-      <div class="stat-value">{{ titel }}</div>
-      <div class="stat-label">{{ status }}</div>
-    </div>
+{% macro tegel(url, onderwerp, titel, status, icoon, signaal="") %}
+  <a class="pt pt-{{ onderwerp }} {{ ('pt-' ~ signaal) if signaal }}" href="{{ url }}">
+    <span class="pt-icoon">{{ icoon }}</span>
+    <span class="pt-tekst">
+      <span class="pt-titel">{{ titel }}</span>
+      <span class="pt-status">{{ status }}</span>
+    </span>
   </a>
 {% endmacro %}
 
 {% macro tegels(resultaten, problemen) %}
   {% set p = huidig_pand.slug %}
   {% set s = samenvatting %}
-  {{ tegel(url_for('huurders', pand_slug=p), "Huurders",
-           (s.huurders ~ (" huurder" if s.huurders == 1 else " huurders")) ~ ((", " ~ s.leeg ~ " leeg") if s.leeg else ""),
-           icon_huurders()) }}
   {% if aflopende_contracten|length == 1 %}
     {% set kamer, st = aflopende_contracten[0] %}
     {% set kamer_status = kamer.kamer ~ " (" ~ kamer.naam ~ ") komt vrij over " ~ (st.dagen_tot_einddatum // 7) ~ " wk" %}
   {% else %}
     {% set kamer_status = aflopende_contracten|length ~ " komen binnenkort vrij" %}
   {% endif %}
-  {{ tegel(url_for('kamers_overzicht', pand_slug=p), "Kamers", kamer_status, icon_kamers(),
-           "warn" if aflopende_contracten else "ok") }}
+  <div class="pand-tegels">
   {% if resultaten is not none %}
-    {{ tegel(url_for('betalingen', pand_slug=p), "Betalingen",
+    {{ tegel(url_for('betalingen', pand_slug=p), "betalingen", "Betalingen",
              (resultaten|length - problemen|length) ~ "/" ~ resultaten|length ~ " ontvangen",
-             icon_check() if not problemen else icon_alert(), "ok" if not problemen else "warn") }}
+             icon_betalingen(), "warn" if problemen else "") }}
   {% else %}
-    {{ tegel(url_for('betalingen', pand_slug=p), "Betalingen", "nog niet gecontroleerd", icon_betalingen()) }}
+    {{ tegel(url_for('betalingen', pand_slug=p), "betalingen", "Betalingen", "nog niet gecontroleerd", icon_betalingen()) }}
   {% endif %}
-  {{ tegel(url_for('verwarming_overzicht', pand_slug=p), "Verwarming", s.verwarming, thermo_icoon()) }}
-  {{ tegel(url_for('contracten_overzicht', pand_slug=p), "Contracten", s.contracten, icon_contracten(),
+  {{ tegel(url_for('contracten_overzicht', pand_slug=p), "contracten", "Contracten", s.contracten, icon_contracten(),
            "warn" if s.contracten_wachtend else "") }}
-  {{ tegel(url_for('documenten', pand_slug=p), "Documenten", "Drive-map van het pand", icon_documenten()) }}
-  {{ tegel(url_for('aanmeldingen_overzicht', pand_slug=p), "Aanmeldingen", s.aanmeldingen, icon_inbox()) }}
-  {{ tegel(url_for('huishouden_mailen', pand_slug=p), "Mail", "het hele huishouden", icon_inbox()) }}
-  {{ tegel(url_for('huuropzegging_doorgeven', pand_slug=p), "Opzegging", "geef huuropzegging door", icon_clock()) }}
-  {{ tegel(url_for('sleuteloverzicht', pand_slug=p), "Sleutels", "sleuteloverzicht", icon_sleutel()) }}
+  {{ tegel(url_for('huurders', pand_slug=p), "huurders", "Huurders",
+           (s.huurders ~ (" huurder" if s.huurders == 1 else " huurders")) ~ ((", " ~ s.leeg ~ " leeg") if s.leeg else ""),
+           icon_huurders()) }}
+  {{ tegel(url_for('kamers_overzicht', pand_slug=p), "kamers", "Kamers", kamer_status, icon_kamers(),
+           "warn" if aflopende_contracten else "") }}
+  {{ tegel(url_for('aanmeldingen_overzicht', pand_slug=p), "aanmeldingen", "Aanmeldingen", s.aanmeldingen, icon_inbox()) }}
+  {{ tegel(url_for('verwarming_overzicht', pand_slug=p), "verwarming", "Verwarming", s.verwarming, thermo_icoon()) }}
+  {{ tegel(url_for('documenten', pand_slug=p), "documenten", "Documenten", "Drive-map van het pand", icon_documenten()) }}
+  </div>
+  <div class="pand-acties">
+    <a href="{{ url_for('huishouden_mailen', pand_slug=p) }}">{{ icon_mail() }} Mail huishouden</a>
+    <a href="{{ url_for('huuropzegging_doorgeven', pand_slug=p) }}">{{ icon_clock() }} Opzegging</a>
+    <a href="{{ url_for('sleuteloverzicht', pand_slug=p) }}">{{ icon_sleutel() }} Sleutels</a>
+  </div>
 {% endmacro %}
+
+{% macro icon_mail() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>{% endmacro %}
 
 {% macro thermo_icoon() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/></svg>{% endmacro %}
 
 {% block content %}
-<div class="page-header">
-  <h1>Dashboard</h1>
-  <p class="muted">Overzicht van {{ huidig_pand.naam }}</p>
-</div>
+
 
 {% if aanzeg_waarschuwingen %}
 <div class="card warning-box">
@@ -77,9 +80,7 @@
 {% endif %}
 
 {% if not cache %}
-<div class="stat-grid">
-  {{ tegels(none, []) }}
-</div>
+{{ tegels(none, []) }}
 <div class="card">
   <p>Nog geen betaalcontrole uitgevoerd.</p>
   <a class="btn" href="{{ url_for('betalingen', pand_slug=huidig_pand.slug) }}">Nu controleren</a>
@@ -89,9 +90,7 @@
 {% set problemen = resultaten|rejectattr("status", "equalto", "Betaald")|list %}
 {% set alles_ok = problemen|length == 0 %}
 
-<div class="stat-grid">
-  {{ tegels(resultaten, problemen) }}
-</div>
+{{ tegels(resultaten, problemen) }}
 
 {% if cache["niet_gekoppelde_betalingen"] %}
 <div class="card">
