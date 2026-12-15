@@ -62,7 +62,7 @@ def test_geen_aflopende_contracten_toont_geen_tegel(app_client):
     client, _config = app_client
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "0 komen binnenkort vrij" in body.lower()
+    assert "binnenkort vrij" not in body.lower()
 
 
 def test_kamer_die_binnen_2_maanden_afloopt_toont_tegel(app_client):
@@ -80,7 +80,7 @@ def test_kamer_die_over_6_maanden_afloopt_toont_geen_tegel(app_client):
     FakeSheetClient.kamers = [_kamer(einddatum=einddatum)]
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "0 komen binnenkort vrij" in body.lower()
+    assert "binnenkort vrij" not in body.lower()
 
 
 def test_meerdere_aflopende_contracten_tellen_op_in_de_kamerstegel(app_client):
@@ -142,7 +142,7 @@ def test_aanzegging_afhandelen_verbergt_waarschuwing_maar_niet_de_leegkomt_tegel
     # het wegklikken van de wettelijke aanzegging betekent niet dat er al een
     # nieuwe huurder is - de "komt leeg"-tegel moet dus gewoon blijven staan
     assert "1 (jan) komt vrij over" in body.lower()
-    assert "0 komen binnenkort vrij" not in body.lower()
+    assert "1 (jan) komt vrij over" in body.lower()
 
     # de markering staat ook echt in de state-map, niet alleen in de sessie
     assert state.aanzegging_is_afgehandeld("mahoniestraat", "1", status.einddatum.isoformat(), config.state_dir)
@@ -177,12 +177,12 @@ def test_pandmenu_is_weg_en_tegels_tonen_status(app_client):
     body = client.get("/pand/mahoniestraat/").get_data(as_text=True)
     assert 'class="nav-links"' not in body
     for titel in ("Huurders", "Kamers", "Betalingen", "Verwarming", "Contracten",
-                  "Documenten", "Aanmeldingen"):
+                  "Aanmeldingen"):
         assert f'<span class="pt-titel">{titel}</span>' in body
     assert "Opzegging" in body and "Sleutels" in body and "Mail huishouden" in body
-    assert "1 huurder" in body
+    assert "pt-titel\">Documenten" not in body
+    assert "getekend, niets open" not in body  # contracten: alleen status als er iets wacht
     assert "nog niet gecontroleerd" in body
-    assert "geen knoppen gekoppeld" in body
 
 
 def test_subpagina_heeft_terug_naar_dashboard_link(app_client):

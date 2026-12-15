@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon_clock, icon_contracten, icon_inbox, icon_sleutel, icon_huurders, icon_kamers, icon_betalingen, icon_documenten %}
+{% from "_icons.html" import icon_clock, icon_contracten, icon_inbox, icon_sleutel, icon_huurders, icon_kamers, icon_betalingen %}
 {% block title %}Dashboard - {{ huidig_pand.naam }}{% endblock %}
 
 {% macro tegel(url, onderwerp, titel, status, icoon, signaal="") %}
@@ -7,7 +7,7 @@
     <span class="pt-icoon">{{ icoon }}</span>
     <span class="pt-tekst">
       <span class="pt-titel">{{ titel }}</span>
-      <span class="pt-status">{{ status }}</span>
+      {% if status %}<span class="pt-status">{{ status }}</span>{% endif %}
     </span>
   </a>
 {% endmacro %}
@@ -19,7 +19,7 @@
     {% set kamer, st = aflopende_contracten[0] %}
     {% set kamer_status = kamer.kamer ~ " (" ~ kamer.naam ~ ") komt vrij over " ~ (st.dagen_tot_einddatum // 7) ~ " wk" %}
   {% else %}
-    {% set kamer_status = aflopende_contracten|length ~ " komen binnenkort vrij" %}
+    {% set kamer_status = (aflopende_contracten|length ~ " komen binnenkort vrij") if aflopende_contracten else "" %}
   {% endif %}
   <div class="pand-tegels">
   {% if resultaten is not none %}
@@ -29,16 +29,13 @@
   {% else %}
     {{ tegel(url_for('betalingen', pand_slug=p), "betalingen", "Betalingen", "nog niet gecontroleerd", icon_betalingen()) }}
   {% endif %}
-  {{ tegel(url_for('contracten_overzicht', pand_slug=p), "contracten", "Contracten", s.contracten, icon_contracten(),
+  {{ tegel(url_for('contracten_overzicht', pand_slug=p), "contracten", "Contracten", s.contracten if s.contracten_wachtend else "", icon_contracten(),
            "warn" if s.contracten_wachtend else "") }}
-  {{ tegel(url_for('huurders', pand_slug=p), "huurders", "Huurders",
-           (s.huurders ~ (" huurder" if s.huurders == 1 else " huurders")) ~ ((", " ~ s.leeg ~ " leeg") if s.leeg else ""),
-           icon_huurders()) }}
+  {{ tegel(url_for('huurders', pand_slug=p), "huurders", "Huurders", "", icon_huurders()) }}
   {{ tegel(url_for('kamers_overzicht', pand_slug=p), "kamers", "Kamers", kamer_status, icon_kamers(),
            "warn" if aflopende_contracten else "") }}
-  {{ tegel(url_for('aanmeldingen_overzicht', pand_slug=p), "aanmeldingen", "Aanmeldingen", s.aanmeldingen, icon_inbox()) }}
-  {{ tegel(url_for('verwarming_overzicht', pand_slug=p), "verwarming", "Verwarming", s.verwarming, thermo_icoon()) }}
-  {{ tegel(url_for('documenten', pand_slug=p), "documenten", "Documenten", "Drive-map van het pand", icon_documenten()) }}
+  {{ tegel(url_for('aanmeldingen_overzicht', pand_slug=p), "aanmeldingen", "Aanmeldingen", "", icon_inbox()) }}
+  {{ tegel(url_for('verwarming_overzicht', pand_slug=p), "verwarming", "Verwarming", "", thermo_icoon()) }}
   </div>
   <div class="pand-acties">
     <a href="{{ url_for('huishouden_mailen', pand_slug=p) }}">{{ icon_mail() }} Mail huishouden</a>

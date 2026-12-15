@@ -38,7 +38,7 @@
   {% endif %}
   {% if current_user.is_authenticated %}
   {% set ep = request.endpoint or "" %}
-  <nav class="navbar">
+  <nav class="navbar{{ ' in-pand' if huidig_pand }}">
     <a class="navbar-brand" href="{{ url_for('start') }}">
       <span class="logo-mark">{{ icon_baksteen() }}</span>
       <span>{{ huidig_pand.naam if huidig_pand else "Steenhub" }}</span>
