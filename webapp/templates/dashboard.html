@@ -5,9 +5,11 @@
 {% macro tegel(url, onderwerp, titel, status, icoon, signaal="") %}
   <a class="card kamer-tile pand-getint onderwerp-tegel {{ ('tegel-' ~ signaal) if signaal }}" href="{{ url }}"
      style="--tegel-kleur: var(--c-{{ onderwerp }})">
-    <div class="stat-icon" style="margin-bottom:0.6rem">{{ icoon }}</div>
-    <h2>{{ titel }}</h2>
-    {% if status %}<p class="tegel-status">{{ status }}</p>{% endif %}
+    <div class="tegel-tekst">
+      <h2>{{ titel }}</h2>
+      {% if status %}<p class="tegel-status">{{ status }}</p>{% endif %}
+    </div>
+    <div class="stat-icon">{{ icoon }}</div>
   </a>
 {% endmacro %}
 
