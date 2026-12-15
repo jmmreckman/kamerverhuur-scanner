@@ -29,19 +29,19 @@ def _config(tmp_path) -> Config:
 
 
 class FakeSheetClientMetAchterstand:
-    """Henri (kamer 1) miste vorige maand (745 verwacht, niks ontvangen) en
+    """Henk (kamer 1) miste vorige maand (745 verwacht, niks ontvangen) en
     betaalt deze maand in één keer 2x de huur."""
 
     def __init__(self, _config, _pand):
         self.upsert_calls = []
 
     def get_tenants(self):
-        return [Tenant(row_index=2, naam="Henri", kamer="1", verwacht_bedrag=Decimal("745.00"))]
+        return [Tenant(row_index=2, naam="Henk", kamer="1", verwacht_bedrag=Decimal("745.00"))]
 
     def get_geschiedenis(self, kamer):
         return [
             HistorieRegel(
-                maand="2026-06", kamer="1", huurder="Henri",
+                maand="2026-06", kamer="1", huurder="Henk",
                 verwacht_bedrag=Decimal("745.00"), ontvangen_bedrag=Decimal("0.00"),
                 status=Status.NIET_ONTVANGEN,
             ),
@@ -60,7 +60,7 @@ class FakeBunqClientInhaalbetaling:
 
     def get_incoming_payments(self, pand, since):
         return [
-            Payment(bedrag=Decimal("1490.00"), valuta="EUR", tegenpartij_naam="Henri",
+            Payment(bedrag=Decimal("1490.00"), valuta="EUR", tegenpartij_naam="Henk",
                     tegenpartij_iban=None, omschrijving="huur", datum=date.today().replace(day=5)),
         ]
 

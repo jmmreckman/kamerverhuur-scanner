@@ -45,9 +45,9 @@ def test_upsert_contact_overschrijft_geen_bestaande_waarde_met_leeg(conn):
 
 def test_contact_kan_meerdere_emails_hebben(conn):
     cid = db.upsert_contact(conn, "Jane", emails=["jane@example.com"])
-    db.upsert_contact(conn, "Jane", emails=["jane@example.com", "jane.doe@hotmail.com"])
-    assert set(db.emails_van_contact(conn, cid)) == {"jane@example.com", "jane.doe@hotmail.com"}
-    assert db.get_contact_op_email(conn, "JANE.DOE@hotmail.com")["id"] == cid
+    db.upsert_contact(conn, "Jane", emails=["jane@example.com", "jane.prive@example.com"])
+    assert set(db.emails_van_contact(conn, cid)) == {"jane@example.com", "jane.prive@example.com"}
+    assert db.get_contact_op_email(conn, "jane.prive@example.com")["id"] == cid
 
 
 def test_zonder_email_altijd_nieuw_contact(conn):
@@ -138,7 +138,7 @@ def test_bericht_dedup_op_message_id(conn):
 # --- klussen ----------------------------------------------------------------
 
 def test_zoek_berichten_op_trefwoord_en_uitsluiten(conn):
-    cid = db.upsert_contact(conn, "Nushka", pand_slug="p1", emails=["n@x.nl"])
+    cid = db.upsert_contact(conn, "Noor", pand_slug="p1", emails=["n@x.nl"])
     oud = db.voeg_bericht_toe(conn, contact_id=cid, pand_slug="p1", kanaal="gmail-historie",
                               richting="in", body="Dat ging toen over Rietdijk en de borg.",
                               datum="2025-04-01T10:00:00+00:00")

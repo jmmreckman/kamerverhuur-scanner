@@ -170,7 +170,7 @@ def _bouw_app_client(tmp_path, monkeypatch, config_overrides=None):
     properties_file = tmp_path / "properties.json"
     properties_file.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
-         "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": ["justin@example.com"]},
+         "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": ["bram@example.com"]},
     ]))
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
@@ -185,8 +185,8 @@ def _bouw_app_client(tmp_path, monkeypatch, config_overrides=None):
         bedrag_tolerantie=Decimal("0.01"), vooruitbetaling_dagen=14, state_dir=str(state_dir),
         smtp_host="smtp.example.com", smtp_port=587, smtp_username="info@steenhub.nl",
         smtp_password="geheim", smtp_from_email="info@steenhub.nl", smtp_from_naam="Steenhub",
-        email_bcc=["jurian@example.com", "justin@example.com"],
-        email_bcc_beheerder=["jmmreckman@gmail.com"],
+        email_bcc=["joost@example.com", "bram@example.com"],
+        email_bcc_beheerder=["beheerder@example.com"],
     )
     config_velden.update(config_overrides or {})
     config = Config(**config_velden)
@@ -358,9 +358,9 @@ def test_nieuwe_aanmelding_mailt_alleen_de_beheerder(app_client, verstuurde_mail
 
     # De interne meldingsmail gaat alleen naar de beheerder (niet naar alle mede-eigenaren).
     melding = next(m for m in verstuurde_mails if m["onderwerp"].startswith("Nieuwe aanmelding"))
-    assert melding["aan"] == "jmmreckman@gmail.com"
+    assert melding["aan"] == "beheerder@example.com"
     assert melding["bcc"] == []  # expliciet leeg - geen mede-eigenaren erbij via de standaard-BCC
-    assert "justin@example.com" not in melding["aan"]
+    assert "bram@example.com" not in melding["aan"]
     assert "Jane Doe" in melding["tekst"]
     assert melding["onderwerp"].endswith(", 1")
     assert "Mahoniestraat 15" in melding["onderwerp"]
@@ -373,7 +373,7 @@ def test_aanmelder_krijgt_bevestigingsmail_met_beheerder_in_cc(app_client, verst
 
     bevestiging = next(m for m in verstuurde_mails if m["onderwerp"].startswith("Application received"))
     assert bevestiging["aan"] == "jane@example.com"  # naar de aanmelder zelf
-    assert "jmmreckman@gmail.com" in (bevestiging["cc"] or [])  # beheerder in CC
+    assert "beheerder@example.com" in (bevestiging["cc"] or [])  # beheerder in CC
     assert bevestiging["bcc"] == []  # geen mede-eigenaren via standaard-BCC
 
 
@@ -384,7 +384,7 @@ def test_bevestigingsmail_blijft_naar_aanmelder_maar_zonder_cc_als_beheerder_m_a
     client = _bouw_app_client(tmp_path, monkeypatch)
     users_pad = tmp_path / "users.json"
     users = json.loads(users_pad.read_text())
-    users["beheerder"]["email"] = "jmmreckman@gmail.com"
+    users["beheerder"]["email"] = "beheerder@example.com"
     users["beheerder"].setdefault("mail_voorkeuren", {})["aanmelding_bevestiging"] = False
     users_pad.write_text(json.dumps(users))
 
@@ -394,7 +394,7 @@ def test_bevestigingsmail_blijft_naar_aanmelder_maar_zonder_cc_als_beheerder_m_a
 
     bevestiging = next(m for m in verstuurde_mails if m["onderwerp"].startswith("Application received"))
     assert bevestiging["aan"] == "jane@example.com"           # aanmelder krijgt 'm wél
-    assert "jmmreckman@gmail.com" not in (bevestiging["cc"] or [])  # beheerder niet in CC
+    assert "beheerder@example.com" not in (bevestiging["cc"] or [])  # beheerder niet in CC
 
 
 def test_nieuwe_aanmelding_zonder_beheerder_bcc_valt_terug_op_email_bcc(tmp_path, monkeypatch, verstuurde_mails):
@@ -405,7 +405,7 @@ def test_nieuwe_aanmelding_zonder_beheerder_bcc_valt_terug_op_email_bcc(tmp_path
     client.post("/aanbod/mahoniestraat/1/apply", data=data, content_type="multipart/form-data")
 
     melding = next(m for m in verstuurde_mails if m["onderwerp"].startswith("Nieuwe aanmelding"))
-    assert melding["aan"] == "jurian@example.com, justin@example.com"
+    assert melding["aan"] == "joost@example.com, bram@example.com"
 
 
 def test_nieuwe_aanmelding_mislukte_mail_breekt_de_aanmelding_niet(app_client, monkeypatch):

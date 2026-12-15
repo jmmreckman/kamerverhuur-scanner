@@ -9,7 +9,7 @@ Formaat van users.json:
         "wachtwoord_hash": "...", "alle_panden": true, "panden": [],
         "email": "jij@example.com", "mail_voorkeuren": {"aanmeldingen": false}
       },
-      "justin":   {"wachtwoord_hash": "...", "alle_panden": false, "panden": ["mahoniestraat"]}
+      "bram":   {"wachtwoord_hash": "...", "alle_panden": false, "panden": ["mahoniestraat"]}
     }
 """
 from __future__ import annotations

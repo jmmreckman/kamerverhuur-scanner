@@ -150,7 +150,7 @@ def test_verdeel_over_maanden_huurverhoging_beinvloedt_andere_maanden_niet():
 
 
 def test_verdeel_over_maanden_inhaalbetaling_lost_gemiste_maand_af():
-    # Henri mist april (niks ontvangen) en betaalt in mei in één keer 2x de
+    # Henk mist april (niks ontvangen) en betaalt in mei in één keer 2x de
     # huur - dat mag niet als "te veel ontvangen" voor mei verschijnen, want
     # hij is daarmee gewoon weer helemaal bij.
     betalingen = [_betaling("1300.00", date(2026, 5, 5))]
@@ -358,10 +358,10 @@ def test_verwachte_huurinkomsten_negeert_achterstand_of_extra_ontvangen_bedragen
     # de nominale huur telt, ongeacht wat er die maand daadwerkelijk (met een
     # ingelopen achterstand erbovenop) is binnengekomen - dat is precies het
     # verschil met de oude, op de betaalcontrole-cache gebaseerde aanpak.
-    instapper = Tenant(row_index=2, naam="Henri", kamer="1", verwacht_bedrag=Decimal("650.00"),
+    instapper = Tenant(row_index=2, naam="Henk", kamer="1", verwacht_bedrag=Decimal("650.00"),
                         contract_startdatum="05-07-2026", borg_bedrag=Decimal("500.00"))
     specificatie = runner.verwachte_huurinkomsten_specificatie([instapper])
-    assert specificatie == [winst.Inkomst(kamer="1", naam="Henri", verwacht_bedrag=Decimal("650.00"))]
+    assert specificatie == [winst.Inkomst(kamer="1", naam="Henk", verwacht_bedrag=Decimal("650.00"))]
 
 
 def test_verwachte_huurinkomsten_lege_kamer_met_ingevulde_huur_telt_mee():

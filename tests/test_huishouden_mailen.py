@@ -14,8 +14,8 @@ from kamerverhuur_scanner.mailer import MailError
 from kamerverhuur_scanner.models import Tenant, VertrokkenHuurder
 from webapp.app import create_app
 
-KAMER_1 = Tenant(row_index=2, naam="Luisa", kamer="1", verwacht_bedrag=Decimal("650.00"), email="luisa@example.com")
-KAMER_2 = Tenant(row_index=3, naam="Vladislav", kamer="2", verwacht_bedrag=Decimal("650.00"), email="vlad@example.com")
+KAMER_1 = Tenant(row_index=2, naam="Lotte", kamer="1", verwacht_bedrag=Decimal("650.00"), email="lotte@example.com")
+KAMER_2 = Tenant(row_index=3, naam="Vincent", kamer="2", verwacht_bedrag=Decimal("650.00"), email="vlad@example.com")
 KAMER_ZONDER_MAIL = Tenant(row_index=4, naam="Piet", kamer="3", verwacht_bedrag=Decimal("650.00"))
 KAMER_LEEG = Tenant(row_index=5, naam="", kamer="4", verwacht_bedrag=Decimal("650.00"))
 
@@ -66,7 +66,7 @@ def app_client(tmp_path, monkeypatch):
     properties_file.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
          "bunq_rekening_iban": "NL55BUNQ2000000001",
-         "extra_bcc": ["justin@example.com"]},
+         "extra_bcc": ["bram@example.com"]},
     ]))
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
@@ -90,8 +90,8 @@ def test_formulier_toont_ontvangers_en_mist_lijst(app_client):
     resp = app_client.get("/pand/mahoniestraat/huurders/mailen")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert "Luisa" in body
-    assert "Vladislav" in body
+    assert "Lotte" in body
+    assert "Vincent" in body
     assert "Piet" in body  # staat in de "geen e-mailadres bekend"-lijst
 
 
@@ -111,21 +111,21 @@ def test_versturen_stuurt_1_groepsmail_met_alle_aangevinkte_huurders_in_aan(app_
     assert resp.status_code == 200
     assert len(verstuurde_mails) == 1  # 1 groepsmail, niet apart per huurder
     mail = verstuurde_mails[0]
-    assert mail["aan"] == "luisa@example.com, vlad@example.com"  # samen in de "Aan"-regel, niet Piet (geen mailadres)
+    assert mail["aan"] == "lotte@example.com, vlad@example.com"  # samen in de "Aan"-regel, niet Piet (geen mailadres)
     assert mail["onderwerp"] == "Taxateur langs"
-    assert mail["bcc"] == ["eigenaar@example.com", "justin@example.com"]  # beheerders krijgen maar 1 kopie
+    assert mail["bcc"] == ["eigenaar@example.com", "bram@example.com"]  # beheerders krijgen maar 1 kopie
 
 
 def test_versturen_naar_1_uitgevinkte_huurder_mailt_alleen_die(app_client, verstuurde_mails):
     # het uitvinken van iedereen behalve 1 kamer werkt zo ook als individuele mail.
     resp = app_client.post(
         "/pand/mahoniestraat/huurders/mailen",
-        data={"onderwerp": "Persoonlijk berichtje", "tekst": "Beste Luisa, ...", "kamers": ["1"]},
+        data={"onderwerp": "Persoonlijk berichtje", "tekst": "Beste Lotte, ...", "kamers": ["1"]},
         follow_redirects=True,
     )
     assert resp.status_code == 200
     assert len(verstuurde_mails) == 1
-    assert verstuurde_mails[0]["aan"] == "luisa@example.com"
+    assert verstuurde_mails[0]["aan"] == "lotte@example.com"
 
 
 def test_versturen_zonder_aangevinkte_huurder_geeft_foutmelding(app_client, verstuurde_mails):
@@ -265,14 +265,14 @@ def test_versturen_mengt_huidige_en_oude_huurders(app_client, verstuurde_mails):
     assert resp.status_code == 200
     assert len(verstuurde_mails) == 1
     aan = verstuurde_mails[0]["aan"]
-    assert "luisa@example.com" in aan
+    assert "lotte@example.com" in aan
     assert "fred@example.com" in aan
 
 
 def test_oude_huurder_kamernummer_botst_niet_met_huidige_huurder_op_dezelfde_kamer(app_client, verstuurde_mails):
     # OUDE_HUURDER zit op kamer "2" - precies dezelfde kamer als de huidige
-    # huurder Vladislav (KAMER_2). Alleen het oude-huurder-vinkje aanvinken
-    # mag Vladislav niet per ongeluk meenemen (en andersom).
+    # huurder Vincent (KAMER_2). Alleen het oude-huurder-vinkje aanvinken
+    # mag Vincent niet per ongeluk meenemen (en andersom).
     _zet_oude_huurders(app_client, [OUDE_HUURDER])
     resp = app_client.post(
         "/pand/mahoniestraat/huurders/mailen",

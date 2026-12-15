@@ -15,8 +15,8 @@ def _pand(**overrides) -> Pand:
         google_sheet_worksheet="Huurders", history_worksheet="Historie",
         bunq_rekening_iban="NL55BUNQ2000000001",
         verhuurders=[
-            Verhuurder(naam="Jurian Reckman", adres="Batavierenplantsoen 33, Haarlem"),
-            Verhuurder(naam="Justin Winkelman", adres="Rijksstraatweg 98, Haarlem"),
+            Verhuurder(naam="Joost Hendriks", adres="Testplantsoen 33, Haarlem"),
+            Verhuurder(naam="Bram Dekker", adres="Proefweg 98, Haarlem"),
         ],
     )
     basis.update(overrides)
@@ -25,7 +25,7 @@ def _pand(**overrides) -> Pand:
 
 def _metadata(**overrides) -> dict:
     basis = dict(
-        email="bence@example.com", huurder_naam="Bence Neumayer", kamer="1", borg="1000,00",
+        email="pieter@example.com", huurder_naam="Pieter Brouwer", kamer="1", borg="1000,00",
         huurprijs="919,00", ingangsdatum_iso="2026-07-10", borgsteller_naam="", borgsteller_email="",
     )
     basis.update(overrides)
@@ -140,7 +140,7 @@ def test_bouw_huurder_herinnering_alleen_betaal_bevestigt_ondertekening():
 def test_bouw_tekenmail_overig_herinnering_is_altijd_een_herinnering():
     pand = _pand()
     mail = ondertekenen.bouw_tekenmail_overig_herinnering(
-        "verhuurder", "Jurian Reckman", pand, _metadata(), "https://steenhub.nl/tekenen/def"
+        "verhuurder", "Joost Hendriks", pand, _metadata(), "https://steenhub.nl/tekenen/def"
     )
     assert "Reminder" in mail["onderwerp"]
     assert "we have not yet received your signature" in mail["tekst"]
@@ -152,38 +152,38 @@ def test_bouw_tekenmail_overig_herinnering_is_altijd_een_herinnering():
 
 def test_bouw_getekend_contract_mail_huurder_engels_met_gemeente_hint():
     pand = _pand()
-    mail = ondertekenen.bouw_getekend_contract_mail(pand, _metadata(), "huurder", "Bence Neumayer")
+    mail = ondertekenen.bouw_getekend_contract_mail(pand, _metadata(), "huurder", "Pieter Brouwer")
     assert mail["onderwerp"] == "Signed rental agreement - Mahoniestraat 15, 1"
-    assert mail["tekst"].startswith("Dear Bence Neumayer,")
+    assert mail["tekst"].startswith("Dear Pieter Brouwer,")
     assert "register (inschrijven)" in mail["tekst"]
 
 
 def test_bouw_getekend_contract_mail_borgsteller_engels_eigen_administratie():
     pand = _pand()
     mail = ondertekenen.bouw_getekend_contract_mail(
-        pand, _metadata(borgsteller_naam="Ouder van Bence"), "borgsteller", "Ouder van Bence",
+        pand, _metadata(borgsteller_naam="Ouder van Pieter"), "borgsteller", "Ouder van Pieter",
     )
-    assert mail["tekst"].startswith("Dear Ouder van Bence,")
+    assert mail["tekst"].startswith("Dear Ouder van Pieter,")
     assert "own records as guarantor" in mail["tekst"]
-    assert "Bence Neumayer" in mail["tekst"]  # noemt de huurder
+    assert "Pieter Brouwer" in mail["tekst"]  # noemt de huurder
 
 
 def test_bouw_getekend_contract_mail_verhuurder_nederlands_met_documenten_link():
     pand = _pand()
     mail = ondertekenen.bouw_getekend_contract_mail(
-        pand, _metadata(), "verhuurder", "Jurian Reckman",
-        documenten_url="https://steenhub.nl/pand/mahoniestraat/documenten/Huidige%20huurders/Bence%20Neumayer",
+        pand, _metadata(), "verhuurder", "Joost Hendriks",
+        documenten_url="https://steenhub.nl/pand/mahoniestraat/documenten/Huidige%20huurders/Pieter%20Brouwer",
     )
     assert mail["onderwerp"] == "Getekend huurcontract - Mahoniestraat 15, 1"
-    assert mail["tekst"].startswith("Beste Jurian Reckman,")
-    assert "Bence Neumayer" in mail["tekst"]
-    assert "https://steenhub.nl/pand/mahoniestraat/documenten/Huidige%20huurders/Bence%20Neumayer" in mail["tekst"]
+    assert mail["tekst"].startswith("Beste Joost Hendriks,")
+    assert "Pieter Brouwer" in mail["tekst"]
+    assert "https://steenhub.nl/pand/mahoniestraat/documenten/Huidige%20huurders/Pieter%20Brouwer" in mail["tekst"]
 
 
 def test_bouw_getekend_contract_mail_verhuurder_zonder_documenten_url():
     pand = _pand()
-    mail = ondertekenen.bouw_getekend_contract_mail(pand, _metadata(), "verhuurder", "Justin Winkelman")
-    assert mail["tekst"].startswith("Beste Justin Winkelman,")
+    mail = ondertekenen.bouw_getekend_contract_mail(pand, _metadata(), "verhuurder", "Bram Dekker")
+    assert mail["tekst"].startswith("Beste Bram Dekker,")
     assert "Documenten" not in mail["tekst"]
 
 
@@ -193,12 +193,12 @@ def test_bouw_getekend_contract_mail_verhuurder_zonder_documenten_url():
 def test_start_ondertekenronde_bevat_huurder_en_alle_verhuurders(tmp_path):
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     rollen = [(o["rol"], o["naam"], o["email"]) for o in ronde["ondertekenaars"]]
-    assert ("huurder", "Bence Neumayer", "bence@example.com") in rollen
-    assert ("verhuurder", "Jurian Reckman", "jurian@example.com") in rollen
-    assert ("verhuurder", "Justin Winkelman", "justin@example.com") in rollen
+    assert ("huurder", "Pieter Brouwer", "pieter@example.com") in rollen
+    assert ("verhuurder", "Joost Hendriks", "joost@example.com") in rollen
+    assert ("verhuurder", "Bram Dekker", "bram@example.com") in rollen
     assert len(ronde["ondertekenaars"]) == 3  # geen borgsteller in deze metadata
     # elke ondertekenaar heeft een unieke token
     tokens = [o["token"] for o in ronde["ondertekenaars"]]
@@ -206,24 +206,24 @@ def test_start_ondertekenronde_bevat_huurder_en_alle_verhuurders(tmp_path):
 
 
 def test_start_ondertekenronde_voegt_borgsteller_toe_indien_bekend(tmp_path):
-    metadata = _metadata(borgsteller_naam="Tamás Neumayer", borgsteller_email="tamas@example.com")
+    metadata = _metadata(borgsteller_naam="Zoltán Brouwer", borgsteller_email="zoltan@example.com")
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", metadata,
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     borgsteller = next(o for o in ronde["ondertekenaars"] if o["rol"] == "borgsteller")
-    assert borgsteller["naam"] == "Tamás Neumayer"
-    assert borgsteller["email"] == "tamas@example.com"
+    assert borgsteller["naam"] == "Zoltán Brouwer"
+    assert borgsteller["email"] == "zoltan@example.com"
 
 
 def test_start_ondertekenronde_is_idempotent(tmp_path):
     eerste = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     tweede = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     # dezelfde tokens, geen nieuwe ronde/tokens aangemaakt bij een 2e aanroep
     assert eerste["ondertekenaars"] == tweede["ondertekenaars"]
@@ -232,7 +232,7 @@ def test_start_ondertekenronde_is_idempotent(tmp_path):
 def test_zoek_via_token_vindt_de_juiste_ondertekenaar(tmp_path):
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     token = ronde["ondertekenaars"][0]["token"]
     gevonden = ondertekenen.zoek_via_token(token, str(tmp_path))
@@ -253,25 +253,25 @@ def test_zoek_via_token_onbekende_token_geeft_none(tmp_path):
 def test_markeer_ondertekend_zet_tijdstip_ip_en_naam(tmp_path):
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     huurder_id = ronde["ondertekenaars"][0]["id"]
     bijgewerkt = ondertekenen.markeer_ondertekend(
         "mahoniestraat", "contract.html", huurder_id, str(tmp_path),
-        ip_adres="203.0.113.5", user_agent="Testbrowser/1.0", getekende_naam="Bence Neumayer",
+        ip_adres="203.0.113.5", user_agent="Testbrowser/1.0", getekende_naam="Pieter Brouwer",
     )
     huurder = next(o for o in bijgewerkt["ondertekenaars"] if o["id"] == huurder_id)
     assert huurder["ondertekend_op"] is not None
     assert huurder["ip_adres"] == "203.0.113.5"
     assert huurder["user_agent"] == "Testbrowser/1.0"
-    assert huurder["getekende_naam"] == "Bence Neumayer"
+    assert huurder["getekende_naam"] == "Pieter Brouwer"
     assert ondertekenen.alles_getekend(bijgewerkt) is False  # verhuurders hebben nog niet getekend
 
 
 def test_markeer_ondertekend_is_idempotent_overschrijft_niet(tmp_path):
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     huurder_id = ronde["ondertekenaars"][0]["id"]
     eerste = ondertekenen.markeer_ondertekend(
@@ -289,7 +289,7 @@ def test_markeer_ondertekend_is_idempotent_overschrijft_niet(tmp_path):
 def test_alles_getekend_true_als_iedereen_getekend_heeft(tmp_path):
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     for o in ronde["ondertekenaars"]:
         ronde = ondertekenen.markeer_ondertekend(
@@ -337,7 +337,7 @@ def test_handtekening_base64_uit_data_url_te_groot_geeft_none():
 def test_bouw_handtekeningen_html_escaped_getypte_naam(tmp_path):
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     huurder_id = ronde["ondertekenaars"][0]["id"]
     ronde = ondertekenen.markeer_ondertekend(
@@ -353,13 +353,13 @@ def test_bouw_handtekeningen_html_escaped_getypte_naam(tmp_path):
 def test_bouw_handtekeningen_html_toont_getekende_afbeelding(tmp_path):
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     huurder_id = ronde["ondertekenaars"][0]["id"]
     payload = ondertekenen.handtekening_base64_uit_data_url(_GELDIGE_PNG_DATA_URL)
     ronde = ondertekenen.markeer_ondertekend(
         "mahoniestraat", "contract.html", huurder_id, str(tmp_path),
-        "203.0.113.5", "UA", "Bence Neumayer", payload,
+        "203.0.113.5", "UA", "Pieter Brouwer", payload,
     )
     html = ondertekenen.bouw_handtekeningen_html(ronde)
     assert f'src="data:image/png;base64,{payload}"' in html
@@ -368,11 +368,11 @@ def test_bouw_handtekeningen_html_toont_getekende_afbeelding(tmp_path):
 def test_bouw_handtekeningen_html_zonder_afbeelding_toont_geen_img_tag(tmp_path):
     ronde = ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     huurder_id = ronde["ondertekenaars"][0]["id"]
     ronde = ondertekenen.markeer_ondertekend(
-        "mahoniestraat", "contract.html", huurder_id, str(tmp_path), "203.0.113.5", "UA", "Bence Neumayer",
+        "mahoniestraat", "contract.html", huurder_id, str(tmp_path), "203.0.113.5", "UA", "Pieter Brouwer",
     )
     html = ondertekenen.bouw_handtekeningen_html(ronde)
     assert "<img" not in html
@@ -384,7 +384,7 @@ def test_bouw_handtekeningen_html_zonder_afbeelding_toont_geen_img_tag(tmp_path)
 def test_markeer_verzonden_zet_tijdstip(tmp_path):
     ondertekenen.start_ondertekenronde(
         _pand(), "mahoniestraat", "contract.html", _metadata(),
-        verhuurder_emails=["jurian@example.com", "justin@example.com"], state_dir=str(tmp_path),
+        verhuurder_emails=["joost@example.com", "bram@example.com"], state_dir=str(tmp_path),
     )
     assert ondertekenen.lees_ondertekenronde("mahoniestraat", "contract.html", str(tmp_path))["verzonden_op"] is None
     ronde = ondertekenen.markeer_verzonden("mahoniestraat", "contract.html", str(tmp_path))

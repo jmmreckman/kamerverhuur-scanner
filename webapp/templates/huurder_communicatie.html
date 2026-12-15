@@ -110,7 +110,7 @@
   <p class="muted">Exporteer in WhatsApp de chat met deze huurder (Chat openen &middot; menu &middot; Meer &middot; <strong>Chat exporteren &middot; Zonder media</strong>) en upload hier het .txt-bestand, of plak de tekst. Alle berichten komen in de tijdlijn. Opnieuw importeren voegt niets dubbel toe.</p>
   <form method="post" enctype="multipart/form-data" action="{{ url_for('huurder_communicatie_whatsapp', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">
     <label>Jouw naam zoals die in de chat staat (de rest wordt als de huurder gezien)
-      <input type="text" name="eigen_naam" value="{{ current_user.id }}" placeholder="bv. Jurian">
+      <input type="text" name="eigen_naam" value="{{ current_user.id }}" placeholder="bv. Joost">
     </label>
     <label style="margin-top:.6rem;display:block">Exportbestand (.txt)
       <input type="file" name="bestand" accept=".txt,text/plain">

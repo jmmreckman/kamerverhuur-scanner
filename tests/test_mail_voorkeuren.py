@@ -32,47 +32,47 @@ def test_heeft_toegang_specifiek_pand():
 
 def test_ontvangers_filtert_afgemeld_adres_uit_basis():
     users = {
-        "jurian": {"email": "jurian@example.com", "alle_panden": True, "mail_voorkeuren": {"huishouden": False}},
+        "joost": {"email": "joost@example.com", "alle_panden": True, "mail_voorkeuren": {"huishouden": False}},
     }
-    resultaat = ontvangers(users, "mahoniestraat", "huishouden", ["jurian@example.com", "extern@example.com"])
+    resultaat = ontvangers(users, "mahoniestraat", "huishouden", ["joost@example.com", "extern@example.com"])
     assert resultaat == ["extern@example.com"]  # extern@ heeft geen account, blijft gewoon staan
 
 
 def test_ontvangers_voegt_nog_niet_aanwezig_adres_toe():
     users = {
-        "jurian": {"email": "jurian@example.com", "alle_panden": True},
+        "joost": {"email": "joost@example.com", "alle_panden": True},
     }
     resultaat = ontvangers(users, "mahoniestraat", "huishouden", [])
-    assert resultaat == ["jurian@example.com"]
+    assert resultaat == ["joost@example.com"]
 
 
 def test_ontvangers_zonder_toegang_tot_pand_wordt_niet_toegevoegd():
     users = {
-        "justin": {"email": "justin@example.com", "alle_panden": False, "panden": ["mahoniestraat"]},
+        "bram": {"email": "bram@example.com", "alle_panden": False, "panden": ["mahoniestraat"]},
     }
     resultaat = ontvangers(users, "baumannlaan", "huishouden", [])
     assert resultaat == []
 
 
 def test_ontvangers_gebruiker_zonder_email_heeft_geen_effect():
-    users = {"jurian": {"alle_panden": True, "mail_voorkeuren": {"huishouden": False}}}
-    resultaat = ontvangers(users, "mahoniestraat", "huishouden", ["jurian@example.com"])
-    assert resultaat == ["jurian@example.com"]  # geen e-mailadres bij het account = geen effect
+    users = {"joost": {"alle_panden": True, "mail_voorkeuren": {"huishouden": False}}}
+    resultaat = ontvangers(users, "mahoniestraat", "huishouden", ["joost@example.com"])
+    assert resultaat == ["joost@example.com"]  # geen e-mailadres bij het account = geen effect
 
 
 def test_ontvangers_geeft_geen_dubbele_adressen():
-    users = {"jurian": {"email": "jurian@example.com", "alle_panden": True}}
-    resultaat = ontvangers(users, "mahoniestraat", "huishouden", ["jurian@example.com"])
-    assert resultaat == ["jurian@example.com"]
+    users = {"joost": {"email": "joost@example.com", "alle_panden": True}}
+    resultaat = ontvangers(users, "mahoniestraat", "huishouden", ["joost@example.com"])
+    assert resultaat == ["joost@example.com"]
 
 
 def test_ontvangers_dedupliceert_ongeacht_hoofdlettergebruik():
-    # Justin's adres staat al (met een andere schrijfwijze) in EMAIL_BCC via
+    # Bram's adres staat al (met een andere schrijfwijze) in EMAIL_BCC via
     # .env; als hij op de Mailvoorkeuren-pagina zijn eigen adres invult mag
     # dat niet als los, tweede adres in de lijst belanden (dubbele mail).
-    users = {"justin": {"email": "Justin@Example.com", "alle_panden": True}}
-    resultaat = ontvangers(users, "mahoniestraat", "huishouden", ["justin@example.com"])
-    assert resultaat == ["justin@example.com"]
+    users = {"bram": {"email": "Bram@Example.com", "alle_panden": True}}
+    resultaat = ontvangers(users, "mahoniestraat", "huishouden", ["bram@example.com"])
+    assert resultaat == ["bram@example.com"]
 
 
 def test_laad_users_ontbrekend_bestand_geeft_leeg_dict(tmp_path):
@@ -81,8 +81,8 @@ def test_laad_users_ontbrekend_bestand_geeft_leeg_dict(tmp_path):
 
 def test_laad_users_leest_json(tmp_path):
     pad = tmp_path / "users.json"
-    pad.write_text(json.dumps({"jurian": {"email": "jurian@example.com"}}))
-    assert laad_users(str(pad)) == {"jurian": {"email": "jurian@example.com"}}
+    pad.write_text(json.dumps({"joost": {"email": "joost@example.com"}}))
+    assert laad_users(str(pad)) == {"joost": {"email": "joost@example.com"}}
 
 
 def test_notificatie_types_hebben_titel_en_uitleg():

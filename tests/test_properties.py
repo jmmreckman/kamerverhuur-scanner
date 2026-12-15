@@ -39,10 +39,10 @@ def test_extra_bcc_als_lijst_uit_zet_pand(tmp_path):
     path.write_text("[]")
     zet_pand(str(path), "mahoniestraat", {
         "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-        "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": ["justin@example.com"],
+        "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": ["bram@example.com"],
     })
     panden = load_properties(str(path))
-    assert panden[0].extra_bcc == ["justin@example.com"]
+    assert panden[0].extra_bcc == ["bram@example.com"]
 
 
 def test_onderhoud_reserve_wordt_geparsed_naar_decimal(tmp_path):
@@ -103,10 +103,10 @@ def test_extra_bcc_als_komma_string_wordt_genormaliseerd(tmp_path):
     path = tmp_path / "properties.json"
     path.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "x",
-         "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": "justin@example.com, extra@example.com"},
+         "bunq_rekening_iban": "NL55BUNQ2000000001", "extra_bcc": "bram@example.com, extra@example.com"},
     ]))
     panden = load_properties(str(path))
-    assert panden[0].extra_bcc == ["justin@example.com", "extra@example.com"]
+    assert panden[0].extra_bcc == ["bram@example.com", "extra@example.com"]
 
 
 def test_verhuurders_als_lijst_dicts_uit_zet_pand(tmp_path):
@@ -116,20 +116,20 @@ def test_verhuurders_als_lijst_dicts_uit_zet_pand(tmp_path):
         "naam": "Mahoniestraat 15", "google_sheet_id": "x",
         "bunq_rekening_iban": "NL55BUNQ2000000001",
         "verhuurders": [
-            {"naam": "Jurian Reckman", "adres": "Batavierenplantsoen 33, Haarlem"},
-            {"naam": "Justin Winkelman", "adres": "Rijksstraatweg 98, Haarlem"},
+            {"naam": "Joost Hendriks", "adres": "Testplantsoen 33, Haarlem"},
+            {"naam": "Bram Dekker", "adres": "Proefweg 98, Haarlem"},
         ],
-        "postcode": "3077WD", "plaats": "Rotterdam", "rekeninghouder_naam": "JMM Reckman",
+        "postcode": "3077WD", "plaats": "Rotterdam", "rekeninghouder_naam": "JMM Hendriks",
         "gedeelde_ruimtes": "keuken, badkamer, tuin", "bijzondere_bepalingen": "Geen huisdieren.",
         "gemeente_meldpunt": "www.rotterdam.nl/ongewenst-verhuurgedrag-melden",
     })
     panden = load_properties(str(path))
     pand = panden[0]
-    assert [v.naam for v in pand.verhuurders] == ["Jurian Reckman", "Justin Winkelman"]
-    assert pand.verhuurders[0].adres == "Batavierenplantsoen 33, Haarlem"
+    assert [v.naam for v in pand.verhuurders] == ["Joost Hendriks", "Bram Dekker"]
+    assert pand.verhuurders[0].adres == "Testplantsoen 33, Haarlem"
     assert pand.postcode == "3077WD"
     assert pand.plaats == "Rotterdam"
-    assert pand.rekeninghouder_naam == "JMM Reckman"
+    assert pand.rekeninghouder_naam == "JMM Hendriks"
     assert pand.gedeelde_ruimtes == "keuken, badkamer, tuin"
     assert pand.bijzondere_bepalingen == "Geen huisdieren."
     assert pand.gemeente_meldpunt == "www.rotterdam.nl/ongewenst-verhuurgedrag-melden"
@@ -140,13 +140,13 @@ def test_verhuurders_als_tekst_met_pipe_wordt_genormaliseerd(tmp_path):
     path.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "x",
          "bunq_rekening_iban": "NL55BUNQ2000000001",
-         "verhuurders": "Jurian Reckman | Batavierenplantsoen 33, Haarlem\nJustin Winkelman"},
+         "verhuurders": "Joost Hendriks | Testplantsoen 33, Haarlem\nBram Dekker"},
     ]))
     panden = load_properties(str(path))
     verhuurders = panden[0].verhuurders
-    assert verhuurders[0].naam == "Jurian Reckman"
-    assert verhuurders[0].adres == "Batavierenplantsoen 33, Haarlem"
-    assert verhuurders[1].naam == "Justin Winkelman"
+    assert verhuurders[0].naam == "Joost Hendriks"
+    assert verhuurders[0].adres == "Testplantsoen 33, Haarlem"
+    assert verhuurders[1].naam == "Bram Dekker"
     assert verhuurders[1].adres == ""
 
 

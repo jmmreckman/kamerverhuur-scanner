@@ -22,9 +22,9 @@ def test_zonder_rclone_remote_doet_niets(monkeypatch):
     aangeroepen = []
     monkeypatch.setattr(drive_sync.subprocess, "run", lambda *a, **k: aangeroepen.append(a))
     config = _config(None)
-    assert drive_sync.upload_bestand(config, PAND, "Luisa", "contract.pdf", b"x") is False
-    assert drive_sync.maak_huurder_map(config, PAND, "Luisa") is False
-    assert drive_sync.verhuis_naar_oude_huurders(config, PAND, "Luisa") is False
+    assert drive_sync.upload_bestand(config, PAND, "Lotte", "contract.pdf", b"x") is False
+    assert drive_sync.maak_huurder_map(config, PAND, "Lotte") is False
+    assert drive_sync.verhuis_naar_oude_huurders(config, PAND, "Lotte") is False
     assert aangeroepen == []
 
 
@@ -39,11 +39,11 @@ def test_upload_bestand_roept_rclone_rcat_met_juist_pad(monkeypatch):
 
     monkeypatch.setattr(drive_sync.subprocess, "run", _fake_run)
     config = _config("gdrive:vastgoed")
-    ok = drive_sync.upload_bestand(config, PAND, "Luisa Fernandez", "contract.pdf", b"inhoud")
+    ok = drive_sync.upload_bestand(config, PAND, "Lotte Fernandez", "contract.pdf", b"inhoud")
     assert ok is True
     (cmd, kwargs), = aangeroepen
     assert cmd == [
-        "rclone", "rcat", "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Luisa Fernandez/contract.pdf",
+        "rclone", "rcat", "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Lotte Fernandez/contract.pdf",
     ]
     assert kwargs["input"] == b"inhoud"
 
@@ -52,9 +52,9 @@ def test_maak_huurder_map_roept_rclone_mkdir(monkeypatch):
     aangeroepen = []
     monkeypatch.setattr(drive_sync.subprocess, "run", lambda cmd, **k: aangeroepen.append(cmd))
     config = _config("gdrive:vastgoed")
-    assert drive_sync.maak_huurder_map(config, PAND, "Luisa") is True
+    assert drive_sync.maak_huurder_map(config, PAND, "Lotte") is True
     assert aangeroepen == [
-        ["rclone", "mkdir", "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Luisa"],
+        ["rclone", "mkdir", "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Lotte"],
     ]
 
 
@@ -62,11 +62,11 @@ def test_verhuis_naar_oude_huurders_roept_rclone_moveto(monkeypatch):
     aangeroepen = []
     monkeypatch.setattr(drive_sync.subprocess, "run", lambda cmd, **k: aangeroepen.append(cmd))
     config = _config("gdrive:vastgoed")
-    assert drive_sync.verhuis_naar_oude_huurders(config, PAND, "Luisa") is True
+    assert drive_sync.verhuis_naar_oude_huurders(config, PAND, "Lotte") is True
     assert aangeroepen == [[
         "rclone", "moveto",
-        "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Luisa",
-        "gdrive:vastgoed/Steenhub Mahoniestraat 15/Oude huurders/Luisa",
+        "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Lotte",
+        "gdrive:vastgoed/Steenhub Mahoniestraat 15/Oude huurders/Lotte",
     ]]
 
 
@@ -105,9 +105,9 @@ def test_mislukte_rclone_opdracht_faalt_stil(monkeypatch):
 
     monkeypatch.setattr(drive_sync.subprocess, "run", _fake_run)
     config = _config("gdrive:vastgoed")
-    assert drive_sync.upload_bestand(config, PAND, "Luisa", "contract.pdf", b"x") is False
-    assert drive_sync.maak_huurder_map(config, PAND, "Luisa") is False
-    assert drive_sync.verhuis_naar_oude_huurders(config, PAND, "Luisa") is False
+    assert drive_sync.upload_bestand(config, PAND, "Lotte", "contract.pdf", b"x") is False
+    assert drive_sync.maak_huurder_map(config, PAND, "Lotte") is False
+    assert drive_sync.verhuis_naar_oude_huurders(config, PAND, "Lotte") is False
 
 
 def test_zonder_huurder_naam_doet_niets(monkeypatch):

@@ -12,7 +12,7 @@ from kamerverhuur_scanner.models import Tenant
 from webapp.app import create_app
 
 KAMER_MET_MAIL = Tenant(
-    row_index=2, naam="Luisa", kamer="3", verwacht_bedrag=Decimal("650.00"), email="luisa@example.com",
+    row_index=2, naam="Lotte", kamer="3", verwacht_bedrag=Decimal("650.00"), email="lotte@example.com",
 )
 KAMER_ZONDER_MAIL = Tenant(
     row_index=3, naam="Piet", kamer="4", verwacht_bedrag=Decimal("650.00"),
@@ -79,7 +79,7 @@ def app_client(tmp_path, monkeypatch):
 def test_email_voorbeeldscherm_toont_opgestelde_tekst(app_client):
     resp = app_client.get("/pand/mahoniestraat/kamers/3/email/herinnering")
     assert resp.status_code == 200
-    assert b"Luisa" in resp.data
+    assert b"Lotte" in resp.data
 
 
 def test_email_zonder_adres_stuurt_terug_met_melding(app_client):
@@ -101,9 +101,9 @@ def test_versturen_roept_mailer_aan_en_flasht_bevestiging(app_client, verstuurde
     )
     assert resp.status_code == 200
     assert len(verstuurde_mails) == 1
-    assert verstuurde_mails[0]["aan"] == "luisa@example.com"
+    assert verstuurde_mails[0]["aan"] == "lotte@example.com"
     assert verstuurde_mails[0]["onderwerp"] == "Test onderwerp"
-    assert "verstuurd naar luisa" in resp.get_data(as_text=True).lower()
+    assert "verstuurd naar lotte" in resp.get_data(as_text=True).lower()
 
 
 def test_mailerror_bij_versturen_toont_foutmelding_en_behoudt_formulier(app_client, monkeypatch):
@@ -125,13 +125,13 @@ def test_mailerror_bij_versturen_toont_foutmelding_en_behoudt_formulier(app_clie
 def test_bcc_combineert_globale_en_pand_specifieke_adressen(tmp_path, monkeypatch, verstuurde_mails):
     client = _app_client(
         tmp_path, monkeypatch,
-        extra_bcc=["justin@example.com"], email_bcc=["eigenaar@example.com"],
+        extra_bcc=["bram@example.com"], email_bcc=["eigenaar@example.com"],
     )
     client.post(
         "/pand/mahoniestraat/kamers/3/email/herinnering",
         data={"onderwerp": "Test onderwerp", "tekst": "Test tekst"},
     )
-    assert verstuurde_mails[0]["bcc"] == ["eigenaar@example.com", "justin@example.com"]
+    assert verstuurde_mails[0]["bcc"] == ["eigenaar@example.com", "bram@example.com"]
 
 
 def test_bcc_zonder_extra_bcc_bevat_alleen_globaal_adres(tmp_path, monkeypatch, verstuurde_mails):

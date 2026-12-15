@@ -15,7 +15,7 @@ def _config(**overrides) -> Config:
         bedrag_tolerantie=1, vooruitbetaling_dagen=14,
         smtp_host="smtp.example.com", smtp_port=587, smtp_username="info@steenhub.nl",
         smtp_password="geheim", smtp_from_email="info@steenhub.nl", smtp_from_naam="Steenhub",
-        email_bcc=["eigenaar@example.com", "justin@example.com"],
+        email_bcc=["eigenaar@example.com", "bram@example.com"],
     )
     basis.update(overrides)
     return Config(**basis)
@@ -33,7 +33,7 @@ def test_verstuur_email_gebruikt_starttls_en_bcc(mock_smtp_cls):
     mock_smtp_cls.return_value.__enter__.return_value = smtp_instance
     config = _config()
 
-    verstuur_email(config, "huurder@example.com", "Betaalherinnering", "Beste Luisa,\n\n...")
+    verstuur_email(config, "huurder@example.com", "Betaalherinnering", "Beste Lotte,\n\n...")
 
     mock_smtp_cls.assert_called_once_with("smtp.example.com", 587, timeout=20)
     smtp_instance.starttls.assert_called_once()
@@ -41,7 +41,7 @@ def test_verstuur_email_gebruikt_starttls_en_bcc(mock_smtp_cls):
     assert smtp_instance.send_message.call_count == 1
     verzonden_bericht = smtp_instance.send_message.call_args[0][0]
     assert verzonden_bericht["To"] == "huurder@example.com"
-    assert verzonden_bericht["Bcc"] == "eigenaar@example.com, justin@example.com"
+    assert verzonden_bericht["Bcc"] == "eigenaar@example.com, bram@example.com"
     assert "info@steenhub.nl" in verzonden_bericht["From"]
 
 
@@ -49,7 +49,7 @@ def test_verstuur_email_gebruikt_starttls_en_bcc(mock_smtp_cls):
 def test_verstuur_email_expliciete_bcc_overschrijft_config(mock_smtp_cls):
     smtp_instance = MagicMock()
     mock_smtp_cls.return_value.__enter__.return_value = smtp_instance
-    config = _config()  # config.email_bcc = eigenaar + justin
+    config = _config()  # config.email_bcc = eigenaar + bram
 
     verstuur_email(config, "huurder@example.com", "Onderwerp", "Tekst", bcc=["alleen-dit-pand@example.com"])
 
@@ -105,10 +105,10 @@ def test_verstuur_email_met_cc(mock_smtp_cls):
     mock_smtp_cls.return_value.__enter__.return_value = smtp_instance
     config = _config()
 
-    verstuur_email(config, "huurder@example.com", "Onderwerp", "Tekst", cc=["jurian@steenhub.nl", "justin@steenhub.nl"])
+    verstuur_email(config, "huurder@example.com", "Onderwerp", "Tekst", cc=["joost@steenhub.nl", "bram@steenhub.nl"])
 
     verzonden_bericht = smtp_instance.send_message.call_args[0][0]
-    assert verzonden_bericht["Cc"] == "jurian@steenhub.nl, justin@steenhub.nl"
+    assert verzonden_bericht["Cc"] == "joost@steenhub.nl, bram@steenhub.nl"
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")

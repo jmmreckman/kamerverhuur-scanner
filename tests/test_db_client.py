@@ -467,7 +467,7 @@ def test_pand_opslaan_en_laden(tmp_path):
         "naam": "Mahoniestraat 15", "google_sheet_id": "sheet123",
         "bunq_rekening_iban": "NL00 BUNQ 0000 1111", "extra_bcc": ["a@x.nl", "b@x.nl"],
         "postcode": "3000AA", "plaats": "Rotterdam",
-        "verhuurders": [{"naam": "Jurian", "adres": "Ergens 1"}],
+        "verhuurders": [{"naam": "Joost", "adres": "Ergens 1"}],
         "heeft_bold_slot": True, "hypotheek_rente_per_maand": "850,50",
         "hypotheek_schuld": "200000",
         "aantal_eigenaren": "2", "sleutels": ["voordeur", "berging"], "kleur": "#1b7a43",
@@ -480,7 +480,7 @@ def test_pand_opslaan_en_laden(tmp_path):
     assert p.naam == "Mahoniestraat 15"
     assert p.bunq_rekening_iban == "NL00BUNQ00001111"  # genormaliseerd
     assert p.extra_bcc == ["a@x.nl", "b@x.nl"]
-    assert p.verhuurders[0].naam == "Jurian"
+    assert p.verhuurders[0].naam == "Joost"
     assert p.hypotheek_rente_per_maand == Decimal("850.50")
     assert p.hypotheek_schuld == Decimal("200000")
     assert p.aantal_eigenaren == 2

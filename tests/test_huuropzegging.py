@@ -11,10 +11,10 @@ from kamerverhuur_scanner.models import Tenant
 from webapp.app import create_app
 
 KAMER_1 = Tenant(
-    row_index=2, naam="Luisa", kamer="1", verwacht_bedrag=Decimal("650.00"),
-    email="luisa@example.com", opmerking="rustige huurder",
+    row_index=2, naam="Lotte", kamer="1", verwacht_bedrag=Decimal("650.00"),
+    email="lotte@example.com", opmerking="rustige huurder",
 )
-KAMER_2 = Tenant(row_index=3, naam="Vladislav", kamer="2", verwacht_bedrag=Decimal("650.00"))
+KAMER_2 = Tenant(row_index=3, naam="Vincent", kamer="2", verwacht_bedrag=Decimal("650.00"))
 
 
 class FakeSheetClient:
@@ -67,8 +67,8 @@ def test_formulier_toont_huidige_huurders(app_client):
     resp = app_client.get("/pand/mahoniestraat/huuropzegging")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert "Luisa" in body
-    assert "Vladislav" in body
+    assert "Lotte" in body
+    assert "Vincent" in body
 
 
 def test_opzegging_verwerkt_nieuwe_einddatum(app_client):
@@ -82,8 +82,8 @@ def test_opzegging_verwerkt_nieuwe_einddatum(app_client):
     assert update["row_index"] == 2
     assert update["contract_einddatum"] == "30-09-2026"
     # de rest van de kamergegevens mag niet verloren gaan
-    assert update["naam"] == "Luisa"
-    assert update["email"] == "luisa@example.com"
+    assert update["naam"] == "Lotte"
+    assert update["email"] == "lotte@example.com"
     assert update["opmerking"] == "rustige huurder"
     assert "verwerkt" in resp.get_data(as_text=True).lower()
 

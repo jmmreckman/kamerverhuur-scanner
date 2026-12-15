@@ -113,7 +113,7 @@ def test_controleer_en_meld_mailt_een_keer_per_maand(tmp_path, monkeypatch):
     monkeypatch.setattr(bunq_module, "BunqClient", FakeBunq)
     monkeypatch.setattr(mailer_module, "verstuur_email", lambda config, aan, onderwerp, tekst, bcc=None: verstuurd.append((aan, onderwerp, bcc)))
     users = tmp_path / "users.json"
-    users.write_text(json.dumps({"justin": {"email": "justin@example.com", "alle_panden": False, "panden": ["dordtselaan"]}}))
+    users.write_text(json.dumps({"bram": {"email": "bram@example.com", "alle_panden": False, "panden": ["dordtselaan"]}}))
     config = SimpleNamespace(
         state_dir=str(tmp_path), users_file=str(users),
         email_bcc_beheerder=[], email_bcc=["beheerder@example.com"],

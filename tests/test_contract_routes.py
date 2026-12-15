@@ -11,7 +11,7 @@ from kamerverhuur_scanner.config import Config
 from kamerverhuur_scanner.models import Tenant
 from webapp.app import create_app
 
-KAMER_1 = Tenant(row_index=2, naam="Bence Neumayer", kamer="1", verwacht_bedrag=Decimal("919.00"))
+KAMER_1 = Tenant(row_index=2, naam="Pieter Brouwer", kamer="1", verwacht_bedrag=Decimal("919.00"))
 
 
 class FakeSheetClient:
@@ -47,9 +47,9 @@ def app_client(tmp_path, monkeypatch):
     properties_file.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
          "bunq_rekening_iban": "NL55BUNQ2000000001",
-         "postcode": "3077WD", "plaats": "Rotterdam", "rekeninghouder_naam": "JMM Reckman",
-         "gedeelde_ruimtes": "keuken, badkamer, tuin", "extra_bcc": ["justin@example.com"],
-         "verhuurders": [{"naam": "Jurian Reckman", "adres": "Batavierenplantsoen 33, Haarlem"}]},
+         "postcode": "3077WD", "plaats": "Rotterdam", "rekeninghouder_naam": "JMM Hendriks",
+         "gedeelde_ruimtes": "keuken, badkamer, tuin", "extra_bcc": ["bram@example.com"],
+         "verhuurders": [{"naam": "Joost Hendriks", "adres": "Testplantsoen 33, Haarlem"}]},
     ]))
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
@@ -62,7 +62,7 @@ def app_client(tmp_path, monkeypatch):
         bedrag_tolerantie=Decimal("0.01"), vooruitbetaling_dagen=14,
         smtp_host="smtp.example.com", smtp_port=587, smtp_username="info@steenhub.nl",
         smtp_password="geheim", smtp_from_email="info@steenhub.nl", smtp_from_naam="Steenhub",
-        email_bcc=["jurian@example.com"],
+        email_bcc=["joost@example.com"],
     )
     app = create_app(config)
     app.testing = True
@@ -78,7 +78,7 @@ def test_contract_nieuw_toont_kamerselectie(app_client):
 
 
 def test_contract_nieuw_vult_gegevens_van_aanmelding_vooraf_in(app_client):
-    # KAMER_1 heeft zelf geen huurder-data (naam "Bence Neumayer" komt van een
+    # KAMER_1 heeft zelf geen huurder-data (naam "Pieter Brouwer" komt van een
     # eerdere/huidige huurder) - komt iemand net binnen via een aanmelding
     # (zie Aanmeldingen > "Contract maken"), dan moeten diens eigen gegevens
     # in het formulier staan, niet die van de huidige/vorige huurder.
@@ -121,9 +121,9 @@ def test_contract_genereren_schrijft_gegevens_terug_naar_sheet(app_client):
     resp = app_client.post(
         "/pand/mahoniestraat/contracten/nieuw",
         data={
-            "kamer": "1", "huurder_naam": "Bence Neumayer", "geboortedatum": "27-11-2000",
+            "kamer": "1", "huurder_naam": "Pieter Brouwer", "geboortedatum": "27-11-2000",
             "geboorteplaats": "Tatabánya, Hungary", "studentnummer": "1124601",
-            "studierichting": "Consultancy", "borgsteller_naam": "Tamás Neumayer",
+            "studierichting": "Consultancy", "borgsteller_naam": "Zoltán Brouwer",
             "borgsteller_relatie": "Vader", "kale_huurprijs": "711,49", "servicekosten": "207,51",
             "huurprijs": "919,00", "borg": "1000,00", "aantal_bewoners": "6",
             "ingangsdatum": "2026-07-01", "einddatum": "2028-07-01", "bijzonderheden": "",
@@ -136,7 +136,7 @@ def test_contract_genereren_schrijft_gegevens_terug_naar_sheet(app_client):
     assert update["row_index"] == 2
     assert update["geboortedatum"] == "27-11-2000"
     assert update["studentnummer"] == "1124601"
-    assert update["borgsteller_naam"] == "Tamás Neumayer"
+    assert update["borgsteller_naam"] == "Zoltán Brouwer"
     assert update["contract_startdatum"] == "01-07-2026"  # canoniek dd-mm-jjjj, net als de einddatum
     # zelfde huurder, alleen bijgewerkte gegevens - geen "vertrokken huurder" archivering
     assert FakeSheetClient.archiveer_aangeroepen_met is None
@@ -155,7 +155,7 @@ def test_contract_genereren_voor_andere_huurder_archiveert_de_vertrekkende(app_c
     assert resp.status_code == 200
     gearchiveerd = FakeSheetClient.archiveer_aangeroepen_met
     assert gearchiveerd is not None
-    assert gearchiveerd.naam == "Bence Neumayer"  # de oude huurder van kamer 1, niet de nieuwe
+    assert gearchiveerd.naam == "Pieter Brouwer"  # de oude huurder van kamer 1, niet de nieuwe
 
 
 def test_contract_genereren_voor_andere_huurder_verhuist_en_maakt_drive_map(app_client, monkeypatch):
@@ -179,7 +179,7 @@ def test_contract_genereren_voor_andere_huurder_verhuist_en_maakt_drive_map(app_
         follow_redirects=True,
     )
     assert resp.status_code == 200
-    assert calls["verhuisd"] == ["Bence Neumayer"]
+    assert calls["verhuisd"] == ["Pieter Brouwer"]
     assert calls["map_aangemaakt"] == ["Nieuwe Huurder"]
 
 
@@ -188,7 +188,7 @@ def test_contract_genereren_zonder_vinkje_laat_sheet_ongemoeid(app_client):
     resp = app_client.post(
         "/pand/mahoniestraat/contracten/nieuw",
         data={
-            "kamer": "1", "huurder_naam": "Bence Neumayer", "huurprijs": "919,00",
+            "kamer": "1", "huurder_naam": "Pieter Brouwer", "huurprijs": "919,00",
             "ingangsdatum": "2026-07-01",
             # geen "schrijf_terug_naar_sheet" veld - alsof het vinkje is uitgezet
         },
@@ -202,7 +202,7 @@ def test_contract_bekijken_en_pdf_downloaden(app_client):
     app_client.post(
         "/pand/mahoniestraat/contracten/nieuw",
         data={
-            "kamer": "1", "huurder_naam": "Bence Neumayer", "huurprijs": "919,00",
+            "kamer": "1", "huurder_naam": "Pieter Brouwer", "huurprijs": "919,00",
             "ingangsdatum": "2026-07-01",
         },
     )
@@ -224,8 +224,8 @@ def test_contract_bekijken_en_pdf_downloaden(app_client):
 
 def _genereer_en_haal_bestandsnaam(app_client, **overrides):
     data = {
-        "kamer": "1", "huurder_naam": "Bence Neumayer", "huurprijs": "919,00",
-        "ingangsdatum": "2026-07-01", "borg": "1000,00", "email": "bence@example.com",
+        "kamer": "1", "huurder_naam": "Pieter Brouwer", "huurprijs": "919,00",
+        "ingangsdatum": "2026-07-01", "borg": "1000,00", "email": "pieter@example.com",
     }
     data.update(overrides)
     app_client.post("/pand/mahoniestraat/contracten/nieuw", data=data)
@@ -240,8 +240,8 @@ def test_contract_genereren_stuurt_direct_door_naar_mailen(app_client):
     resp = app_client.post(
         "/pand/mahoniestraat/contracten/nieuw",
         data={
-            "kamer": "1", "huurder_naam": "Bence Neumayer", "huurprijs": "919,00",
-            "ingangsdatum": "2026-07-01", "email": "bence@example.com",
+            "kamer": "1", "huurder_naam": "Pieter Brouwer", "huurprijs": "919,00",
+            "ingangsdatum": "2026-07-01", "email": "pieter@example.com",
         },
         follow_redirects=False,
     )
@@ -254,7 +254,7 @@ def test_contract_mailen_vult_emailadres_en_engelse_tekst_voor(app_client):
     resp = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}/mailen")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert 'value="bence@example.com"' in body
+    assert 'value="pieter@example.com"' in body
     assert "sign the agreement electronically" in body
     assert "Bold" in body
 
@@ -268,17 +268,17 @@ def test_contract_mailen_verstuurt_met_pdf_bijlage_en_bcc(mock_smtp_cls, mock_ww
 
     resp = app_client.post(
         f"/pand/mahoniestraat/contracten/{bestandsnaam}/mailen",
-        data={"aan": "bence@example.com", "onderwerp": "Draft rental agreement", "tekst": "Dear Bence, ..."},
+        data={"aan": "pieter@example.com", "onderwerp": "Draft rental agreement", "tekst": "Dear Pieter, ..."},
         follow_redirects=True,
     )
     assert resp.status_code == 200
-    assert "gemaild naar bence@example.com" in resp.get_data(as_text=True)
+    assert "gemaild naar pieter@example.com" in resp.get_data(as_text=True)
 
     verzonden_bericht = smtp_instance.send_message.call_args[0][0]
-    assert verzonden_bericht["To"] == "bence@example.com"
-    # zowel het pand-specifieke extra_bcc (Justin) als het algemene EMAIL_BCC
-    # (Jurian) horen blind (BCC) meegenomen te worden - niet zichtbaar voor de huurder.
-    assert verzonden_bericht["Bcc"] == "jurian@example.com, justin@example.com"
+    assert verzonden_bericht["To"] == "pieter@example.com"
+    # zowel het pand-specifieke extra_bcc (Bram) als het algemene EMAIL_BCC
+    # (Joost) horen blind (BCC) meegenomen te worden - niet zichtbaar voor de huurder.
+    assert verzonden_bericht["Bcc"] == "joost@example.com, bram@example.com"
     assert verzonden_bericht["Cc"] is None
     bijlagen = list(verzonden_bericht.iter_attachments())
     # naast het contract hoort het per-kamer WWSO-rapport meegestuurd te worden.
@@ -302,7 +302,7 @@ def test_contract_mailen_waarschuwt_en_verstuurt_niet_als_wwso_ontbreekt(mock_sm
 
     resp = app_client.post(
         f"/pand/mahoniestraat/contracten/{bestandsnaam}/mailen",
-        data={"aan": "bence@example.com", "onderwerp": "Draft", "tekst": "Dear Bence, ..."},
+        data={"aan": "pieter@example.com", "onderwerp": "Draft", "tekst": "Dear Pieter, ..."},
     )
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
@@ -319,7 +319,7 @@ def test_contract_mailen_toch_zonder_wwso_verstuurt_alleen_contract(mock_smtp_cl
 
     resp = app_client.post(
         f"/pand/mahoniestraat/contracten/{bestandsnaam}/mailen",
-        data={"aan": "bence@example.com", "onderwerp": "Draft", "tekst": "Dear Bence, ...",
+        data={"aan": "pieter@example.com", "onderwerp": "Draft", "tekst": "Dear Pieter, ...",
               "toch_zonder_wwso": "1"},
         follow_redirects=True,
     )
@@ -396,7 +396,7 @@ def test_contractsjabloon_opslaan_en_gebruikt_bij_nieuw_contract(app_client):
     # een nieuw contract gebruikt nu meteen het aangepaste sjabloon
     bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
     contract_resp = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}")
-    assert "Speciaal artikel voor Bence Neumayer, kamer 1" in contract_resp.get_data(as_text=True)
+    assert "Speciaal artikel voor Pieter Brouwer, kamer 1" in contract_resp.get_data(as_text=True)
 
     # en het bewerkscherm toont nu de "terugzetten"-optie
     bewerk_resp = app_client.get("/beheer/contractsjabloon")
@@ -429,10 +429,10 @@ def test_contractsjabloon_vereist_alle_panden_toegang(app_client, tmp_path):
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
         "beheerder": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
-        "justin": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False, "panden": ["mahoniestraat"]},
+        "bram": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False, "panden": ["mahoniestraat"]},
     }))
     app_client.get("/logout")
-    app_client.post("/login", data={"username": "justin", "password": "geheim123"})
+    app_client.post("/login", data={"username": "bram", "password": "geheim123"})
     resp = app_client.get("/beheer/contractsjabloon", follow_redirects=True)
     assert "geen toegang" in resp.get_data(as_text=True).lower()
 
@@ -445,7 +445,7 @@ def test_contract_bewerken_toont_ingevulde_velden(app_client):
     resp = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert 'value="Bence Neumayer"' in body
+    assert 'value="Pieter Brouwer"' in body
     assert 'value="Rotterdam"' in body
     assert 'value="123456"' in body
     assert 'value="2026-07-01"' in body  # ingangsdatum
@@ -457,8 +457,8 @@ def test_contract_bewerken_post_werkt_gegevens_bij_zonder_sheet_te_raken(app_cli
     resp = app_client.post(
         f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken",
         data={
-            "kamer": "1", "huurder_naam": "Bence Neumayer - gecorrigeerd", "huurprijs": "919,00",
-            "ingangsdatum": "2026-08-01", "borg": "1000,00", "email": "bence@example.com",
+            "kamer": "1", "huurder_naam": "Pieter Brouwer - gecorrigeerd", "huurprijs": "919,00",
+            "ingangsdatum": "2026-08-01", "borg": "1000,00", "email": "pieter@example.com",
         },
         follow_redirects=True,
     )
@@ -467,7 +467,7 @@ def test_contract_bewerken_post_werkt_gegevens_bij_zonder_sheet_te_raken(app_cli
 
     contract_resp = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}")
     body = contract_resp.get_data(as_text=True)
-    assert "Bence Neumayer - gecorrigeerd" in body
+    assert "Pieter Brouwer - gecorrigeerd" in body
     assert "01-08-2026" in body  # nieuwe ingangsdatum
 
     # De sheet wordt hierbij niet aangeraakt - dat gebeurt pas bij "Verzoek tot tekenen"
@@ -493,12 +493,12 @@ def test_contract_bewerken_gecorrigeerde_naam_hernoemt_drive_map(app_client, mon
     app_client.post(
         f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken",
         data={
-            "kamer": "1", "huurder_naam": "Bence Andras Neumayer", "huurprijs": "919,00",
-            "ingangsdatum": "2026-07-01", "borg": "1000,00", "email": "bence@example.com",
+            "kamer": "1", "huurder_naam": "Pieter Andras Brouwer", "huurprijs": "919,00",
+            "ingangsdatum": "2026-07-01", "borg": "1000,00", "email": "pieter@example.com",
         },
         follow_redirects=True,
     )
-    assert ("Bence Neumayer", "Bence Andras Neumayer") in hernoemingen
+    assert ("Pieter Brouwer", "Pieter Andras Brouwer") in hernoemingen
 
 
 def test_contract_bewerken_van_getekend_contract_wordt_geweigerd(app_client):

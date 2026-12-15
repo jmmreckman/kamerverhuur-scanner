@@ -5,7 +5,7 @@
     "alle_panden": true,
     "panden": []
   },
-  "justin": {
+  "bram": {
     "wachtwoord_hash": "pbkdf2:sha256:...",
     "alle_panden": false,
     "panden": ["mahoniestraat"]

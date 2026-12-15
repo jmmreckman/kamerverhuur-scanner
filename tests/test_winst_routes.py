@@ -59,7 +59,7 @@ def opzet(tmp_path, monkeypatch):
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
         "beheerder": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
-        "justin": {
+        "bram": {
             "wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False,
             "panden": ["mahoniestraat"],
         },
@@ -125,7 +125,7 @@ def test_winst_overzicht_combineert_meerdere_panden(opzet):
 
 def test_winst_overzicht_toont_optelsom_per_pand(opzet):
     client, config = opzet
-    # justin heeft ook toegang tot mahoniestraat -> 2 beheerders, dus 1000/2 = 500 "jouw deel"
+    # bram heeft ook toegang tot mahoniestraat -> 2 beheerders, dus 1000/2 = 500 "jouw deel"
     state.voeg_winst_snapshot_toe("mahoniestraat", Decimal("1000.00"), config.state_dir)
     state.voeg_winst_snapshot_toe("baumannlaan", Decimal("500.00"), config.state_dir)
 
@@ -159,7 +159,7 @@ def test_pandkiezer_toont_totaal_overzicht_knop(opzet):
 def test_totaal_overzicht_toont_totale_winst_alle_panden(opzet):
     client, config = opzet
     # baumannlaan heeft in deze fixture maar 1 beheerder ("beheerder" zelf,
-    # via alle_panden) - justin heeft alleen toegang tot mahoniestraat.
+    # via alle_panden) - bram heeft alleen toegang tot mahoniestraat.
     state.voeg_winst_snapshot_toe("baumannlaan", Decimal("500.00"), config.state_dir)
 
     resp = client.get("/winst-overzicht")
@@ -171,7 +171,7 @@ def test_totaal_overzicht_toont_totale_winst_alle_panden(opzet):
 def test_totaal_overzicht_verdeelt_winst_bij_meerdere_beheerders(opzet):
     client, config = opzet
     state.voeg_winst_snapshot_toe("mahoniestraat", Decimal("1000.00"), config.state_dir)
-    # justin heeft ook toegang tot mahoniestraat, dus de winst van dat pand
+    # bram heeft ook toegang tot mahoniestraat, dus de winst van dat pand
     # moet hier door 2 gedeeld worden (500,00) - baumannlaan blijft onverdeeld.
     state.voeg_winst_snapshot_toe("baumannlaan", Decimal("500.00"), config.state_dir)
 
@@ -185,7 +185,7 @@ def test_testaccount_telt_niet_mee_als_beheerder_in_winstverdeling(opzet):
 
     client, config = opzet
     # Een testaccount met toegang tot alle panden toevoegen mag de winstverdeling
-    # niet veranderen: mahoniestraat blijft door 2 (beheerder + justin), niet 3.
+    # niet veranderen: mahoniestraat blijft door 2 (beheerder + bram), niet 3.
     users = json.loads(open(config.users_file).read())
     users["kijker"] = {
         "wachtwoord_hash": generate_password_hash("geheim123"),
@@ -341,16 +341,16 @@ def test_winstberekening_toont_huurinkomsten_specificatie_per_kamer(opzet):
 
 def test_winstberekening_gebruikt_nominale_huur_niet_werkelijk_ontvangen_bedrag(opzet):
     client, _config = opzet
-    # Henri betaalde deze maand een ingelopen achterstand mee - dat mag de
+    # Henk betaalde deze maand een ingelopen achterstand mee - dat mag de
     # winstberekening niet vertekenen: alleen de nominale huur telt.
     FakeSheetClient.kamers = [Tenant(
-        row_index=2, naam="Henri", kamer="1", verwacht_bedrag=Decimal("650.00"),
+        row_index=2, naam="Henk", kamer="1", verwacht_bedrag=Decimal("650.00"),
         contract_startdatum="05-07-2026", borg_bedrag=Decimal("500.00"),
     )]
 
     resp = client.get("/pand/mahoniestraat/winst")
     body = resp.get_data(as_text=True)
-    assert "Henri" in body
+    assert "Henk" in body
     # 650 nominale huur, geen spoor van een hoger, werkelijk ontvangen bedrag
     assert "650,00" in body
     assert "1.150,00" not in body
@@ -462,13 +462,13 @@ def test_kamernet_pagina_filter_keuze_en_koppeling(opzet):
     conn = kamernet_db.verbind(config.state_dir)
     kamernet_db.bewaar_advertentie(conn, {"RoomAdvertID": 7, "Street": "Menkemaborgstraat", "HouseNumber": "6",
                                           "PriceRental": 898, "Surface": 14, "RoomAdvertStatusTypeID": 4})
-    kamernet_db.bewaar_reactie(conn, 7, {"conversationID": 11, "participantFirstName": "Zsombor",
+    kamernet_db.bewaar_reactie(conn, 7, {"conversationID": 11, "participantFirstName": "Sander",
                                          "message": "Hoi<br/><b>Leeftijd:</b> 20 y.o <br/><b>Beroeps:</b> Student"})
     conn.commit()
     conn.close()
     body = client.get("/kamernet").get_data(as_text=True)
-    assert "Zsombor" in body and "Menkemaborgstraat 6" in body and "/kamernet" in body
-    assert "Zsombor" not in client.get("/kamernet?min_leeftijd=30").get_data(as_text=True).split("Reacties", 1)[1]
+    assert "Sander" in body and "Menkemaborgstraat 6" in body and "/kamernet" in body
+    assert "Sander" not in client.get("/kamernet?min_leeftijd=30").get_data(as_text=True).split("Reacties", 1)[1]
     resp = client.post("/kamernet/keuze", data={"reactie": ["11"], "keuze": "uitnodigen", "terug": "/kamernet?keuze=nieuw"})
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/kamernet?keuze=nieuw")
     client.post("/kamernet/koppel/7", data={"koppeling": "mahoniestraat|1"})
@@ -483,7 +483,7 @@ def test_kamernet_pagina_filter_keuze_en_koppeling(opzet):
 def test_kamernet_alleen_voor_volledige_toegang(opzet):
     client, _config = opzet
     client.get("/logout")
-    client.post("/login", data={"username": "justin", "password": "geheim123"})
+    client.post("/login", data={"username": "bram", "password": "geheim123"})
     assert client.get("/kamernet").status_code == 403
 
 

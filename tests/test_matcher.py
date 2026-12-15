@@ -104,8 +104,8 @@ def test_zoekwoord_heeft_voorrang_op_volledige_naam():
 
 def test_matcht_op_voornaam_als_ouder_betaalt():
     # De moeder maakt over, maar de voornaam van de huurder staat in de omschrijving.
-    tenant = _tenant(naam="Ewen Jayad", bedrag="785.00")
-    payments = [_payment(bedrag="785.00", naam="Morgane Dubois", omschrijving="Huur Ewen juli")]
+    tenant = _tenant(naam="Erik Joris", bedrag="785.00")
+    payments = [_payment(bedrag="785.00", naam="Martine Dupont", omschrijving="Huur Erik juli")]
 
     results, unmatched = match_tenants_to_payments([tenant], payments, TOL)
 
@@ -134,11 +134,11 @@ def test_zoekwoord_dat_niet_letterlijk_matcht_valt_terug_op_naamdelen():
     # eerst toont, of zonder koppelteken tussen de delen van een koppelnaam)
     # mag niet blokkeren dat er alsnog op losse naamdelen gematcht wordt -
     # anders is een kamer met een ingevuld zoekwoord erger af dan zonder.
-    tenant = _tenant(naam="Miruna Poncea-Andronescu", zoekwoord="Miruna Poncea-Andronescu", bedrag="919.00")
+    tenant = _tenant(naam="Mila Smit-Visser", zoekwoord="Mila Smit-Visser", bedrag="919.00")
     payments = [_payment(
         bedrag="919.00",
-        naam="PONCEA ANDRONESCU VALERICA FLORINA",
-        omschrijving="Poncea Miruna - security deposit +pro rated rent",
+        naam="SMIT VISSER VERA FLORINA",
+        omschrijving="Smit Mila - security deposit +pro rated rent",
     )]
 
     results, unmatched = match_tenants_to_payments([tenant], payments, TOL)
@@ -149,8 +149,8 @@ def test_zoekwoord_dat_niet_letterlijk_matcht_valt_terug_op_naamdelen():
 
 def test_matcht_op_deel_van_koppelnaam():
     # Achternaam komt hier expres niet voor, alleen een deel van de koppelnaam.
-    tenant = _tenant(naam="Stefania-Teodora Olteanu", bedrag="745.00")
-    payments = [_payment(bedrag="745.00", naam="Andere Afzender", omschrijving="teodora huur juli")]
+    tenant = _tenant(naam="Sofie-Tessa Mulder", bedrag="745.00")
+    payments = [_payment(bedrag="745.00", naam="Andere Afzender", omschrijving="tessa huur juli")]
 
     results, unmatched = match_tenants_to_payments([tenant], payments, TOL)
 
@@ -193,15 +193,15 @@ def test_sterke_match_gaat_voor_zwakke_match_van_eerdere_huurder_in_sheet():
     # (losse-naamdeel) match mag een betaling niet wegkapen die eigenlijk
     # exact (hier: IBAN) bij een latere huurder hoort - twee rondes
     # (eerst sterk, dan zwak) i.p.v. één ronde puur op sheetvolgorde.
-    vroege_huurder = _tenant(row=2, naam="Ewen Jayad", kamer="1", bedrag="785.00")
+    vroege_huurder = _tenant(row=2, naam="Erik Joris", kamer="1", bedrag="785.00")
     late_huurder = _tenant(row=5, naam="Iemand Anders", kamer="4", bedrag="700.00", iban="NL91ABNA0417164300")
     payments = [_payment(
-        bedrag="700.00", naam="Morgane Dubois", iban="NL91ABNA0417164300", omschrijving="Huur Ewen appartement 4",
+        bedrag="700.00", naam="Martine Dupont", iban="NL91ABNA0417164300", omschrijving="Huur Erik appartement 4",
     )]
 
     results, unmatched = match_tenants_to_payments([vroege_huurder, late_huurder], payments, TOL)
 
-    assert results[0].status == Status.NIET_ONTVANGEN  # Ewen Jayad
+    assert results[0].status == Status.NIET_ONTVANGEN  # Erik Joris
     assert results[1].status == Status.BETAALD  # Iemand Anders (op IBAN)
     assert unmatched == []
 
@@ -223,7 +223,7 @@ def test_betaling_wordt_niet_dubbel_toegekend():
 # --- inhaalbetaling lost eerst een openstaande achterstand af ---
 
 def test_inhaalbetaling_lost_eerst_openstaand_tekort_af_dan_pas_deze_maand():
-    # Henri miste vorige maand (745 verwacht, niks ontvangen) en betaalt deze
+    # Henk miste vorige maand (745 verwacht, niks ontvangen) en betaalt deze
     # maand in één keer 2x de huur (1490) - dat mag niet als "te veel
     # ontvangen" verschijnen, want hij is daarmee gewoon weer bij.
     tenant = _tenant(bedrag="745.00")
@@ -292,7 +292,7 @@ def test_verwerk_maand_bouwt_tekort_op_bij_niet_ontvangen():
 
 def _regel(maand, verwacht="745.00", ontvangen="0.00", status=Status.NIET_ONTVANGEN):
     return HistorieRegel(
-        maand=maand, kamer="1", huurder="Henri",
+        maand=maand, kamer="1", huurder="Henk",
         verwacht_bedrag=Decimal(verwacht), ontvangen_bedrag=Decimal(ontvangen), status=status,
     )
 

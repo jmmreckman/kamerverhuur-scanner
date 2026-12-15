@@ -14,7 +14,7 @@ from kamerverhuur_scanner.config import Config
 from kamerverhuur_scanner.models import HistorieRegel, Status, Tenant, TenantResult
 from webapp.app import create_app
 
-KAMER = Tenant(row_index=2, naam="Henri", kamer="1", verwacht_bedrag=Decimal("650.00"))
+KAMER = Tenant(row_index=2, naam="Henk", kamer="1", verwacht_bedrag=Decimal("650.00"))
 
 
 class FakeSheetClient:
@@ -27,7 +27,7 @@ class FakeSheetClient:
     def get_geschiedenis(self, _kamer):
         return [
             HistorieRegel(
-                maand="2026-06", kamer="1", huurder="Henri", verwacht_bedrag=Decimal("650.00"),
+                maand="2026-06", kamer="1", huurder="Henk", verwacht_bedrag=Decimal("650.00"),
                 ontvangen_bedrag=Decimal("0"), status=Status.NIET_ONTVANGEN,
             )
         ]

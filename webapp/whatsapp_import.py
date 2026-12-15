@@ -7,9 +7,9 @@ dubbel toevoegt).
 
 WhatsApp-exportregels verschillen per toestel/landinstelling. We ondersteunen de
 gangbare vormen, bijvoorbeeld:
-    [25-10-2026, 14:12:33] Nushka: Hoi, de kraan lekt weer
-    25/10/2026, 14:12 - Jurian: Ik stuur de loodgieter
-    2026-10-25, 14:12 - Nushka: ok
+    [25-10-2026, 14:12:33] Noor: Hoi, de kraan lekt weer
+    25/10/2026, 14:12 - Joost: Ik stuur de loodgieter
+    2026-10-25, 14:12 - Noor: ok
 Een bericht kan over meerdere regels lopen (vervolgregels hebben geen tijdstempel
 en horen bij het vorige bericht). Systeemregels (versleuteling, '<media
 weggelaten>') worden overgeslagen.

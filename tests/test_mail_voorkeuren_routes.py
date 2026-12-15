@@ -10,7 +10,7 @@ from kamerverhuur_scanner.config import Config
 from kamerverhuur_scanner.models import Tenant
 from webapp.app import create_app
 
-KAMER_1 = Tenant(row_index=2, naam="Luisa", kamer="1", verwacht_bedrag=Decimal("650.00"), email="luisa@example.com")
+KAMER_1 = Tenant(row_index=2, naam="Lotte", kamer="1", verwacht_bedrag=Decimal("650.00"), email="lotte@example.com")
 
 
 class FakeSheetClient:

@@ -10,7 +10,7 @@ def test_gebruiker_met_alle_panden_heeft_overal_toegang():
 
 
 def test_gebruiker_met_specifieke_panden_heeft_alleen_daar_toegang():
-    user = User("justin", alle_panden=False, panden=["mahoniestraat"])
+    user = User("bram", alle_panden=False, panden=["mahoniestraat"])
     assert user.heeft_toegang("mahoniestraat")
     assert not user.heeft_toegang("ander-pand")
 
@@ -42,14 +42,14 @@ def test_verify_login_checkt_ook_bij_onbekende_gebruiker_een_hash(monkeypatch):
 
 def test_user_uit_gegevens_leest_toegang_correct():
     gegevens = {"wachtwoord_hash": "x", "alle_panden": False, "panden": ["mahoniestraat", "pand2"]}
-    user = user_uit_gegevens("justin", gegevens)
+    user = user_uit_gegevens("bram", gegevens)
     assert user.heeft_toegang("pand2")
     assert not user.heeft_toegang("pand3")
 
 
 def test_mag_gebruikers_beheren_alleen_met_alle_panden():
     assert User("jij", alle_panden=True).mag_gebruikers_beheren()
-    assert not User("justin", alle_panden=False, panden=["mahoniestraat"]).mag_gebruikers_beheren()
+    assert not User("bram", alle_panden=False, panden=["mahoniestraat"]).mag_gebruikers_beheren()
 
 
 def test_zet_gebruiker_maakt_nieuwe_gebruiker_aan():
@@ -91,7 +91,7 @@ def test_user_zonder_email_of_voorkeuren_heeft_lege_standaardwaarden():
 def test_zet_mail_voorkeuren_werkt_alleen_eigen_account_bij():
     users = {
         "jij": {"wachtwoord_hash": "x", "alle_panden": True, "panden": []},
-        "justin": {"wachtwoord_hash": "y", "alle_panden": False, "panden": ["mahoniestraat"]},
+        "bram": {"wachtwoord_hash": "y", "alle_panden": False, "panden": ["mahoniestraat"]},
     }
     zet_mail_voorkeuren(users, "jij", "jij@example.com", {"huishouden": False})
     assert users["jij"]["email"] == "jij@example.com"
@@ -100,7 +100,7 @@ def test_zet_mail_voorkeuren_werkt_alleen_eigen_account_bij():
     assert users["jij"]["wachtwoord_hash"] == "x"
     assert users["jij"]["alle_panden"] is True
     # andere gebruikers blijven volledig onaangeroerd
-    assert "email" not in users["justin"]
+    assert "email" not in users["bram"]
 
 
 def test_zet_mail_voorkeuren_leeg_email_wordt_none():

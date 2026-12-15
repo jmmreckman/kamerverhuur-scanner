@@ -28,18 +28,18 @@ def test_adressen_in_mail_directe_afzender_vooraan():
 
 
 def test_adressen_in_mail_vindt_doorgestuurd_huurder_adres_in_body():
-    # Jurian stuurt een huurdersmail door: afzender is Jurian, het huurder-adres
+    # Joost stuurt een huurdersmail door: afzender is Joost, het huurder-adres
     # staat in de geciteerde tekst. Dat moet alsnog gevonden worden.
     body = ("Hoi, zie onderstaande.\n\n"
             "---------- Doorgestuurd bericht ----------\n"
-            "Van: Thomas <tmcmorrow02@gmail.com>\n"
+            "Van: Thijs <huurder2@example.com>\n"
             "Datum: 25 okt 2026\n"
-            "Aan: jmmreckman@gmail.com\n\n"
+            "Aan: beheerder@example.com\n\n"
             "De verwarming doet het niet.")
-    raw = _maak_mail("Jurian <jmmreckman@gmail.com>", "onderhoud@steenhub.nl",
+    raw = _maak_mail("Joost <beheerder@example.com>", "onderhoud@steenhub.nl",
                      "Fwd: verwarming", body)
     adressen = mail_inname.adressen_in_mail(raw)
-    assert "tmcmorrow02@gmail.com" in adressen  # het huurder-adres uit de body
+    assert "huurder2@example.com" in adressen  # het huurder-adres uit de body
 
 
 def test_parse_inkomend_velden_en_richting_in():

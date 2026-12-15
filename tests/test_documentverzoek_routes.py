@@ -92,7 +92,7 @@ def app_client(tmp_path, monkeypatch):
         bedrag_tolerantie=Decimal("0.01"), vooruitbetaling_dagen=14, state_dir=str(state_dir),
         smtp_host="smtp.example.com", smtp_port=587, smtp_username="info@steenhub.nl",
         smtp_password="geheim", smtp_from_email="info@steenhub.nl", smtp_from_naam="Steenhub",
-        email_bcc=["jurian@example.com"], email_bcc_beheerder=["jmmreckman@gmail.com"],
+        email_bcc=["joost@example.com"], email_bcc_beheerder=["beheerder@example.com"],
     )
     app = create_app(config)
     app.testing = True
@@ -249,7 +249,7 @@ def test_documenten_upload_slaat_bestanden_op_en_toont_bevestiging(app_client, v
     assert "Thank you" in resp.get_data(as_text=True)
     # beheerder krijgt een meldingsmail dat er documenten binnen zijn
     assert len(verstuurde_mails) == 1
-    assert verstuurde_mails[0]["aan"] == "jurian@example.com"
+    assert verstuurde_mails[0]["aan"] == "joost@example.com"
     assert "Documents received" in verstuurde_mails[0]["onderwerp"]
 
 
@@ -417,7 +417,7 @@ def test_zonder_ai_ingesteld_wordt_ai_stap_stil_overgeslagen(app_client, verstuu
     # Zonder ANTHROPIC_API_KEY (de standaard in de testconfig) faalt
     # document_ai.lees_documenten_uit met een DocumentAIError - dat mag de
     # rest van de upload nooit laten crashen, en er wordt geen concept-
-    # contract gegenereerd of jmmreckman@gmail.com gemaild.
+    # contract gegenereerd of beheerder@example.com gemaild.
     token, sleutel = _maak_verzoek(app_client)
     resp = app_client.post(
         f"/documenten/{token}",
@@ -427,7 +427,7 @@ def test_zonder_ai_ingesteld_wordt_ai_stap_stil_overgeslagen(app_client, verstuu
     assert resp.status_code == 200
     # alleen de "documenten ontvangen"-meldingsmail aan de beheerder, geen concept-contractmail
     assert len(verstuurde_mails) == 1
-    assert verstuurde_mails[0]["aan"] != "jmmreckman@gmail.com"
+    assert verstuurde_mails[0]["aan"] != "beheerder@example.com"
     status = app_client.get(f"/pand/mahoniestraat/documentverzoek/{sleutel}")
     assert "Concept-huurcontract" not in status.get_data(as_text=True)
 
@@ -448,7 +448,7 @@ def test_upload_genereert_automatisch_concept_contract_en_mailt_beheerder(app_cl
     onderwerpen = [m["onderwerp"] for m in verstuurde_mails]
     assert any("Concept-huurcontract klaar" in o for o in onderwerpen)
     concept_mail = next(m for m in verstuurde_mails if "Concept-huurcontract klaar" in m["onderwerp"])
-    assert concept_mail["aan"] == "jmmreckman@gmail.com"
+    assert concept_mail["aan"] == "beheerder@example.com"
     assert "Jane Doe" in concept_mail["tekst"]
 
     status = app_client.get(f"/pand/mahoniestraat/documentverzoek/{sleutel}")

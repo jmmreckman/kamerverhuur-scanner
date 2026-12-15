@@ -6,9 +6,9 @@ meteen met de volledige voorgeschiedenis, zonder dat je jaren mail hoeft terug
 te spitten.
 
 Eenmalig draaien op de VPS (in de app-container), nadat je in de env hebt gezet:
-    GMAIL_IMAP_USER=jmmreckman@gmail.com
+    GMAIL_IMAP_USER=jij@example.com
     GMAIL_IMAP_PASSWORD=<een Gmail app-wachtwoord, 2FA aan>
-    (optioneel) GMAIL_EIGEN_ADRES=jmmreckman@gmail.com   # bepaalt verzonden/ontvangen
+    (optioneel) GMAIL_EIGEN_ADRES=jij@example.com   # bepaalt verzonden/ontvangen
 
 Voorbeeld:
     docker compose exec app python3 -m scripts.gmail_backfill

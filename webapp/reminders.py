@@ -9,14 +9,16 @@ altijd even meelezen door een jurist/rechtsbijstand.
 """
 from __future__ import annotations
 
+import os
 from datetime import date, timedelta
 
 from kamerverhuur_scanner.models import Pand, Tenant
 
 INGEBREKESTELLING_TERMIJN_DAGEN = 5
 
-# Ondertekening van beide e-mails.
-AFZENDER_NAAM = "Jurian Reckman"
+# Ondertekening van de e-mails aan huurders. De echte naam van de beheerder staat
+# NIET in git (deze repo is openbaar) maar in de env op de VPS (deploy/app.env).
+AFZENDER_NAAM = os.environ.get("STEENHUB_AFZENDER_NAAM", "").strip() or "Steenhub"
 
 _MAAND_NAMEN_EN = [
     "January", "February", "March", "April", "May", "June",

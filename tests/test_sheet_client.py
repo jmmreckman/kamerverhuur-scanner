@@ -128,7 +128,7 @@ def test_get_kamers_leest_contractvelden():
     rows = [
         HEADER,
         ["1", "Jan", "", "", "650,00", "", "", "", "", "", "", "", "", "", "", "", "",
-         "27-11-2000", "Tatabánya, Hungary", "1124601", "Consultancy", "Tamás Neumayer", "Vader", "01-07-2026",
+         "27-11-2000", "Tatabánya, Hungary", "1124601", "Consultancy", "Zoltán Brouwer", "Vader", "01-07-2026",
          "1000,00"],
     ]
     client, _ = _sheet_client(rows)
@@ -137,7 +137,7 @@ def test_get_kamers_leest_contractvelden():
     assert kamer.geboorteplaats == "Tatabánya, Hungary"
     assert kamer.studentnummer == "1124601"
     assert kamer.studierichting == "Consultancy"
-    assert kamer.borgsteller_naam == "Tamás Neumayer"
+    assert kamer.borgsteller_naam == "Zoltán Brouwer"
     assert kamer.borgsteller_relatie == "Vader"
     assert kamer.contract_startdatum == "01-07-2026"
     assert kamer.borg_bedrag == Decimal("1000.00")
@@ -149,7 +149,7 @@ def test_update_kamer_schrijft_contractvelden():
     client.update_kamer(
         row_index=2, naam="Jan", kamer="1", verwacht_bedrag=Decimal("650.00"), iban=None, zoekwoord=None,
         geboortedatum="27-11-2000", geboorteplaats="Tatabánya, Hungary", studentnummer="1124601",
-        studierichting="Consultancy", borgsteller_naam="Tamás Neumayer", borgsteller_relatie="Vader",
+        studierichting="Consultancy", borgsteller_naam="Zoltán Brouwer", borgsteller_relatie="Vader",
         contract_startdatum="01-07-2026", borg_bedrag=Decimal("1000.00"),
     )
     ranges = {u["range"]: u["values"][0][0] for u in ws.batch_updates[0]}
@@ -157,7 +157,7 @@ def test_update_kamer_schrijft_contractvelden():
     assert ranges["S2"] == "Tatabánya, Hungary"
     assert ranges["T2"] == "1124601"
     assert ranges["U2"] == "Consultancy"
-    assert ranges["V2"] == "Tamás Neumayer"
+    assert ranges["V2"] == "Zoltán Brouwer"
     assert ranges["W2"] == "Vader"
     assert ranges["X2"] == "01-07-2026"
     assert ranges["Y2"] == "1000,00"
@@ -353,23 +353,23 @@ def test_upsert_history_herkent_bestaande_rij_ondanks_google_sheets_datumconvers
 
 def test_upsert_history_verandert_naam_van_bestaande_regel_niet():
     # Regressietest voor een echt gemelde situatie: een nieuwe huurder
-    # (Thomas) alvast invullen voor een kamer waarvan de huidige huurder
-    # (Matias) pas volgende maand vertrekt, overschreef bij de eerstvolgende
-    # automatische controle de lopende-maand-regel van Matias met Thomas'
+    # (Thijs) alvast invullen voor een kamer waarvan de huidige huurder
+    # (Mats) pas volgende maand vertrekt, overschreef bij de eerstvolgende
+    # automatische controle de lopende-maand-regel van Mats met Thijs'
     # naam - terwijl de betaling zelf (bedrag/status) prima bleef matchen.
     # De naam van een al bestaande regel moet dus bevroren blijven.
     bestaand = [
         HISTORIE_HEADER,
-        ["2026-07", "1", "Matias", "870,00", "0,00", "Nog niet ontvangen", ""],
+        ["2026-07", "1", "Mats", "870,00", "0,00", "Nog niet ontvangen", ""],
     ]
     client, ws = _sheet_client_met_historie(bestaand)
 
-    resultaat = _result(naam="Thomas", bedrag="870.00", ontvangen="870.00", betaaldatum=date(2026, 7, 16))
+    resultaat = _result(naam="Thijs", bedrag="870.00", ontvangen="870.00", betaaldatum=date(2026, 7, 16))
     client.upsert_history([resultaat], maand="2026-07")
 
     assert ws.appended_rows == []
     bijgewerkte_rij = ws.batch_updates[0][0]["values"][0]
-    assert bijgewerkte_rij[2] == "Matias"  # naam blijft ongewijzigd
+    assert bijgewerkte_rij[2] == "Mats"  # naam blijft ongewijzigd
     assert bijgewerkte_rij[5] == "Betaald"  # status/bedrag worden wel bijgewerkt
     assert bijgewerkte_rij[6] == "16-07-2026"
 
@@ -377,13 +377,13 @@ def test_upsert_history_verandert_naam_van_bestaande_regel_niet():
 def test_upsert_history_gebruikt_actuele_naam_voor_gloednieuwe_regel():
     # Bij een compleet nieuwe (kamer, maand)-regel is er geen eerdere naam om
     # te bevriezen - dan moet gewoon de huidige huurder gebruikt worden (bv.
-    # augustus, zodra Thomas' contract daadwerkelijk ingaat).
+    # augustus, zodra Thijs' contract daadwerkelijk ingaat).
     client, ws = _sheet_client_met_historie([HISTORIE_HEADER])
-    resultaat = _result(naam="Thomas", bedrag="870.00", ontvangen="870.00", betaaldatum=date(2026, 8, 1))
+    resultaat = _result(naam="Thijs", bedrag="870.00", ontvangen="870.00", betaaldatum=date(2026, 8, 1))
     client.upsert_history([resultaat], maand="2026-08")
 
     assert len(ws.appended_rows) == 1
-    assert ws.appended_rows[0][2] == "Thomas"
+    assert ws.appended_rows[0][2] == "Thijs"
 
 
 def test_upsert_history_schrijft_met_raw_input_option():
@@ -430,7 +430,7 @@ def test_dedupliceer_geschiedenis_geneest_ook_zonder_duplicaten():
 def test_get_geschiedenis_herkent_door_sheets_omgezette_maandwaarde():
     rows = [
         HISTORIE_HEADER,
-        ["01-06-2026", "1", "Stefania", "1471,83", "1447,00", "Betaald", "15-06-2026"],
+        ["01-06-2026", "1", "Sofie", "1471,83", "1447,00", "Betaald", "15-06-2026"],
     ]
     client, _ = _sheet_client_met_historie(rows)
 
@@ -519,21 +519,21 @@ def test_dedupliceer_geschiedenis_zonder_duplicaten_doet_niets():
 def test_verwijder_geschiedenis_voor_instapdatum_ruimt_alleen_oude_regels_van_deze_huurder_op():
     rows = [
         HISTORIE_HEADER,
-        ["2026-03", "1", "Bence", "650,00", "0,00", "Niet ontvangen", ""],  # vóór de instapdatum - moet weg
-        ["2026-04", "1", "Bence", "650,00", "0,00", "Niet ontvangen", ""],  # vóór de instapdatum - moet weg
-        ["2026-07", "1", "Bence", "650,00", "650,00", "Betaald", "01-07-2026"],  # instapmaand zelf - blijft staan
+        ["2026-03", "1", "Pieter", "650,00", "0,00", "Niet ontvangen", ""],  # vóór de instapdatum - moet weg
+        ["2026-04", "1", "Pieter", "650,00", "0,00", "Niet ontvangen", ""],  # vóór de instapdatum - moet weg
+        ["2026-07", "1", "Pieter", "650,00", "650,00", "Betaald", "01-07-2026"],  # instapmaand zelf - blijft staan
         ["2026-04", "1", "Oud-Huurder", "600,00", "600,00", "Betaald", "02-04-2026"],  # vorige huurder, zelfde kamer - blijft staan
         ["2026-04", "2", "Piet", "700,00", "700,00", "Betaald", "02-04-2026"],  # andere kamer - blijft staan
     ]
     client, ws = _sheet_client_met_historie(rows)
 
-    verwijderd = client.verwijder_geschiedenis_voor_instapdatum(kamer="1", huurder="Bence", oudste_geldige_maand="2026-07")
+    verwijderd = client.verwijder_geschiedenis_voor_instapdatum(kamer="1", huurder="Pieter", oudste_geldige_maand="2026-07")
 
     assert verwijderd == 2
     overgebleven = ws.get_all_values()
     assert len(overgebleven) == 4  # koprij + 3 regels
-    maanden_bence = [r[0] for r in overgebleven[1:] if r[2] == "Bence"]
-    assert maanden_bence == ["2026-07"]
+    maanden_pieter = [r[0] for r in overgebleven[1:] if r[2] == "Pieter"]
+    assert maanden_pieter == ["2026-07"]
     assert any(r[2] == "Oud-Huurder" for r in overgebleven[1:])
     assert any(r[1] == "2" for r in overgebleven[1:])
 
@@ -541,11 +541,11 @@ def test_verwijder_geschiedenis_voor_instapdatum_ruimt_alleen_oude_regels_van_de
 def test_verwijder_geschiedenis_voor_instapdatum_zonder_oude_regels_doet_niets():
     rows = [
         HISTORIE_HEADER,
-        ["2026-07", "1", "Bence", "650,00", "650,00", "Betaald", "01-07-2026"],
+        ["2026-07", "1", "Pieter", "650,00", "650,00", "Betaald", "01-07-2026"],
     ]
     client, ws = _sheet_client_met_historie(rows)
 
-    verwijderd = client.verwijder_geschiedenis_voor_instapdatum(kamer="1", huurder="Bence", oudste_geldige_maand="2026-07")
+    verwijderd = client.verwijder_geschiedenis_voor_instapdatum(kamer="1", huurder="Pieter", oudste_geldige_maand="2026-07")
 
     assert verwijderd == 0
     assert ws.get_all_values() == rows
@@ -559,8 +559,8 @@ VERTROKKEN_HEADER = ["Kamer", "Naam", "Mail", "Telefoonnummer", "Contract eindda
 def test_archiveer_vertrokken_huurder_voegt_rij_toe():
     client, ws = _sheet_client_met_vertrokken([VERTROKKEN_HEADER])
     kamer = Tenant(
-        row_index=2, naam="Bence Neumayer", kamer="1", verwacht_bedrag=Decimal("919.00"),
-        email="bence@example.com", telefoonnummer="0612345678", contract_einddatum="01-07-2026",
+        row_index=2, naam="Pieter Brouwer", kamer="1", verwacht_bedrag=Decimal("919.00"),
+        email="pieter@example.com", telefoonnummer="0612345678", contract_einddatum="01-07-2026",
     )
 
     client.archiveer_vertrokken_huurder(kamer)
@@ -568,8 +568,8 @@ def test_archiveer_vertrokken_huurder_voegt_rij_toe():
     assert len(ws.appended_rows) == 1
     rij = ws.appended_rows[0]
     assert rij[0] == "1"
-    assert rij[1] == "Bence Neumayer"
-    assert rij[2] == "bence@example.com"
+    assert rij[1] == "Pieter Brouwer"
+    assert rij[2] == "pieter@example.com"
     assert rij[3] == "0612345678"
     assert rij[4] == "01-07-2026"
     assert rij[5] == date.today().strftime("%d-%m-%Y")
@@ -589,16 +589,16 @@ def test_get_recent_vertrokken_huurders_binnen_termijn_wordt_getoond():
     vertrokken_op = date.today().strftime("%d-%m-%Y")
     rows = [
         VERTROKKEN_HEADER,
-        ["1", "Bence Neumayer", "bence@example.com", "0612345678", einddatum, vertrokken_op],
+        ["1", "Pieter Brouwer", "pieter@example.com", "0612345678", einddatum, vertrokken_op],
     ]
     client, _ = _sheet_client_met_vertrokken(rows)
 
     resultaat = client.get_recent_vertrokken_huurders()
 
     assert len(resultaat) == 1
-    assert resultaat[0].naam == "Bence Neumayer"
+    assert resultaat[0].naam == "Pieter Brouwer"
     assert resultaat[0].kamer == "1"
-    assert resultaat[0].email == "bence@example.com"
+    assert resultaat[0].email == "pieter@example.com"
     assert resultaat[0].contract_einddatum == einddatum
 
 
@@ -608,7 +608,7 @@ def test_get_recent_vertrokken_huurders_buiten_termijn_verdwijnt_vanzelf():
     vertrokken_op = (date.today() - timedelta(days=40)).strftime("%d-%m-%Y")
     rows = [
         VERTROKKEN_HEADER,
-        ["1", "Bence Neumayer", "bence@example.com", "0612345678", einddatum, vertrokken_op],
+        ["1", "Pieter Brouwer", "pieter@example.com", "0612345678", einddatum, vertrokken_op],
     ]
     client, _ = _sheet_client_met_vertrokken(rows)
 
@@ -624,21 +624,21 @@ def test_get_recent_vertrokken_huurders_met_langere_termijn_toont_meer():
     vertrokken_op = (date.today() - timedelta(days=40)).strftime("%d-%m-%Y")
     rows = [
         VERTROKKEN_HEADER,
-        ["1", "Bence Neumayer", "bence@example.com", "0612345678", einddatum, vertrokken_op],
+        ["1", "Pieter Brouwer", "pieter@example.com", "0612345678", einddatum, vertrokken_op],
     ]
     client, _ = _sheet_client_met_vertrokken(rows)
 
     assert client.get_recent_vertrokken_huurders() == []  # standaardtermijn
     resultaat = client.get_recent_vertrokken_huurders(dagen=61)
     assert len(resultaat) == 1
-    assert resultaat[0].naam == "Bence Neumayer"
+    assert resultaat[0].naam == "Pieter Brouwer"
 
 
 def test_get_recent_vertrokken_huurders_zonder_einddatum_gebruikt_vertrokken_op():
     vertrokken_op = (date.today() - timedelta(days=5)).strftime("%d-%m-%Y")
     rows = [
         VERTROKKEN_HEADER,
-        ["1", "Dzonatans", "", "", "", vertrokken_op],  # geen bekende contract-einddatum
+        ["1", "Daan", "", "", "", vertrokken_op],  # geen bekende contract-einddatum
     ]
     client, _ = _sheet_client_met_vertrokken(rows)
 
@@ -651,7 +651,7 @@ def test_get_recent_vertrokken_huurders_zonder_einddatum_gebruikt_vertrokken_op(
 def test_get_recent_vertrokken_huurders_onherkenbare_rij_wordt_overgeslagen():
     rows = [
         VERTROKKEN_HEADER,
-        ["1", "Bence Neumayer", "", "", "", "geen-datum"],  # onherkenbare 'vertrokken op'
+        ["1", "Pieter Brouwer", "", "", "", "geen-datum"],  # onherkenbare 'vertrokken op'
     ]
     client, _ = _sheet_client_met_vertrokken(rows)
 

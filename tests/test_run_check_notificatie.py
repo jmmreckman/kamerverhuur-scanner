@@ -157,9 +157,9 @@ def test_melding_gebruikt_ook_pand_specifieke_extra_bcc(monkeypatch, tmp_path, v
     monkeypatch.setattr(runner, "SheetClient", FakeSheetClient)
     monkeypatch.setattr(runner, "BunqClient", FakeBunqClient)
 
-    run_check(_config(tmp_path), _pand(extra_bcc=["justin@example.com"]), dry_run=False, vandaag=date(2026, 7, 20))
+    run_check(_config(tmp_path), _pand(extra_bcc=["bram@example.com"]), dry_run=False, vandaag=date(2026, 7, 20))
 
-    assert verstuurde_mails[0]["aan"] == "eigenaar@example.com, justin@example.com"
+    assert verstuurde_mails[0]["aan"] == "eigenaar@example.com, bram@example.com"
 
 
 class FakeSheetClientHistorieFaalt(FakeSheetClient):

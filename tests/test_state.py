@@ -40,7 +40,7 @@ def test_save_bewaart_details_van_niet_gekoppelde_betalingen(tmp_path):
     # "X betaling(en) niet gekoppeld" - de details werden voorheen nergens
     # bewaard, alleen het aantal.
     betaling = Payment(
-        bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="M Poncea Andronescu",
+        bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="M Smit Visser",
         tegenpartij_iban="NL91ABNA0417164300", omschrijving="Huur juli", datum=date(2026, 7, 24),
     )
     state.save("mahoniestraat", [_result()], 1, state_dir=str(tmp_path), unmatched_payments=[betaling])
@@ -48,7 +48,7 @@ def test_save_bewaart_details_van_niet_gekoppelde_betalingen(tmp_path):
     geladen = state.load("mahoniestraat", state_dir=str(tmp_path))
     regel = geladen["niet_gekoppelde_betalingen_lijst"][0]
     assert regel["datum"] == "24-07-2026"
-    assert regel["tegenpartij_naam"] == "M Poncea Andronescu"
+    assert regel["tegenpartij_naam"] == "M Smit Visser"
     assert regel["bedrag"] == "650.00"
     assert regel["omschrijving"] == "Huur juli"
 

@@ -13,8 +13,8 @@ from kamerverhuur_scanner.models import HistorieRegel, Status, Tenant, Vertrokke
 from webapp.app import create_app
 
 KAMER_1 = Tenant(
-    row_index=2, naam="Bence Neumayer", kamer="1", verwacht_bedrag=Decimal("919.00"),
-    email="bence@example.com", telefoonnummer="0612345678", contract_einddatum="01-07-2026",
+    row_index=2, naam="Pieter Brouwer", kamer="1", verwacht_bedrag=Decimal("919.00"),
+    email="pieter@example.com", telefoonnummer="0612345678", contract_einddatum="01-07-2026",
 )
 
 
@@ -111,13 +111,13 @@ def test_huurder_bewerken_naar_andere_naam_archiveert_de_vertrekkende(app_client
     assert resp.status_code == 200
     gearchiveerd = FakeSheetClient.archiveer_aangeroepen_met
     assert gearchiveerd is not None
-    assert gearchiveerd.naam == "Bence Neumayer"
+    assert gearchiveerd.naam == "Pieter Brouwer"
 
 
 def test_huurder_bewerken_zelfde_naam_archiveert_niet(app_client):
     resp = app_client.post(
         "/pand/mahoniestraat/huurders/1/bewerken",
-        data={"kamer": "1", "naam": "Bence Neumayer", "verwacht_bedrag": "925,00"},
+        data={"kamer": "1", "naam": "Pieter Brouwer", "verwacht_bedrag": "925,00"},
         follow_redirects=True,
     )
     assert resp.status_code == 200
@@ -133,7 +133,7 @@ def test_huurder_bewerken_kamer_leegmaken_archiveert(app_client):
     assert resp.status_code == 200
     gearchiveerd = FakeSheetClient.archiveer_aangeroepen_met
     assert gearchiveerd is not None
-    assert gearchiveerd.naam == "Bence Neumayer"
+    assert gearchiveerd.naam == "Pieter Brouwer"
 
 
 def test_huurder_bewerken_naar_andere_naam_verhuist_drive_map_en_maakt_nieuwe(app_client, drive_sync_calls):
@@ -143,14 +143,14 @@ def test_huurder_bewerken_naar_andere_naam_verhuist_drive_map_en_maakt_nieuwe(ap
         follow_redirects=True,
     )
     assert resp.status_code == 200
-    assert drive_sync_calls["verhuisd"] == ["Bence Neumayer"]
+    assert drive_sync_calls["verhuisd"] == ["Pieter Brouwer"]
     assert drive_sync_calls["map_aangemaakt"] == ["Nieuwe Huurder"]
 
 
 def test_huurder_bewerken_zelfde_naam_raakt_drive_niet_aan(app_client, drive_sync_calls):
     resp = app_client.post(
         "/pand/mahoniestraat/huurders/1/bewerken",
-        data={"kamer": "1", "naam": "Bence Neumayer", "verwacht_bedrag": "925,00"},
+        data={"kamer": "1", "naam": "Pieter Brouwer", "verwacht_bedrag": "925,00"},
         follow_redirects=True,
     )
     assert resp.status_code == 200
@@ -165,7 +165,7 @@ def test_huurder_bewerken_kamer_leegmaken_verhuist_zonder_nieuwe_map(app_client,
         follow_redirects=True,
     )
     assert resp.status_code == 200
-    assert drive_sync_calls["verhuisd"] == ["Bence Neumayer"]
+    assert drive_sync_calls["verhuisd"] == ["Pieter Brouwer"]
     assert drive_sync_calls["map_aangemaakt"] == []
 
 
@@ -224,19 +224,19 @@ def test_oude_huurders_pagina_zonder_huurders_toont_nette_melding(app_client):
 def test_oude_huurder_detail_toont_gegevens_en_alleen_eigen_betaalgeschiedenis(app_client):
     FakeSheetClient.alle_vertrokken_huurders = [
         VertrokkenHuurder(
-            kamer="1", naam="Matias", email="matias@example.com", telefoonnummer="0611111111",
+            kamer="1", naam="Mats", email="mats@example.com", telefoonnummer="0611111111",
             contract_einddatum="31-07-2026", vertrokken_op=date(2026, 7, 15), row_index=2,
         )
     ]
     FakeSheetClient.geschiedenis_per_kamer = {
         "1": [
             HistorieRegel(
-                maand="2026-06", kamer="1", huurder="Matias", verwacht_bedrag=Decimal("870.00"),
+                maand="2026-06", kamer="1", huurder="Mats", verwacht_bedrag=Decimal("870.00"),
                 ontvangen_bedrag=Decimal("870.00"), status=Status.BETAALD,
             ),
-            # augustus is al de nieuwe huurder - hoort dus niet bij Matias' geschiedenis
+            # augustus is al de nieuwe huurder - hoort dus niet bij Mats' geschiedenis
             HistorieRegel(
-                maand="2026-08", kamer="1", huurder="Thomas", verwacht_bedrag=Decimal("870.00"),
+                maand="2026-08", kamer="1", huurder="Thijs", verwacht_bedrag=Decimal("870.00"),
                 ontvangen_bedrag=Decimal("0.00"), status=Status.NIET_ONTVANGEN,
             ),
         ]
@@ -244,10 +244,10 @@ def test_oude_huurder_detail_toont_gegevens_en_alleen_eigen_betaalgeschiedenis(a
     resp = app_client.get("/pand/mahoniestraat/huurders/oud/2")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert "Matias" in body
-    assert "matias@example.com" in body
+    assert "Mats" in body
+    assert "mats@example.com" in body
     assert "juni" in body.lower()
-    assert "Thomas" not in body
+    assert "Thijs" not in body
 
 
 def test_oude_huurder_detail_onbekende_row_index_geeft_404(app_client):

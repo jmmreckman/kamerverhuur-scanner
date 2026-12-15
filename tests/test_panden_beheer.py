@@ -34,7 +34,7 @@ def client(tmp_path, monkeypatch):
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
         "beheerder": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
-        "justin": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False, "panden": ["mahoniestraat"]},
+        "bram": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False, "panden": ["mahoniestraat"]},
     }))
     state_dir = tmp_path / "state"
     state_dir.mkdir()
@@ -59,7 +59,7 @@ def _login(client, username, password="geheim123"):
 
 def test_niet_beheerder_kan_niet_bij_panden_beheer(client):
     c, _ = client
-    _login(c, "justin")
+    _login(c, "bram")
     resp = c.get("/beheer/panden", follow_redirects=True)
     assert b"Je hebt geen toegang tot gebruikersbeheer" in resp.data
 
@@ -136,8 +136,8 @@ def test_beheerder_kan_contractgegevens_van_pand_opslaan(client):
         "bunq_rekening_iban": "NL55BUNQ2000000001",
         "postcode": "3077WD",
         "plaats": "Rotterdam",
-        "verhuurders": "Jurian Reckman | Batavierenplantsoen 33, Haarlem\nJustin Winkelman | Rijksstraatweg 98, Haarlem",
-        "rekeninghouder_naam": "JMM Reckman",
+        "verhuurders": "Joost Hendriks | Testplantsoen 33, Haarlem\nBram Dekker | Proefweg 98, Haarlem",
+        "rekeninghouder_naam": "JMM Hendriks",
         "gedeelde_ruimtes": "keuken, badkamer, tuin",
         "bijzondere_bepalingen": "Geen huisdieren.",
         "gemeente_meldpunt": "www.rotterdam.nl/ongewenst-verhuurgedrag-melden",
@@ -148,10 +148,10 @@ def test_beheerder_kan_contractgegevens_van_pand_opslaan(client):
     assert pand["postcode"] == "3077WD"
     assert pand["plaats"] == "Rotterdam"
     assert pand["verhuurders"] == [
-        {"naam": "Jurian Reckman", "adres": "Batavierenplantsoen 33, Haarlem"},
-        {"naam": "Justin Winkelman", "adres": "Rijksstraatweg 98, Haarlem"},
+        {"naam": "Joost Hendriks", "adres": "Testplantsoen 33, Haarlem"},
+        {"naam": "Bram Dekker", "adres": "Proefweg 98, Haarlem"},
     ]
-    assert pand["rekeninghouder_naam"] == "JMM Reckman"
+    assert pand["rekeninghouder_naam"] == "JMM Hendriks"
     assert pand["gedeelde_ruimtes"] == "keuken, badkamer, tuin"
     assert pand["bijzondere_bepalingen"] == "Geen huisdieren."
     assert pand["gemeente_meldpunt"] == "www.rotterdam.nl/ongewenst-verhuurgedrag-melden"
@@ -237,15 +237,15 @@ def test_verhuurders_met_komma_i_p_v_pipe_wordt_ook_correct_gesplitst(client):
         "google_sheet_id": "fake",
         "bunq_rekening_iban": "NL55BUNQ2000000001",
         "verhuurders": (
-            "Jurian Reckman, Batavierenplantsoen 33 2025CJ Haarlem\n"
-            "Justin Winkelman, Rijksstraatweg 98, 2022 DD Haarlem"
+            "Joost Hendriks, Testplantsoen 33 1234AB Haarlem\n"
+            "Bram Dekker, Proefweg 98, 2022 DD Haarlem"
         ),
     }, follow_redirects=True)
     assert resp.status_code == 200
     panden = _panden(config)
     assert panden[0]["verhuurders"] == [
-        {"naam": "Jurian Reckman", "adres": "Batavierenplantsoen 33 2025CJ Haarlem"},
-        {"naam": "Justin Winkelman", "adres": "Rijksstraatweg 98, 2022 DD Haarlem"},
+        {"naam": "Joost Hendriks", "adres": "Testplantsoen 33 1234AB Haarlem"},
+        {"naam": "Bram Dekker", "adres": "Proefweg 98, 2022 DD Haarlem"},
     ]
 
 

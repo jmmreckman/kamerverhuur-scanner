@@ -12,6 +12,12 @@
 > contractgegevens van echte panden, geen IP's/contractnummers/sleutels. Gebruik in
 > tests en voorbeelden nepwaarden (Jan Jansen, jij@example.com, NL55BUNQ2000000001).
 > Echte gegevens horen alleen in de env/database op de VPS.
+> **Alle namen/adressen/mailadressen in `tests/` zijn nep** (dec 2026 opgeschoond, zie
+> `tests/conftest.py`); de tests worden nooit door de site gebruikt. Wat de site in mails
+> zet komt uit de env: ondertekening huurdermails = `STEENHUB_AFZENDER_NAAM`, mails aan de
+> beheerder = `EMAIL_BCC_BEHEERDER` (valt terug op `EMAIL_BCC`). Zet dus nooit een echte
+> naam of adres als vaste waarde in de code. Oude versies op GitHub bevatten nog wel echte
+> gegevens (alleen te verhelpen door de repo privé te maken).
 
 > **Bewust NIET in dit bestand** (want het wordt gecommit naar GitHub + uitgerold
 > naar de VPS): persoonlijke/financiële gegevens en data van derden — concrete

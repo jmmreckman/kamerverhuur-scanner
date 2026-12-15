@@ -35,7 +35,7 @@ def client(tmp_path, monkeypatch):
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
         "beheerder": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
-        "justin": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False, "panden": ["mahoniestraat"]},
+        "bram": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False, "panden": ["mahoniestraat"]},
     }))
 
     config = Config(
@@ -63,7 +63,7 @@ def _login(client, username, password="geheim123"):
 
 def test_niet_beheerder_kan_niet_bij_gebruikersbeheer(client):
     c, _ = client
-    _login(c, "justin")
+    _login(c, "bram")
     resp = c.get("/beheer/gebruikers", follow_redirects=True)
     assert resp.status_code == 200
     assert b"Je hebt geen toegang tot gebruikersbeheer" in resp.data
@@ -74,7 +74,7 @@ def test_beheerder_ziet_gebruikersoverzicht(client):
     _login(c, "beheerder")
     resp = c.get("/beheer/gebruikers")
     assert resp.status_code == 200
-    assert b"beheerder" in resp.data and b"justin" in resp.data
+    assert b"beheerder" in resp.data and b"bram" in resp.data
 
 
 def test_beheerder_kan_nieuwe_gebruiker_aanmaken(client):
@@ -93,10 +93,10 @@ def test_beheerder_kan_nieuwe_gebruiker_aanmaken(client):
 def test_beheerder_kan_toegang_van_ander_wijzigen(client):
     c, users_file = client
     _login(c, "beheerder")
-    resp = c.post("/beheer/gebruikers/justin/bewerken", data={"wachtwoord": "", "alle_panden": "on"}, follow_redirects=True)
+    resp = c.post("/beheer/gebruikers/bram/bewerken", data={"wachtwoord": "", "alle_panden": "on"}, follow_redirects=True)
     assert resp.status_code == 200
     users = json.loads(users_file.read_text())
-    assert users["justin"]["alle_panden"] is True
+    assert users["bram"]["alle_panden"] is True
 
 
 def test_beheerder_kan_zichzelf_niet_beheerrechten_ontnemen(client):
@@ -120,10 +120,10 @@ def test_beheerder_kan_zichzelf_niet_verwijderen(client):
 def test_beheerder_kan_andere_gebruiker_verwijderen(client):
     c, users_file = client
     _login(c, "beheerder")
-    resp = c.post("/beheer/gebruikers/justin/verwijderen", follow_redirects=True)
+    resp = c.post("/beheer/gebruikers/bram/verwijderen", follow_redirects=True)
     assert resp.status_code == 200
     users = json.loads(users_file.read_text())
-    assert "justin" not in users
+    assert "bram" not in users
 
 
 # --- Testaccounts ----------------------------------------------------------
@@ -161,13 +161,13 @@ def test_bewerken_behoudt_email_en_mailvoorkeuren(client):
     # niet wissen (die stelt de gebruiker zelf in bij Mailvoorkeuren).
     c, users_file = client
     users = json.loads(users_file.read_text())
-    users["justin"]["email"] = "justin@example.com"
-    users["justin"]["mail_voorkeuren"] = {"huishouden": False}
+    users["bram"]["email"] = "bram@example.com"
+    users["bram"]["mail_voorkeuren"] = {"huishouden": False}
     users_file.write_text(json.dumps(users))
     _login(c, "beheerder")
-    c.post("/beheer/gebruikers/justin/bewerken", data={"wachtwoord": "", "alle_panden": "on"})
-    opgeslagen = json.loads(users_file.read_text())["justin"]
-    assert opgeslagen["email"] == "justin@example.com"
+    c.post("/beheer/gebruikers/bram/bewerken", data={"wachtwoord": "", "alle_panden": "on"})
+    opgeslagen = json.loads(users_file.read_text())["bram"]
+    assert opgeslagen["email"] == "bram@example.com"
     assert opgeslagen["mail_voorkeuren"] == {"huishouden": False}
 
 
@@ -183,10 +183,10 @@ def test_testaccount_wordt_geblokkeerd_bij_echte_actie(client):
     c, users_file = client
     _maak_testaccount(users_file)
     _login(c, "kijker")
-    resp = c.post("/beheer/gebruikers/justin/verwijderen", follow_redirects=True)
+    resp = c.post("/beheer/gebruikers/bram/verwijderen", follow_redirects=True)
     assert "testaccount" in resp.get_data(as_text=True).lower()
     # De verwijdering is niet echt uitgevoerd.
-    assert "justin" in json.loads(users_file.read_text())
+    assert "bram" in json.loads(users_file.read_text())
 
 
 def test_testaccount_mag_wel_eigen_mailvoorkeuren_opslaan(client):
@@ -202,17 +202,17 @@ def test_testaccount_mag_wel_eigen_mailvoorkeuren_opslaan(client):
 def test_echte_beheerder_wordt_niet_geblokkeerd(client):
     c, users_file = client  # beheerder is géén testaccount
     _login(c, "beheerder")
-    resp = c.post("/beheer/gebruikers/justin/verwijderen", follow_redirects=True)
+    resp = c.post("/beheer/gebruikers/bram/verwijderen", follow_redirects=True)
     assert "testaccount" not in resp.get_data(as_text=True).lower()
-    assert "justin" not in json.loads(users_file.read_text())
+    assert "bram" not in json.loads(users_file.read_text())
 
 
 def test_beheerder_kan_kleurenherkenning_aanzetten(client):
     c, users_file = client
     _login(c, "beheerder")
-    c.post("/beheer/gebruikers/justin/bewerken",
+    c.post("/beheer/gebruikers/bram/bewerken",
            data={"wachtwoord": "", "panden": "mahoniestraat", "kleurenherkenning": "on"})
-    assert json.loads(users_file.read_text())["justin"]["kleurenherkenning"] is True
+    assert json.loads(users_file.read_text())["bram"]["kleurenherkenning"] is True
     # Zonder het vinkje weer uit.
-    c.post("/beheer/gebruikers/justin/bewerken", data={"wachtwoord": "", "panden": "mahoniestraat"})
-    assert json.loads(users_file.read_text())["justin"]["kleurenherkenning"] is False
+    c.post("/beheer/gebruikers/bram/bewerken", data={"wachtwoord": "", "panden": "mahoniestraat"})
+    assert json.loads(users_file.read_text())["bram"]["kleurenherkenning"] is False

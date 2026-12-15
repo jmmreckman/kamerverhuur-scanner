@@ -3,7 +3,7 @@ opslaan (keuze van de gebruiker blijft staan) en filteren."""
 from kamerverhuur_scanner import kamernet_db as k
 
 BERICHT = (
-    "<h6>Over de huurder</h6>Hi!\nMy name is Zsombor &amp; I study.\n\nKind regards,\nZsombor"
+    "<h6>Over de huurder</h6>Hi!\nMy name is Sander &amp; I study.\n\nKind regards,\nZsombor"
     "<br/><b>Verblijfsduur:</b> 6 maanden <br/><b>Geslacht:</b> Man <br/><b>Leeftijd:</b> 20 y.o "
     "<br/><b>Beroeps:</b> Werkende student <br/><b>Gesproken taal:</b> Engels, Spaans, Duits "
     "<br/><b>Huisdieren:</b> No <br/><b>Verwachte verhuisdatum:</b> 01/02/2027 <br/><b>Mensen verhuizen:</b> 1"
@@ -18,7 +18,7 @@ def _gesprek(cid, voornaam, bericht=BERICHT, gelezen=False):
 
 def test_parse_bericht_vaste_velden_en_vrije_tekst():
     p = k.parse_bericht(BERICHT)
-    assert p["tekst"].startswith("Hi!\nMy name is Zsombor & I study.")
+    assert p["tekst"].startswith("Hi!\nMy name is Sander & I study.")
     assert "Verblijfsduur" not in p["tekst"] and "Over de huurder" not in p["tekst"]
     assert p["verblijfsduur"] == "6 maanden" and p["verblijf_maanden"] == 6
     assert p["leeftijd"] == 20 and p["beroep"] == "Werkende student"
@@ -34,21 +34,21 @@ def test_opslaan_houdt_keuze_vast_en_filteren(tmp_path):
     k.bewaar_advertentie(conn, {"RoomAdvertID": 7, "EnglishTitle": "​Kamer", "Street": "Menkemaborgstraat",
                                 "HouseNumber": "6", "PriceRental": 898, "Surface": 14,
                                 "RoomAdvertStatusTypeID": 4, "NbReactions": 2, "NbViews": 10})
-    assert k.bewaar_reactie(conn, 7, _gesprek(1, "Zsombor")) is True
+    assert k.bewaar_reactie(conn, 7, _gesprek(1, "Sander")) is True
     oud = BERICHT.replace("20 y.o", "31 y.o").replace("Werkende student", "Werkend").replace("01/02/2027", "01/05/2027")
     assert k.bewaar_reactie(conn, 7, _gesprek(2, "Karina", oud)) is True
     assert k.zet_keuze(conn, [1], "uitnodigen") == 1
     # opnieuw synchroniseren: geen nieuwe reactie, keuze blijft
-    assert k.bewaar_reactie(conn, 7, _gesprek(1, "Zsombor", gelezen=True)) is False
+    assert k.bewaar_reactie(conn, 7, _gesprek(1, "Sander", gelezen=True)) is False
     rij = k.lijst_reacties(conn, k.Filter(keuze="uitnodigen"))
-    assert [r["voornaam"] for r in rij] == ["Zsombor"] and rij[0]["gelezen"] == 1
+    assert [r["voornaam"] for r in rij] == ["Sander"] and rij[0]["gelezen"] == 1
 
     namen = lambda f: [r["voornaam"] for r in k.lijst_reacties(conn, f)]  # noqa: E731
-    assert namen(k.Filter(alleen_studenten=True)) == ["Zsombor"]
+    assert namen(k.Filter(alleen_studenten=True)) == ["Sander"]
     assert namen(k.Filter(min_leeftijd=25)) == ["Karina"]
-    assert namen(k.Filter(verhuis_tot="2027-03-01")) == ["Zsombor"]
+    assert namen(k.Filter(verhuis_tot="2027-03-01")) == ["Sander"]
     assert namen(k.Filter(zoek="karina")) == ["Karina"]
-    assert sorted(namen(k.Filter(listing_id=7, min_maanden=6))) == ["Karina", "Zsombor"]
+    assert sorted(namen(k.Filter(listing_id=7, min_maanden=6))) == ["Karina", "Sander"]
 
     k.koppel(conn, 7, "menkemaborg", "First floor garden side")
     ad = k.lijst_advertenties(conn)[0]

@@ -33,7 +33,7 @@ def opzet(tmp_path, monkeypatch):
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
         "jmmreckman": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
-        "justin": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
+        "bram": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
         "kijker": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": [],
                    "test_account": True},
     }))
@@ -69,7 +69,7 @@ def test_paginaweergave_van_testaccount_wordt_gelogd(opzet):
 
 def test_activiteit_van_gewone_gebruiker_wordt_niet_gelogd(opzet):
     client, config = opzet
-    _login(client, "justin")
+    _login(client, "bram")
     client.get("/winst-overzicht")
     client.get("/pand/mahoniestraat/")
     assert state.laad_testaccount_logboek(config.state_dir) == []
@@ -83,13 +83,13 @@ def test_alleen_hoofdgebruiker_ziet_de_knop(opzet):
 
 def test_gewone_gebruiker_ziet_de_knop_niet(opzet):
     client, _config = opzet
-    _login(client, "justin")
+    _login(client, "bram")
     assert "Logboek test accounts" not in client.get("/winst-overzicht").get_data(as_text=True)
 
 
 def test_logboekpagina_is_verboden_voor_niet_hoofdgebruiker(opzet):
     client, _config = opzet
-    _login(client, "justin")
+    _login(client, "bram")
     assert client.get("/winst-overzicht/test-logboek").status_code == 403
 
 

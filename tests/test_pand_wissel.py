@@ -11,7 +11,7 @@ from kamerverhuur_scanner.config import Config
 from kamerverhuur_scanner.models import Tenant
 from webapp.app import create_app
 
-KAMER_1 = Tenant(row_index=2, naam="Bence Neumayer", kamer="1", verwacht_bedrag=Decimal("919.00"))
+KAMER_1 = Tenant(row_index=2, naam="Pieter Brouwer", kamer="1", verwacht_bedrag=Decimal("919.00"))
 
 
 class FakeSheetClient:

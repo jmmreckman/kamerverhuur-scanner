@@ -873,7 +873,7 @@ def create_app(config: Config | None = None) -> Flask:
             if "|" in regel:
                 naam, adres = regel.split("|", 1)
             elif "," in regel:
-                # bv. "Jurian Reckman, Batavierenplantsoen 33 2025CJ Haarlem" -
+                # bv. "Joost Hendriks, Testplantsoen 33 1234AB Haarlem" -
                 # naam en adres los van elkaar op de eerste komma splitsen.
                 naam, adres = regel.split(",", 1)
             else:
@@ -3151,9 +3151,14 @@ def create_app(config: Config | None = None) -> Flask:
             # ging er een "concept klaar"-mail verloren (dec 2026).
             contract_url = url_for("contract_mailen", pand_slug=pand_slug, bestandsnaam=bestandsnaam, _external=True)
             mismatch_tekst = ("\n\nLet op, mogelijk afwijkende gegevens:\n- " + "\n- ".join(mismatches)) if mismatches else ""
+            # Naar de beheerder uit de env (EMAIL_BCC_BEHEERDER, valt terug op EMAIL_BCC) -
+            # geen adres in de code: deze repository is openbaar.
+            beheerder_adres = next(iter(config.email_bcc_beheerder or config.email_bcc or []), "")
             try:
+                if not beheerder_adres:
+                    raise MailError("geen beheerder-adres ingesteld (EMAIL_BCC_BEHEERDER)")
                 verstuur_email(
-                    config, "jmmreckman@gmail.com",
+                    config, beheerder_adres,
                     f"Concept-huurcontract klaar - kamer {verzoek['kamer']}, {pand.naam}",
                     f"Het concept-huurcontract voor {verzoek['naam']} (kamer {verzoek['kamer']}, {pand.naam}) "
                     f"staat klaar, automatisch opgesteld op basis van de aangeleverde documenten:\n{contract_url}"
@@ -5107,7 +5112,7 @@ def create_app(config: Config | None = None) -> Flask:
             sheet.add_aanmelding(kamer_naam, aanmelding)
             # Meldingsmail (best-effort, mag een geslaagde aanmelding nooit
             # laten mislukken) - bewust alleen naar de beheerder(s) uit
-            # EMAIL_BCC_BEHEERDER (standaard alleen jmmreckman@gmail.com),
+            # EMAIL_BCC_BEHEERDER (standaard alleen het eigen adres van de beheerder),
             # niet naar alle mede-eigenaren uit EMAIL_BCC.
             ontvangers = _ontvangers(pand_slug, "aanmeldingen", config.email_bcc_beheerder or config.email_bcc)
             if ontvangers:

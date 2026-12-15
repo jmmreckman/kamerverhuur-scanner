@@ -35,7 +35,7 @@ def client(tmp_path, monkeypatch):
     users_file = tmp_path / "users.json"
     users_file.write_text(json.dumps({
         "beheerder": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
-        "justin": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False, "panden": ["mahoniestraat"]},
+        "bram": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": False, "panden": ["mahoniestraat"]},
     }))
     config = Config(
         google_service_account_file="fake.json", properties_file=str(properties_file),
@@ -53,15 +53,15 @@ def _login(client, username, password="geheim123"):
 
 
 def test_gebruiker_met_beperkte_toegang_ziet_alle_panden_in_dropdown(client):
-    _login(client, "justin")
+    _login(client, "bram")
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
     assert "Mahoniestraat 15" in body
-    assert "Burgemeester Baumannlaan 70b" in body  # ook zichtbaar, ook al heeft justin hier geen toegang toe
+    assert "Burgemeester Baumannlaan 70b" in body  # ook zichtbaar, ook al heeft bram hier geen toegang toe
 
 
 def test_kiezen_van_pand_zonder_toegang_geeft_geen_toegang_pagina(client):
-    _login(client, "justin")
+    _login(client, "bram")
     resp = client.get("/pand/baumannlaan/")
     assert resp.status_code == 403
     assert "Geen toegang" in resp.get_data(as_text=True)

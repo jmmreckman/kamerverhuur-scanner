@@ -269,7 +269,7 @@ def test_volledige_bezichtigingsflow_stuurt_bevestiging_en_overzicht(app_client,
     assert "john@example.com" in aan_adressen
 
     jane_mail = next(m for m in verstuurde_mails if m["aan"] == "jane@example.com")
-    assert jane_mail["bcc"] == ["jmmreckman@gmail.com"]  # niet naar alle beheerders
+    assert jane_mail["bcc"] == ["beheerder@example.com"]  # niet naar alle beheerders
     assert "14:00 - 14:15" in jane_mail["tekst"]
     assert "Mahoniestraat 15" in jane_mail["tekst"]
 
@@ -278,8 +278,8 @@ def test_volledige_bezichtigingsflow_stuurt_bevestiging_en_overzicht(app_client,
     assert "+31699999999" in john_mail["tekst"]
 
     overzicht_mail = next(m for m in verstuurde_mails if m["aan"] not in ("jane@example.com", "john@example.com"))
-    assert "jurian@example.com" in overzicht_mail["aan"]
-    assert "justin@example.com" in overzicht_mail["aan"]
+    assert "joost@example.com" in overzicht_mail["aan"]
+    assert "bram@example.com" in overzicht_mail["aan"]
     assert "Jane Doe" in overzicht_mail["tekst"]
     assert "John Smith" in overzicht_mail["tekst"]
     assert overzicht_mail["bcc"] == []
@@ -402,7 +402,7 @@ def test_afgezegde_valt_uit_beheerders_overzichtsmail(app_client, verstuurde_mai
     _bevestig(app_client, "2026-08-01", ["1|New Guy|newguy@example.com|+31622222222|In person||14:30|14:45"])
 
     overzicht = next(m for m in verstuurde_mails
-                     if m["aan"] not in ("newguy@example.com",) and "jurian@example.com" in m["aan"])
+                     if m["aan"] not in ("newguy@example.com",) and "joost@example.com" in m["aan"])
     assert "Jane Doe" in overzicht["tekst"]     # komt nog
     assert "New Guy" in overzicht["tekst"]      # net toegevoegd
     assert "John Smith" not in overzicht["tekst"]  # afgezegd -> niet meer als 'komt kijken'
@@ -598,7 +598,7 @@ def test_herinnering_sturen_alleen_naar_actieve_bezichtigers(app_client, verstuu
     assert [m["aan"] for m in verstuurde_mails] == ["jane@example.com"]
     jane = verstuurde_mails[0]
     assert "reminder" in jane["onderwerp"].lower()
-    assert jane["bcc"] == ["jmmreckman@gmail.com"]  # beheerder krijgt een kopie
+    assert jane["bcc"] == ["beheerder@example.com"]  # beheerder krijgt een kopie
     # rode afzeg-knop/link in HTML + platte tekst, geen groene bevestig-knop
     assert "/afzeggen" in jane["html"] and "/afzeggen" in jane["tekst"]
     assert "#d73027" in jane["html"] and "#1a9850" not in jane["html"]
@@ -795,7 +795,7 @@ def test_afwijzing_versturen_mailt_iedereen_apart_met_beheerder_only_bcc(app_cli
     aan_adressen = {m["aan"] for m in verstuurde_mails}
     assert aan_adressen == {"jane@example.com", "john@example.com"}
     for mail in verstuurde_mails:
-        assert mail["bcc"] == ["jmmreckman@gmail.com"]  # niet naar alle beheerders
+        assert mail["bcc"] == ["beheerder@example.com"]  # niet naar alle beheerders
 
 
 def test_afwijzing_versturen_zonder_selectie_redirect(app_client):

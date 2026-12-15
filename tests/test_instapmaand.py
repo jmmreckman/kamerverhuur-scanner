@@ -46,7 +46,7 @@ def test_pro_rata_huur_bij_start_halverwege_de_maand():
 
 
 def _tenant(**overrides) -> Tenant:
-    basis = dict(row_index=2, naam="Henri", kamer="1", verwacht_bedrag=Decimal("600.00"))
+    basis = dict(row_index=2, naam="Henk", kamer="1", verwacht_bedrag=Decimal("600.00"))
     basis.update(overrides)
     return Tenant(**basis)
 
@@ -104,7 +104,7 @@ def test_verwacht_bedrag_voor_maand_twee_maanden_voor_instap_blijft_normale_huur
 def test_instapbetaling_al_ontvangen_vindt_eerdere_volledige_maand():
     geschiedenis = [
         HistorieRegel(
-            maand="2026-07", kamer="1", huurder="Henri", verwacht_bedrag=Decimal("1600.00"),
+            maand="2026-07", kamer="1", huurder="Henk", verwacht_bedrag=Decimal("1600.00"),
             ontvangen_bedrag=Decimal("1600.00"), status=Status.TE_VEEL,
         ),
     ]
@@ -114,7 +114,7 @@ def test_instapbetaling_al_ontvangen_vindt_eerdere_volledige_maand():
 def test_instapbetaling_al_ontvangen_negeert_maanden_erna():
     geschiedenis = [
         HistorieRegel(
-            maand="2026-09", kamer="1", huurder="Henri", verwacht_bedrag=Decimal("600.00"),
+            maand="2026-09", kamer="1", huurder="Henk", verwacht_bedrag=Decimal("600.00"),
             ontvangen_bedrag=Decimal("1600.00"), status=Status.TE_VEEL,
         ),
     ]
@@ -175,7 +175,7 @@ class FakeBunqClientInstapper:
     def get_incoming_payments(self, pand, since):
         # pro-rata huur (juli, start 3e) + borg in één betaling
         return [
-            Payment(bedrag=Decimal("1560.00"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("1560.00"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="huur + borg", datum=date(2026, 7, 3)),
         ]
 
@@ -209,7 +209,7 @@ class FakeBunqClientInstapperExact:
 
     def get_incoming_payments(self, pand, since):
         return [
-            Payment(bedrag=Decimal("1600.00"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("1600.00"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="huur + borg", datum=date(2026, 7, 3)),
         ]
 
@@ -238,9 +238,9 @@ class FakeBunqClientInstapperTweeBetalingen:
 
     def get_incoming_payments(self, pand, since):
         return [
-            Payment(bedrag=Decimal("1000.00"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("1000.00"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="borg", datum=date(2026, 7, 13)),
-            Payment(bedrag=Decimal("447.00"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("447.00"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="eerste huur", datum=date(2026, 7, 14)),
         ]
 
@@ -284,7 +284,7 @@ class FakeBunqClientVooruitbetaald:
         # betaling per ongeluk al mee voor de vólgende maand als de test
         # toevallig laat in de maand draait.
         return [
-            Payment(bedrag=Decimal("1870.00"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("1870.00"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="borg + eerste huur", datum=date.today().replace(day=3)),
         ]
 
@@ -321,7 +321,7 @@ class FakeBunqClientLateInstap:
 
     def get_incoming_payments(self, pand, since):
         return [
-            Payment(bedrag=Decimal("667.74"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("667.74"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="borg + eerste huur", datum=date(2026, 7, 27)),
         ]
 
@@ -361,7 +361,7 @@ class FakeBunqClientVroegeInstapTrageBetaling:
 
     def get_incoming_payments(self, pand, since):
         return [
-            Payment(bedrag=Decimal("1066.13"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("1066.13"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="borg + eerste huur", datum=date(2026, 7, 27)),
         ]
 
@@ -399,7 +399,7 @@ class FakeBunqClientLateVooruitbetalingVoorInstap:
 
     def get_incoming_payments(self, pand, since):
         return [
-            Payment(bedrag=Decimal("1150.00"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("1150.00"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="borg + eerste huur", datum=date(2026, 7, 27)),
         ]
 
@@ -432,13 +432,13 @@ class FakeSheetClientGevestigdeHuurderOudeInstapmaand(FakeSheetClientInstapper):
     def get_tenants(self):
         # Al lang gevestigde huurder - "Contract startdatum" staat nog op de
         # historische instapmaand (juni), maar dat is allang afgehandeld.
-        return [_tenant(naam="Stefania", verwacht_bedrag=Decimal("745.00"), contract_startdatum="01-06-2026")]
+        return [_tenant(naam="Sofie", verwacht_bedrag=Decimal("745.00"), contract_startdatum="01-06-2026")]
 
     def get_geschiedenis(self, kamer):
         # Juni (haar instapmaand) is al lang geleden volledig ontvangen.
         return [
             HistorieRegel(
-                maand="2026-06", kamer="1", huurder="Stefania", verwacht_bedrag=Decimal("745.00"),
+                maand="2026-06", kamer="1", huurder="Sofie", verwacht_bedrag=Decimal("745.00"),
                 ontvangen_bedrag=Decimal("745.00"), status=Status.BETAALD,
             ),
         ]
@@ -453,8 +453,8 @@ class FakeBunqClientGevestigdeHuurderOudeInstapmaand:
         # 17e-grens in juni, en toevallig in dezelfde kalendermaand als haar
         # (allang afgehandelde) instapdatum.
         return [
-            Payment(bedrag=Decimal("745.00"), valuta="EUR", tegenpartij_naam="Stefania", tegenpartij_iban=None,
-                    omschrijving="Rent July Stefania", datum=date(2026, 6, 30)),
+            Payment(bedrag=Decimal("745.00"), valuta="EUR", tegenpartij_naam="Sofie", tegenpartij_iban=None,
+                    omschrijving="Rent July Sofie", datum=date(2026, 6, 30)),
         ]
 
 
@@ -510,12 +510,12 @@ class FakeSheetClientLateInstapPlusAndereHuurder(FakeSheetClientInstapper):
     def get_tenants(self):
         return [
             _tenant(
-                kamer="1", naam="Henri", verwacht_bedrag=Decimal("650.00"),
+                kamer="1", naam="Henk", verwacht_bedrag=Decimal("650.00"),
                 contract_startdatum="24-07-2026", borg_bedrag=Decimal("500.00"),
             ),
             # bestaande huurder, geen (late) instap deze maand - betaalt op de
             # 20e gewoon vooruit voor augustus, zoals gebruikelijk.
-            _tenant(kamer="2", naam="Luisa", verwacht_bedrag=Decimal("650.00"), contract_startdatum=None),
+            _tenant(kamer="2", naam="Lotte", verwacht_bedrag=Decimal("650.00"), contract_startdatum=None),
         ]
 
 
@@ -525,20 +525,20 @@ class FakeBunqClientLateInstapPlusAndereHuurder:
 
     def get_incoming_payments(self, pand, since):
         return [
-            Payment(bedrag=Decimal("667.74"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("667.74"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="borg + eerste huur", datum=date(2026, 7, 27)),
-            # Luisa's reguliere vooruitbetaling voor augustus - moet gewoon
+            # Lotte's reguliere vooruitbetaling voor augustus - moet gewoon
             # voor augustus blijven tellen, ook al valt-ie in dezelfde
-            # kalendermaand als Henri's late instap.
-            Payment(bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Luisa", tegenpartij_iban=None,
+            # kalendermaand als Henk's late instap.
+            Payment(bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Lotte", tegenpartij_iban=None,
                     omschrijving="huur augustus", datum=date(2026, 7, 20)),
         ]
 
 
 def test_run_check_late_instap_raakt_vooruitbetaling_andere_huurder_niet(monkeypatch, tmp_path):
     # De instap-uitzondering geldt per (huurder, betaling)-paar, niet globaal
-    # voor de hele kalendermaand - Luisa's eigen, normale vooruitbetaling voor
-    # augustus mag niet per ongeluk als "juli" meetellen alleen omdat Henri
+    # voor de hele kalendermaand - Lotte's eigen, normale vooruitbetaling voor
+    # augustus mag niet per ongeluk als "juli" meetellen alleen omdat Henk
     # toevallig deze maand laat instapt.
     monkeypatch.setattr(runner, "SheetClient", FakeSheetClientLateInstapPlusAndereHuurder)
     monkeypatch.setattr(runner, "BunqClient", FakeBunqClientLateInstapPlusAndereHuurder)
@@ -546,21 +546,21 @@ def test_run_check_late_instap_raakt_vooruitbetaling_andere_huurder_niet(monkeyp
     _tenants, results_juli, _unmatched = run_check(
         _config(tmp_path), _pand(), dry_run=True, vandaag=date(2026, 7, 27),
     )
-    luisa_juli = next(r for r in results_juli if r.tenant.kamer == "2")
-    assert luisa_juli.status == Status.NIET_ONTVANGEN
+    lotte_juli = next(r for r in results_juli if r.tenant.kamer == "2")
+    assert lotte_juli.status == Status.NIET_ONTVANGEN
 
     _tenants, results_augustus, _unmatched = run_check(
         _config(tmp_path), _pand(), dry_run=True, vandaag=date(2026, 8, 1),
     )
-    luisa_augustus = next(r for r in results_augustus if r.tenant.kamer == "2")
-    assert luisa_augustus.status == Status.BETAALD
-    assert luisa_augustus.ontvangen_bedrag == Decimal("650.00")
+    lotte_augustus = next(r for r in results_augustus if r.tenant.kamer == "2")
+    assert lotte_augustus.status == Status.BETAALD
+    assert lotte_augustus.ontvangen_bedrag == Decimal("650.00")
 
 
 class FakeSheetClientInstapperVooruitVolgendeMaand(FakeSheetClientInstapper):
     def get_tenants(self):
-        # Bence stapt begin juli in (vóór de 17e) - juli is dus zijn instapmaand.
-        return [_tenant(naam="Bence", verwacht_bedrag=Decimal("650.00"),
+        # Pieter stapt begin juli in (vóór de 17e) - juli is dus zijn instapmaand.
+        return [_tenant(naam="Pieter", verwacht_bedrag=Decimal("650.00"),
                         contract_startdatum="03-07-2026", borg_bedrag=Decimal("500.00"))]
 
 
@@ -571,16 +571,16 @@ class FakeBunqClientInstapperVooruitVolgendeMaand:
     def get_incoming_payments(self, pand, since):
         return [
             # De instapbetaling (pro-rata juli 650*29/31 = 608,06 + 500 borg) op de 3e.
-            Payment(bedrag=Decimal("1108.06"), valuta="EUR", tegenpartij_naam="Bence", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("1108.06"), valuta="EUR", tegenpartij_naam="Pieter", tegenpartij_iban=None,
                     omschrijving="borg + eerste huur", datum=date(2026, 7, 3)),
             # En eind juli betaalt hij alvast keurig augustus vooruit.
-            Payment(bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Bence", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Pieter", tegenpartij_iban=None,
                     omschrijving="huur augustus", datum=date(2026, 7, 30)),
         ]
 
 
 def test_run_check_vooruitbetaling_na_gedekte_instap_telt_niet_als_te_veel_in_instapmaand(monkeypatch, tmp_path):
-    # Regressietest voor een echt gemelde situatie (Bence): een huurder die net
+    # Regressietest voor een echt gemelde situatie (Pieter): een huurder die net
     # is ingestapt betaalt eind van de instapmaand alvast de volgende maand
     # vooruit. De instap-uitzondering plakte élke betaling in de instapmaand aan
     # die maand vast - ook deze vooruitbetaling - waardoor de instapmaand
@@ -621,9 +621,9 @@ class FakeSheetClientBackfill:
         return [
             # 2 maanden geleden ingestapt (mei) - moet dus alleen mei/juni
             # krijgen, niet de standaard 12 maanden terug.
-            _tenant(kamer="1", naam="Henri", contract_startdatum="16-05-2026", verwacht_bedrag=Decimal("745.00")),
+            _tenant(kamer="1", naam="Henk", contract_startdatum="16-05-2026", verwacht_bedrag=Decimal("745.00")),
             # geen bekende startdatum - valt terug op de standaard 12 maanden.
-            _tenant(kamer="2", naam="Luisa", contract_startdatum=None, verwacht_bedrag=Decimal("650.00")),
+            _tenant(kamer="2", naam="Lotte", contract_startdatum=None, verwacht_bedrag=Decimal("650.00")),
         ]
 
     def upsert_history(self, results, maand):
@@ -648,11 +648,11 @@ class FakeBunqClientBackfill:
         FakeBunqClientBackfill.laatste_since = since
         return [
             # mei: pro-rata (16 dagen van 31) 745 * 16/31 = 384,52 + borg 0 = 384,52
-            Payment(bedrag=Decimal("384.52"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("384.52"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="huur", datum=date(2026, 5, 16)),
-            Payment(bedrag=Decimal("745.00"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("745.00"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="huur", datum=date(2026, 6, 2)),
-            Payment(bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Luisa", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Lotte", tegenpartij_iban=None,
                     omschrijving="huur", datum=date(2026, 1, 3)),
         ]
 
@@ -679,10 +679,10 @@ def test_backfill_geschiedenis_per_kamer_vanaf_startdatum(monkeypatch):
     sheet = sheet_instances[0]
     per_maand = dict(sheet.upsert_calls)
 
-    # Henri (kamer 1): alleen mei en juni geschreven, geen jaar-lang aan
+    # Henk (kamer 1): alleen mei en juni geschreven, geen jaar-lang aan
     # "niet ontvangen"-regels van vóór zijn intrek.
-    henri_maanden = {maand for maand, resultaten in per_maand.items() if any(r.tenant.kamer == "1" for r in resultaten)}
-    assert henri_maanden == {"2026-05", "2026-06"}
+    henk_maanden = {maand for maand, resultaten in per_maand.items() if any(r.tenant.kamer == "1" for r in resultaten)}
+    assert henk_maanden == {"2026-05", "2026-06"}
 
     mei_resultaat = next(r for r in per_maand["2026-05"] if r.tenant.kamer == "1")
     assert mei_resultaat.status == Status.BETAALD
@@ -692,29 +692,29 @@ def test_backfill_geschiedenis_per_kamer_vanaf_startdatum(monkeypatch):
     assert juni_resultaat.status == Status.BETAALD
     assert juni_resultaat.tenant.verwacht_bedrag == Decimal("745.00")  # gewone volle huur
 
-    # Luisa (kamer 2, geen startdatum): valt terug op de standaard 12 maanden.
-    luisa_maanden = {maand for maand, resultaten in per_maand.items() if any(r.tenant.kamer == "2" for r in resultaten)}
-    assert len(luisa_maanden) == 12
+    # Lotte (kamer 2, geen startdatum): valt terug op de standaard 12 maanden.
+    lotte_maanden = {maand for maand, resultaten in per_maand.items() if any(r.tenant.kamer == "2" for r in resultaten)}
+    assert len(lotte_maanden) == 12
 
     assert sheet.dedupliceer_aangeroepen is True
-    # alleen voor Henri (bekende startdatum) worden oude, te-ver-terugreikende
-    # historieregels opgeschoond - Luisa heeft geen bekende startdatum, dus
+    # alleen voor Henk (bekende startdatum) worden oude, te-ver-terugreikende
+    # historieregels opgeschoond - Lotte heeft geen bekende startdatum, dus
     # geen enkele maand is "te vroeg" om op te schonen.
-    assert sheet.opgeschoond_voor == [("1", "Henri", "2026-05")]
+    assert sheet.opgeschoond_voor == [("1", "Henk", "2026-05")]
 
 
 class FakeBunqClientBackfillAfronding(FakeBunqClientBackfill):
     def get_incoming_payments(self, pand, since):
         return [
-            # mei (instapmaand van Henri): €14,52 minder dan de exacte
+            # mei (instapmaand van Henk): €14,52 minder dan de exacte
             # pro-rata (384,52) - binnen de 10%-marge voor de instapmaand.
-            Payment(bedrag=Decimal("370.00"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("370.00"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="huur", datum=date(2026, 5, 16)),
             # juni (gewone maand): zelfde afwijking van €14,52, maar dat is
             # hier GEEN instapmaand meer, dus moet gewoon "Te weinig" blijven.
-            Payment(bedrag=Decimal("730.48"), valuta="EUR", tegenpartij_naam="Henri", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("730.48"), valuta="EUR", tegenpartij_naam="Henk", tegenpartij_iban=None,
                     omschrijving="huur", datum=date(2026, 6, 2)),
-            Payment(bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Luisa", tegenpartij_iban=None,
+            Payment(bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Lotte", tegenpartij_iban=None,
                     omschrijving="huur", datum=date(2026, 1, 3)),
         ]
 
@@ -750,7 +750,7 @@ class FakeSheetClientBackfillIso(FakeSheetClientBackfill):
     def get_tenants(self):
         # Google Sheets slaat een datumcel soms op als ISO-formaat
         # (jjjj-mm-dd) i.p.v. platte tekst dd-mm-jjjj - moet ook werken.
-        return [_tenant(kamer="1", naam="Henri", contract_startdatum="2026-05-16", verwacht_bedrag=Decimal("745.00"))]
+        return [_tenant(kamer="1", naam="Henk", contract_startdatum="2026-05-16", verwacht_bedrag=Decimal("745.00"))]
 
 
 def test_backfill_geschiedenis_herkent_iso_datumformaat(monkeypatch):
@@ -774,7 +774,7 @@ def test_backfill_geschiedenis_herkent_iso_datumformaat(monkeypatch):
 
     sheet = sheet_instances[0]
     per_maand = dict(sheet.upsert_calls)
-    henri_maanden = {maand for maand, resultaten in per_maand.items() if any(r.tenant.kamer == "1" for r in resultaten)}
+    henk_maanden = {maand for maand, resultaten in per_maand.items() if any(r.tenant.kamer == "1" for r in resultaten)}
     # net als bij het dd-mm-jjjj-formaat: alleen mei en juni, niet de
     # standaard 12 maanden terug.
-    assert henri_maanden == {"2026-05", "2026-06"}
+    assert henk_maanden == {"2026-05", "2026-06"}

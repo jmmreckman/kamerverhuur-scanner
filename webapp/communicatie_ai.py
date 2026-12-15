@@ -359,7 +359,7 @@ def genereer_samenvatting(config: Config, *, huurder_naam: str, berichten) -> st
         "punten (met data of jaartallen waar relevant):\n\n"
         + "\n\n---\n\n".join(deel_samenvattingen)
     )
-    # Ruime tokenlimiet: bij een zware huurder (bv. Nushka) wil de samenvatting
+    # Ruime tokenlimiet: bij een zware huurder (bv. Noor) wil de samenvatting
     # langer zijn dan ~750 woorden - anders wordt het slot afgekapt.
     return schoon_stijl(_vraag_claude(config, _SYSTEEM_SAMENVATTING, combineer_user, max_tokens=2500))
 

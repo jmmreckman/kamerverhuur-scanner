@@ -136,7 +136,7 @@ def test_chunk_berichten_kort_blijft_een_stuk():
 
 
 def test_zoektermen_pakt_eigennamen_en_lange_woorden():
-    termen = ai.zoektermen("Nushka begint weer over Rietdijk en de servicekosten, graag even bellen")
+    termen = ai.zoektermen("Noor begint weer over Rietdijk en de servicekosten, graag even bellen")
     laag = [t.lower() for t in termen]
     assert "rietdijk" in laag          # eigennaam (hoofdletter)
     assert "servicekosten" in laag     # lang, specifiek woord
@@ -167,7 +167,7 @@ def test_werk_samenvatting_bij_prompt_bevat_bestaand_en_nieuw(monkeypatch):
 
     monkeypatch.setattr(ai, "_vraag_claude", nep_vraag)
     uit = ai.werk_samenvatting_bij(
-        config=None, huurder_naam="Nushka",
+        config=None, huurder_naam="Noor",
         bestaande_samenvatting="Lopende lekkage sinds 2022.",
         nieuwe_berichten=[{"datum": "2026-10-01T10:00:00+00:00", "richting": "in",
                            "van": "n@x.nl", "onderwerp": "Update", "body": "Rietdijk komt dinsdag."}],
@@ -180,7 +180,7 @@ def test_werk_samenvatting_bij_prompt_bevat_bestaand_en_nieuw(monkeypatch):
 
 def test_bouw_vraag_prompt_bevat_vraag_en_context():
     systeem, user = ai.bouw_vraag_prompt(
-        pand_naam="Dordtselaan 181", huurder_naam="Nushka",
+        pand_naam="Dordtselaan 181", huurder_naam="Noor",
         geschiedenis_tekst="[2026-07-01] Huurder: geluidsoverlast",
         vraag="Wat is er afgesproken over de huurprijs?",
         samenvatting="Huur is 515 kaal sinds april 2025.",
@@ -188,7 +188,7 @@ def test_bouw_vraag_prompt_bevat_vraag_en_context():
     )
     # Interne vraag: geen e-mailpersona, wel feitelijk op basis van het dossier.
     assert "geen e-mail" in systeem.lower() or "geen aanhef" in systeem.lower()
-    assert "Dordtselaan 181" in user and "Nushka" in user
+    assert "Dordtselaan 181" in user and "Noor" in user
     assert "Wat is er afgesproken over de huurprijs?" in user
     assert "515 kaal" in user              # samenvatting meegegeven
     assert "huur blijft 515" in user       # relevante oudere berichten
@@ -204,7 +204,7 @@ def test_beantwoord_vraag_roept_claude_met_vraagprompt(monkeypatch):
 
     monkeypatch.setattr(ai, "_vraag_claude", nep_vraag)
     uit = ai.beantwoord_vraag(
-        config=None, pand_naam="P", huurder_naam="Nushka",
+        config=None, pand_naam="P", huurder_naam="Noor",
         berichten=[{"datum": "2026-07-01T10:00:00+00:00", "richting": "in",
                     "van": "n@x.nl", "onderwerp": None, "body": "test"}],
         vraag="Wat is de huur?", samenvatting="Huur 515.",
@@ -214,10 +214,10 @@ def test_beantwoord_vraag_roept_claude_met_vraagprompt(monkeypatch):
 
 
 def test_lees_beoordeling_ja_met_concept():
-    tekst = "ANTWOORD NODIG: ja\n\nHoi Nushka, we pakken het op. Groeten"
+    tekst = "ANTWOORD NODIG: ja\n\nHoi Noor, we pakken het op. Groeten"
     nodig, concept = ai._lees_beoordeling(tekst)
     assert nodig is True
-    assert concept.startswith("Hoi Nushka")
+    assert concept.startswith("Hoi Noor")
 
 
 def test_lees_beoordeling_nee_geeft_geen_concept():
@@ -234,7 +234,7 @@ def test_lees_beoordeling_ja_maar_leeg_concept_telt_als_nee():
 
 def test_bouw_beoordeling_prompt_bevat_mail_en_eerste_regel_instructie():
     systeem, user = ai.bouw_beoordeling_prompt(
-        pand_naam="P", huurder_naam="Nushka", onderwerp="Lekkage",
+        pand_naam="P", huurder_naam="Noor", onderwerp="Lekkage",
         mail_tekst="De kraan lekt.", samenvatting="Dossier met veel lekkages.",
     )
     assert "ANTWOORD NODIG" in systeem

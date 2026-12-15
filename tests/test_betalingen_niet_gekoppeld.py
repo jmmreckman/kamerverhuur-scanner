@@ -20,7 +20,7 @@ class FakeSheetClient:
         pass
 
     def get_kamers(self):
-        return [Tenant(row_index=2, naam="Miruna", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))]
+        return [Tenant(row_index=2, naam="Mila", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))]
 
 
 @pytest.fixture
@@ -54,10 +54,10 @@ def app_client(tmp_path, monkeypatch):
 
 def test_niet_gekoppelde_betaling_zichtbaar_bij_gewoon_bezoek(app_client):
     client, config = app_client
-    tenant = Tenant(row_index=2, naam="Miruna", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
+    tenant = Tenant(row_index=2, naam="Mila", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
     resultaat = TenantResult(tenant=tenant, ontvangen_bedrag=Decimal("0"), status=Status.NIET_ONTVANGEN)
     betaling = Payment(
-        bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="M Poncea Andronescu",
+        bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="M Smit Visser",
         tegenpartij_iban="NL91ABNA0417164300", omschrijving="Huur juli bg-straatkant",
         datum=date(2026, 7, 24),
     )
@@ -66,7 +66,7 @@ def test_niet_gekoppelde_betaling_zichtbaar_bij_gewoon_bezoek(app_client):
     resp = client.get("/pand/mahoniestraat/betalingen")
     tekst = resp.get_data(as_text=True)
     assert "Niet-gekoppelde inkomende betalingen" in tekst
-    assert "M Poncea Andronescu" in tekst
+    assert "M Smit Visser" in tekst
     assert "Huur juli bg-straatkant" in tekst
     assert "24-07-2026" in tekst
 
@@ -75,7 +75,7 @@ def test_oude_cache_zonder_lijst_geeft_geen_fout(app_client):
     # Simuleert een cache-bestand van vóór deze aanpassing (alleen het
     # aantal, geen lijst) - mag niet crashen, toont dan gewoon geen tabel.
     client, config = app_client
-    tenant = Tenant(row_index=2, naam="Miruna", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
+    tenant = Tenant(row_index=2, naam="Mila", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
     resultaat = TenantResult(tenant=tenant, ontvangen_bedrag=Decimal("0"), status=Status.NIET_ONTVANGEN)
     state.save("mahoniestraat", [resultaat], 1, state_dir=config.state_dir)  # geen unmatched_payments
 
@@ -99,7 +99,7 @@ def test_oud_huurder_betaling_geeft_waarschuwing(app_client, monkeypatch):
 
     monkeypatch.setattr(appmodule, "SheetClient", FakeSheetMetVertrokken)
     client, config = app_client
-    tenant = Tenant(row_index=2, naam="Miruna", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
+    tenant = Tenant(row_index=2, naam="Mila", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
     resultaat = TenantResult(tenant=tenant, ontvangen_bedrag=Decimal("0"), status=Status.NIET_ONTVANGEN)
     betaling = Payment(
         bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="J DE VRIES",
@@ -126,7 +126,7 @@ def test_niet_gekoppelde_zonder_oud_huurder_geen_waarschuwing(app_client, monkey
 
     monkeypatch.setattr(appmodule, "SheetClient", FakeSheetMetVertrokken)
     client, config = app_client
-    tenant = Tenant(row_index=2, naam="Miruna", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
+    tenant = Tenant(row_index=2, naam="Mila", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
     resultaat = TenantResult(tenant=tenant, ontvangen_bedrag=Decimal("0"), status=Status.NIET_ONTVANGEN)
     betaling = Payment(
         bedrag=Decimal("650.00"), valuta="EUR", tegenpartij_naam="Piet Pietersen",

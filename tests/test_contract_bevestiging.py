@@ -26,7 +26,7 @@ TEST_HANDTEKENING_DATA_URL = (
     "+A8AAQUBAScY42YAAAAASUVORK5CYII="
 )
 
-KAMER_1 = Tenant(row_index=2, naam="Bence Neumayer", kamer="1", verwacht_bedrag=Decimal("870.00"))
+KAMER_1 = Tenant(row_index=2, naam="Pieter Brouwer", kamer="1", verwacht_bedrag=Decimal("870.00"))
 
 
 class FakeSheetClient:
@@ -57,9 +57,9 @@ def _maak_app_client(tmp_path, monkeypatch, pand_overrides=None):
     pand = {
         "slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
         "bunq_rekening_iban": "NL55BUNQ2000000001",
-        "postcode": "3077WD", "plaats": "Rotterdam", "rekeninghouder_naam": "JMM Reckman",
-        "gedeelde_ruimtes": "keuken, badkamer, tuin", "extra_bcc": ["justin@example.com"],
-        "verhuurders": [{"naam": "Jurian Reckman", "adres": "Batavierenplantsoen 33, Haarlem"}],
+        "postcode": "3077WD", "plaats": "Rotterdam", "rekeninghouder_naam": "JMM Hendriks",
+        "gedeelde_ruimtes": "keuken, badkamer, tuin", "extra_bcc": ["bram@example.com"],
+        "verhuurders": [{"naam": "Joost Hendriks", "adres": "Testplantsoen 33, Haarlem"}],
     }
     pand.update(pand_overrides or {})
     properties_file = tmp_path / "properties.json"
@@ -75,7 +75,7 @@ def _maak_app_client(tmp_path, monkeypatch, pand_overrides=None):
         bedrag_tolerantie=Decimal("0.01"), vooruitbetaling_dagen=14,
         smtp_host="smtp.example.com", smtp_port=587, smtp_username="info@steenhub.nl",
         smtp_password="geheim", smtp_from_email="info@steenhub.nl", smtp_from_naam="Steenhub",
-        email_bcc=["jurian@example.com"],
+        email_bcc=["joost@example.com"],
     )
     app = create_app(config)
     app.testing = True
@@ -94,8 +94,8 @@ def _genereer_contract(client, pand_slug="mahoniestraat") -> str:
     """Genereert een contract, geeft de bestandsnaam van het (nog niet
     getekende) concept terug."""
     data = {
-        "kamer": "1", "huurder_naam": "Bence Neumayer", "huurprijs": "870,00",
-        "ingangsdatum": "2026-08-01", "borg": "1000,00", "email": "bence@example.com",
+        "kamer": "1", "huurder_naam": "Pieter Brouwer", "huurprijs": "870,00",
+        "ingangsdatum": "2026-08-01", "borg": "1000,00", "email": "pieter@example.com",
     }
     client.post(f"/pand/{pand_slug}/contracten/nieuw", data=data)
     resp = client.get(f"/pand/{pand_slug}/contracten")
@@ -270,8 +270,8 @@ def test_contract_bevestiging_bold_slot_verstuurt_mail_met_link_en_bcc(mock_smtp
     assert "verstuurd" in resp.get_data(as_text=True).lower()
     assert smtp_instance.send_message.call_count == 1
     verzonden = smtp_instance.send_message.call_args.args[0]
-    assert verzonden["To"] == "bence@example.com"
-    assert verzonden["Bcc"] == "jurian@example.com, justin@example.com"
+    assert verzonden["To"] == "pieter@example.com"
+    assert verzonden["Bcc"] == "joost@example.com, bram@example.com"
     assert "https://bold.example/invite/xyz" in verzonden.get_content()
 
 

@@ -11,15 +11,15 @@ class _P:
 
 
 def test_bewaar_en_laad_volgorde_roundtrip(tmp_path):
-    state.bewaar_pand_volgorde("jurian", ["baumannlaan", "mahoniestraat", "dordtselaan"], str(tmp_path))
-    assert state.laad_pand_volgorde("jurian", str(tmp_path)) == ["baumannlaan", "mahoniestraat", "dordtselaan"]
+    state.bewaar_pand_volgorde("joost", ["baumannlaan", "mahoniestraat", "dordtselaan"], str(tmp_path))
+    assert state.laad_pand_volgorde("joost", str(tmp_path)) == ["baumannlaan", "mahoniestraat", "dordtselaan"]
 
 
 def test_volgorde_is_per_gebruiker(tmp_path):
-    state.bewaar_pand_volgorde("jurian", ["a", "b"], str(tmp_path))
-    state.bewaar_pand_volgorde("justin", ["b", "a"], str(tmp_path))
-    assert state.laad_pand_volgorde("jurian", str(tmp_path)) == ["a", "b"]
-    assert state.laad_pand_volgorde("justin", str(tmp_path)) == ["b", "a"]
+    state.bewaar_pand_volgorde("joost", ["a", "b"], str(tmp_path))
+    state.bewaar_pand_volgorde("bram", ["b", "a"], str(tmp_path))
+    assert state.laad_pand_volgorde("joost", str(tmp_path)) == ["a", "b"]
+    assert state.laad_pand_volgorde("bram", str(tmp_path)) == ["b", "a"]
 
 
 def test_geen_volgorde_geeft_lege_lijst(tmp_path):

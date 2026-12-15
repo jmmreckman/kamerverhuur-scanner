@@ -23,7 +23,7 @@ TEST_HANDTEKENING_DATA_URL = (
     "+A8AAQUBAScY42YAAAAASUVORK5CYII="
 )
 
-KAMER_1 = Tenant(row_index=2, naam="Bence Neumayer", kamer="1", verwacht_bedrag=Decimal("930.00"))
+KAMER_1 = Tenant(row_index=2, naam="Pieter Brouwer", kamer="1", verwacht_bedrag=Decimal("930.00"))
 
 
 class FakeSheetClient:
@@ -68,11 +68,11 @@ def _bouw_app_client(tmp_path, monkeypatch, **config_extra):
     properties_file.write_text(json.dumps([
         {"slug": "mahoniestraat", "naam": "Mahoniestraat 15", "google_sheet_id": "fake",
          "bunq_rekening_iban": "NL55BUNQ2000000001",
-         "postcode": "3077WD", "plaats": "Rotterdam", "rekeninghouder_naam": "JMM Reckman",
-         "gedeelde_ruimtes": "keuken, badkamer, tuin", "extra_bcc": ["justin@example.com"],
+         "postcode": "3077WD", "plaats": "Rotterdam", "rekeninghouder_naam": "JMM Hendriks",
+         "gedeelde_ruimtes": "keuken, badkamer, tuin", "extra_bcc": ["bram@example.com"],
          "verhuurders": [
-             {"naam": "Jurian Reckman", "adres": "Batavierenplantsoen 33, Haarlem"},
-             {"naam": "Justin Winkelman", "adres": "Rijksstraatweg 98, Haarlem"},
+             {"naam": "Joost Hendriks", "adres": "Testplantsoen 33, Haarlem"},
+             {"naam": "Bram Dekker", "adres": "Proefweg 98, Haarlem"},
          ]},
     ]))
     users_file = tmp_path / "users.json"
@@ -86,8 +86,8 @@ def _bouw_app_client(tmp_path, monkeypatch, **config_extra):
         bedrag_tolerantie=Decimal("0.01"), vooruitbetaling_dagen=14,
         smtp_host="smtp.example.com", smtp_port=587, smtp_username="info@steenhub.nl",
         smtp_password="geheim", smtp_from_email="info@steenhub.nl", smtp_from_naam="Steenhub",
-        email_bcc=["jurian@example.com", "justin@example.com"],
-        email_bcc_beheerder=["jurian@example.com"],
+        email_bcc=["joost@example.com", "bram@example.com"],
+        email_bcc_beheerder=["joost@example.com"],
         **config_extra,
     )
     app = create_app(config)
@@ -99,8 +99,8 @@ def _bouw_app_client(tmp_path, monkeypatch, **config_extra):
 
 def _genereer_en_haal_bestandsnaam(app_client, **overrides):
     data = {
-        "kamer": "1", "huurder_naam": "Bence Neumayer", "huurprijs": "930,00",
-        "ingangsdatum": "2026-07-10", "borg": "1000,00", "email": "bence@example.com",
+        "kamer": "1", "huurder_naam": "Pieter Brouwer", "huurprijs": "930,00",
+        "ingangsdatum": "2026-07-10", "borg": "1000,00", "email": "pieter@example.com",
     }
     data.update(overrides)
     app_client.post("/pand/mahoniestraat/contracten/nieuw", data=data)
@@ -112,7 +112,7 @@ def _genereer_en_haal_bestandsnaam(app_client, **overrides):
 
 def _tokens(bestandsnaam):
     ronde = ondertekenen.lees_ondertekenronde("mahoniestraat", bestandsnaam, ".")
-    return {o["rol"] + ("-2" if o["rol"] == "verhuurder" and o["naam"] == "Justin Winkelman" else ""): o
+    return {o["rol"] + ("-2" if o["rol"] == "verhuurder" and o["naam"] == "Bram Dekker" else ""): o
             for o in ronde["ondertekenaars"]}
 
 
@@ -130,10 +130,10 @@ def test_tekenverzoek_mailt_huurder_en_beide_verhuurders(mock_smtp_cls, app_clie
     assert smtp_instance.send_message.call_count == 3  # huurder + 2 verhuurders
 
     ontvangers = {call.args[0]["To"] for call in smtp_instance.send_message.call_args_list}
-    assert ontvangers == {"bence@example.com", "jurian@example.com", "justin@example.com"}
+    assert ontvangers == {"pieter@example.com", "joost@example.com", "bram@example.com"}
 
     huurder_bericht = next(
-        call.args[0] for call in smtp_instance.send_message.call_args_list if call.args[0]["To"] == "bence@example.com"
+        call.args[0] for call in smtp_instance.send_message.call_args_list if call.args[0]["To"] == "pieter@example.com"
     )
     tekst = huurder_bericht.get_content()
     assert "/tekenen/" in tekst
@@ -152,8 +152,8 @@ def test_tekenverzoek_get_toont_voorbeeldscherm_zonder_te_mailen(app_client):
     body = resp.get_data(as_text=True)
     assert "Verzoek tot tekenen" in body
     assert "/tekenen/" in body  # de echte tekenlink van de huurder, voor het voorbeeld
-    assert "Jurian Reckman" in body
-    assert "Justin Winkelman" in body
+    assert "Joost Hendriks" in body
+    assert "Bram Dekker" in body
 
     # er is nog niets gemaild, en de Contracten-pagina toont dus nog de
     # "Verzoek tot tekenen"-link i.p.v. een ondertekenstatus-link
@@ -176,7 +176,7 @@ def test_tekenverzoek_post_gebruikt_aangepaste_tekst(mock_smtp_cls, app_client):
     assert resp.status_code == 200
 
     huurder_bericht = next(
-        call.args[0] for call in smtp_instance.send_message.call_args_list if call.args[0]["To"] == "bence@example.com"
+        call.args[0] for call in smtp_instance.send_message.call_args_list if call.args[0]["To"] == "pieter@example.com"
     )
     assert huurder_bericht["Subject"] == "Aangepast onderwerp"
     assert "Aangepaste tekst met een link erin." in huurder_bericht.get_content()
@@ -196,7 +196,7 @@ def test_tekenverzoek_met_vinkje_schrijft_terug_naar_sheet(mock_smtp_cls, app_cl
         data={"schrijf_terug_naar_sheet": "on"},
     )
     assert FakeSheetClient.laatste_update is not None
-    assert FakeSheetClient.laatste_update["naam"] == "Bence Neumayer"
+    assert FakeSheetClient.laatste_update["naam"] == "Pieter Brouwer"
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
@@ -214,7 +214,7 @@ def test_tekenverzoek_nieuwe_huurder_neemt_datums_en_huur_uit_contract(mock_smtp
     app_client.post(f"/pand/mahoniestraat/contracten/{bestandsnaam}/tekenverzoek",
                     data={"schrijf_terug_naar_sheet": "on"})
     update = FakeSheetClient.laatste_update
-    assert update["naam"] == "Bence Neumayer"
+    assert update["naam"] == "Pieter Brouwer"
     assert update["contract_startdatum"] == "10-07-2026"
     assert update["contract_einddatum"] == "31-07-2027"
     assert update["verwacht_bedrag"] == Decimal("930.00")
@@ -262,9 +262,9 @@ def test_ondertekenstatus_toont_alle_ondertekenaars(mock_smtp_cls, app_client):
     resp = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}/ondertekenstatus")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert "Bence Neumayer" in body
-    assert "Jurian Reckman" in body
-    assert "Justin Winkelman" in body
+    assert "Pieter Brouwer" in body
+    assert "Joost Hendriks" in body
+    assert "Bram Dekker" in body
     assert "Nog niet getekend" in body
 
 
@@ -322,7 +322,7 @@ def test_tekenen_post_registreert_handtekening(mock_smtp_cls, app_client):
 
     resp = app_client.post(
         f"/tekenen/{tokens['huurder']['token']}",
-        data={"getekende_naam": "Bence Neumayer", "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
+        data={"getekende_naam": "Pieter Brouwer", "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
         environ_overrides={"REMOTE_ADDR": "203.0.113.5"},
     )
     assert resp.status_code == 200
@@ -332,7 +332,7 @@ def test_tekenen_post_registreert_handtekening(mock_smtp_cls, app_client):
     huurder = next(o for o in ronde["ondertekenaars"] if o["rol"] == "huurder")
     assert huurder["ondertekend_op"] is not None
     assert huurder["ip_adres"] == "203.0.113.5"
-    assert huurder["getekende_naam"] == "Bence Neumayer"
+    assert huurder["getekende_naam"] == "Pieter Brouwer"
     assert huurder["handtekening_png_base64"]
     assert ondertekenen.alles_getekend(ronde) is False  # verhuurders nog niet
 
@@ -345,7 +345,7 @@ def test_tekenen_zonder_akkoordvakje_geeft_foutmelding(mock_smtp_cls, app_client
     tokens = _tokens(bestandsnaam)
 
     resp = app_client.post(
-        f"/tekenen/{tokens['huurder']['token']}", data={"getekende_naam": "Bence Neumayer"}
+        f"/tekenen/{tokens['huurder']['token']}", data={"getekende_naam": "Pieter Brouwer"}
     )
     assert resp.status_code == 200
     assert "tick the checkbox" in resp.get_data(as_text=True).lower()
@@ -363,7 +363,7 @@ def test_tekenen_zonder_handtekening_geeft_foutmelding(mock_smtp_cls, app_client
 
     resp = app_client.post(
         f"/tekenen/{tokens['huurder']['token']}",
-        data={"getekende_naam": "Bence Neumayer", "akkoord": "on"},  # geen handtekening_data_url
+        data={"getekende_naam": "Pieter Brouwer", "akkoord": "on"},  # geen handtekening_data_url
     )
     assert resp.status_code == 200
     assert "draw your signature" in resp.get_data(as_text=True).lower()
@@ -382,7 +382,7 @@ def test_tekenen_dubbel_indienen_blijft_bij_eerste_handtekening(mock_smtp_cls, a
 
     app_client.post(
         f"/tekenen/{token}",
-        data={"getekende_naam": "Bence Neumayer", "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
+        data={"getekende_naam": "Pieter Brouwer", "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
     )
     resp = app_client.get(f"/tekenen/{token}")
     assert resp.status_code == 200
@@ -398,7 +398,7 @@ def test_tekenen_contract_route_toont_html(mock_smtp_cls, app_client):
 
     resp = app_client.get(f"/tekenen/{tokens['huurder']['token']}/contract")
     assert resp.status_code == 200
-    assert "Bence Neumayer" in resp.get_data(as_text=True)
+    assert "Pieter Brouwer" in resp.get_data(as_text=True)
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
@@ -410,7 +410,7 @@ def test_alle_partijen_tekenen_rondt_af_met_getekend_contract_en_mail(mock_smtp_
     tokens = _tokens(bestandsnaam)
     smtp_instance.send_message.reset_mock()
 
-    for rol_sleutel, naam in [("huurder", "Bence Neumayer"), ("verhuurder", "Jurian Reckman"), ("verhuurder-2", "Justin Winkelman")]:
+    for rol_sleutel, naam in [("huurder", "Pieter Brouwer"), ("verhuurder", "Joost Hendriks"), ("verhuurder-2", "Bram Dekker")]:
         resp = app_client.post(
             f"/tekenen/{tokens[rol_sleutel]['token']}",
             data={"getekende_naam": naam, "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
@@ -437,17 +437,17 @@ def test_alle_partijen_tekenen_rondt_af_met_getekend_contract_en_mail(mock_smtp_
     # mail 3: het ondertekende contract als PDF-bijlage naar alle 3 partijen,
     # elk met een eigen aanhef/inhoud passend bij hun rol
     berichten = {call.args[0]["To"]: call.args[0] for call in smtp_instance.send_message.call_args_list}
-    assert set(berichten) == {"bence@example.com", "jurian@example.com", "justin@example.com"}
+    assert set(berichten) == {"pieter@example.com", "joost@example.com", "bram@example.com"}
     for bericht in berichten.values():
         bijlagen = list(bericht.iter_attachments())
         assert len(bijlagen) == 1
         assert bijlagen[0].get_content_type() == "application/pdf"
 
-    assert "Signed rental agreement" in berichten["bence@example.com"]["Subject"]
-    huurder_tekst = berichten["bence@example.com"].get_body(("plain",)).get_content()
-    assert huurder_tekst.startswith("Dear Bence Neumayer,")
+    assert "Signed rental agreement" in berichten["pieter@example.com"]["Subject"]
+    huurder_tekst = berichten["pieter@example.com"].get_body(("plain",)).get_content()
+    assert huurder_tekst.startswith("Dear Pieter Brouwer,")
 
-    for adres, naam in [("jurian@example.com", "Jurian Reckman"), ("justin@example.com", "Justin Winkelman")]:
+    for adres, naam in [("joost@example.com", "Joost Hendriks"), ("bram@example.com", "Bram Dekker")]:
         assert "Getekend huurcontract" in berichten[adres]["Subject"]
         tekst = berichten[adres].get_body(("plain",)).get_content()
         assert tekst.startswith(f"Beste {naam},")
@@ -469,7 +469,7 @@ def test_alle_partijen_tekenen_uploadt_getekend_contract_naar_drive(mock_smtp_cl
     app_client.post(f"/pand/mahoniestraat/contracten/{bestandsnaam}/tekenverzoek")
     tokens = _tokens(bestandsnaam)
 
-    for rol_sleutel, naam in [("huurder", "Bence Neumayer"), ("verhuurder", "Jurian Reckman"), ("verhuurder-2", "Justin Winkelman")]:
+    for rol_sleutel, naam in [("huurder", "Pieter Brouwer"), ("verhuurder", "Joost Hendriks"), ("verhuurder-2", "Bram Dekker")]:
         app_client.post(
             f"/tekenen/{tokens[rol_sleutel]['token']}",
             data={"getekende_naam": naam, "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
@@ -478,7 +478,7 @@ def test_alle_partijen_tekenen_uploadt_getekend_contract_naar_drive(mock_smtp_cl
     assert len(uploads) == 1
     pand_slug, huurder_naam, geuploade_bestandsnaam = uploads[0]
     assert pand_slug == "mahoniestraat"
-    assert huurder_naam == "Bence Neumayer"
+    assert huurder_naam == "Pieter Brouwer"
     assert geuploade_bestandsnaam.endswith(".pdf")
 
 
@@ -486,7 +486,7 @@ def _teken_volledig(app_client) -> str:
     bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
     app_client.post(f"/pand/mahoniestraat/contracten/{bestandsnaam}/tekenverzoek")
     tokens = _tokens(bestandsnaam)
-    for rol_sleutel, naam in [("huurder", "Bence Neumayer"), ("verhuurder", "Jurian Reckman"), ("verhuurder-2", "Justin Winkelman")]:
+    for rol_sleutel, naam in [("huurder", "Pieter Brouwer"), ("verhuurder", "Joost Hendriks"), ("verhuurder-2", "Bram Dekker")]:
         app_client.post(
             f"/tekenen/{tokens[rol_sleutel]['token']}",
             data={"getekende_naam": naam, "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
@@ -540,7 +540,7 @@ def test_knop_naar_drive_zet_getekend_contract_opnieuw_in_drive(mock_smtp_cls, a
     )
     resp = app_client.post(f"/pand/mahoniestraat/contracten/{getekend}/naar-drive", follow_redirects=True)
     assert resp.status_code == 200
-    assert uploads == [("Bence Neumayer", getekend.replace(".html", ".pdf"))]
+    assert uploads == [("Pieter Brouwer", getekend.replace(".html", ".pdf"))]
     assert "staat in Drive" in resp.get_data(as_text=True)
 
 
@@ -557,7 +557,7 @@ def test_tekenverzoek_op_al_getekend_contract_geeft_foutmelding(mock_smtp_cls, a
     bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
     app_client.post(f"/pand/mahoniestraat/contracten/{bestandsnaam}/tekenverzoek")
     tokens = _tokens(bestandsnaam)
-    for rol_sleutel, naam in [("huurder", "Bence Neumayer"), ("verhuurder", "Jurian Reckman"), ("verhuurder-2", "Justin Winkelman")]:
+    for rol_sleutel, naam in [("huurder", "Pieter Brouwer"), ("verhuurder", "Joost Hendriks"), ("verhuurder-2", "Bram Dekker")]:
         app_client.post(
             f"/tekenen/{tokens[rol_sleutel]['token']}",
             data={"getekende_naam": naam, "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
@@ -632,9 +632,9 @@ def test_opnieuw_mailen_post_stuurt_alleen_naar_1_ondertekenaar_met_beheerder_bc
     assert "opnieuw gemaild" in resp.get_data(as_text=True).lower()
     assert smtp_instance.send_message.call_count == 1
     verzonden_bericht = smtp_instance.send_message.call_args.args[0]
-    assert verzonden_bericht["To"] == "bence@example.com"
-    # smallere BCC dan de rest van de app (email_bcc_beheerder, niet Justin)
-    assert verzonden_bericht["Bcc"] == "jurian@example.com"
+    assert verzonden_bericht["To"] == "pieter@example.com"
+    # smallere BCC dan de rest van de app (email_bcc_beheerder, niet Bram)
+    assert verzonden_bericht["Bcc"] == "joost@example.com"
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
@@ -660,7 +660,7 @@ def test_opnieuw_mailen_op_al_getekende_ondertekenaar_geeft_foutmelding(mock_smt
     tokens = _tokens(bestandsnaam)
     app_client.post(
         f"/tekenen/{tokens['huurder']['token']}",
-        data={"getekende_naam": "Bence Neumayer", "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
+        data={"getekende_naam": "Pieter Brouwer", "akkoord": "on", "handtekening_data_url": TEST_HANDTEKENING_DATA_URL},
     )
 
     resp = app_client.get(_opnieuw_mailen_url(bestandsnaam, tokens["huurder"]["id"]), follow_redirects=True)

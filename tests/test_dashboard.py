@@ -88,8 +88,8 @@ def test_meerdere_aflopende_contracten_krijgen_elk_een_eigen_tegel(app_client):
     einddatum_1 = (date.today() + timedelta(days=20)).strftime("%d-%m-%Y")
     einddatum_2 = (date.today() + timedelta(days=40)).strftime("%d-%m-%Y")
     FakeSheetClient.kamers = [
-        _kamer(kamer="1", naam="Henri", einddatum=einddatum_1),
-        _kamer(kamer="2", naam="Matias", einddatum=einddatum_2),
+        _kamer(kamer="1", naam="Henk", einddatum=einddatum_1),
+        _kamer(kamer="2", naam="Mats", einddatum=einddatum_2),
     ]
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)

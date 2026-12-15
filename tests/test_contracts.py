@@ -14,10 +14,10 @@ def _pand(**overrides) -> Pand:
         bunq_rekening_iban="NL55BUNQ2000000001",
         postcode="3077WD", plaats="Rotterdam",
         verhuurders=[
-            Verhuurder(naam="Jurian Reckman", adres="Batavierenplantsoen 33, Haarlem"),
-            Verhuurder(naam="Justin Winkelman", adres="Rijksstraatweg 98, Haarlem"),
+            Verhuurder(naam="Joost Hendriks", adres="Testplantsoen 33, Haarlem"),
+            Verhuurder(naam="Bram Dekker", adres="Proefweg 98, Haarlem"),
         ],
-        rekeninghouder_naam="JMM Reckman",
+        rekeninghouder_naam="JMM Hendriks",
         gedeelde_ruimtes="toilet, keuken, twee badkamers, tuin, schuur, wasruimte",
         bijzondere_bepalingen="De 'bubble/jet'-functie van het bad is defect.\nGarage blijft afgesloten.",
         gemeente_meldpunt="www.rotterdam.nl/ongewenst-verhuurgedrag-melden",
@@ -29,9 +29,9 @@ def _pand(**overrides) -> Pand:
 def _form(**overrides) -> ImmutableMultiDict:
     basis = dict(
         kamer="1", kamer_omschrijving="ground floor garden side with own kitchen",
-        huurder_naam="Bence Neumayer", geboortedatum="2000-11-27", geboorteplaats="Tatabánya, Hungary",
+        huurder_naam="Pieter Brouwer", geboortedatum="2000-11-27", geboorteplaats="Tatabánya, Hungary",
         studentnummer="1124601", studierichting="Consultancy and Entrepreneurship",
-        borgsteller_naam="Tamás Neumayer", borgsteller_relatie="Vader",
+        borgsteller_naam="Zoltán Brouwer", borgsteller_relatie="Vader",
         kale_huurprijs="711,49", servicekosten="207,51", huurprijs="919,00", borg="1000,00",
         aantal_bewoners="6", ingangsdatum="2026-07-01", einddatum="2028-07-01",
         bijzonderheden="",
@@ -45,13 +45,13 @@ def test_genereer_contract_schrijft_html_bestand(tmp_path):
     pad = tmp_path / "gegenereerde_contracten" / "mahoniestraat" / bestandsnaam
     assert pad.is_file()
     html = pad.read_text()
-    assert "Bence Neumayer" in html
-    assert "Jurian Reckman" in html
-    assert "Justin Winkelman" in html
+    assert "Pieter Brouwer" in html
+    assert "Joost Hendriks" in html
+    assert "Bram Dekker" in html
     assert "919,00" in html
     assert "6 tenants" in html
     assert "Tatabánya, Hungary" in html
-    assert "Tamás Neumayer" in html
+    assert "Zoltán Brouwer" in html
     assert "3077WD" in html
     assert "Rotterdam" in html
     assert "27-11-2000" in html  # datum omgezet naar dd-mm-jjjj
@@ -88,7 +88,7 @@ def test_opnieuw_tekenen_maakt_vers_concept_met_zelfde_inhoud(tmp_path):
     assert contracts._HANDTEKENINGEN_START in nieuw_html
     assert "__TEST_SIG__" not in nieuw_html
     # inhoud (ingangsdatum, huurprijs, huurder) ongewijzigd
-    assert "01-07-2026" in nieuw_html and "919,00" in nieuw_html and "Bence Neumayer" in nieuw_html
+    assert "01-07-2026" in nieuw_html and "919,00" in nieuw_html and "Pieter Brouwer" in nieuw_html
     # metadata meegekopieerd (nodig voor het ondertekenverzoek)
     assert contracts.lees_metadata("mahoniestraat", nieuw, sd).get("email") == "b@x.nl"
 
@@ -113,7 +113,7 @@ def test_opnieuw_tekenen_reset_handtekeningen_als_concept_weg_is(tmp_path):
     html = contracts.lees_contract("mahoniestraat", nieuw, sd)
     assert contracts._HANDTEKENINGEN_START in html             # leeg blok mét markers terug
     assert "__TEST_SIG__" not in html                          # oude handtekeningen weg
-    assert "01-07-2026" in html and "Bence Neumayer" in html   # zelfde afspraken
+    assert "01-07-2026" in html and "Pieter Brouwer" in html   # zelfde afspraken
 
 
 def test_opnieuw_tekenen_verrijkt_metadata_met_extra(tmp_path):
@@ -124,7 +124,7 @@ def test_opnieuw_tekenen_verrijkt_metadata_met_extra(tmp_path):
     getekend = contracts.genereer_getekend_contract("mahoniestraat", concept, _SIGNED_BLOK, state_dir=sd)
     nieuw = contracts.hergebruik_als_nieuw_concept(
         "mahoniestraat", _pand(), getekend, state_dir=sd,
-        extra_metadata={"email": "teruggevonden@x.nl", "huurder_naam": "Bence Neumayer"},
+        extra_metadata={"email": "teruggevonden@x.nl", "huurder_naam": "Pieter Brouwer"},
     )
     assert contracts.lees_metadata("mahoniestraat", nieuw, sd).get("email") == "teruggevonden@x.nl"
 
@@ -157,7 +157,7 @@ def test_genereer_pdf_onbekend_bestand_geeft_filenotfound(tmp_path):
 
 def test_verwijder_contract_verwijdert_html_en_metadata(tmp_path):
     bestandsnaam = contracts.genereer_contract(
-        "mahoniestraat", _pand(), _form(email="bence@example.com"), state_dir=str(tmp_path)
+        "mahoniestraat", _pand(), _form(email="pieter@example.com"), state_dir=str(tmp_path)
     )
     output_dir = tmp_path / "gegenereerde_contracten" / "mahoniestraat"
     assert (output_dir / bestandsnaam).is_file()
@@ -176,17 +176,17 @@ def test_verwijder_contract_van_onbekend_bestand_doet_niets(tmp_path):
 def test_genereer_contract_bewaart_metadata_voor_mailen(tmp_path):
     bestandsnaam = contracts.genereer_contract(
         "mahoniestraat", _pand(),
-        _form(email="bence@example.com", borgsteller_email="tamas@example.com"), state_dir=str(tmp_path)
+        _form(email="pieter@example.com", borgsteller_email="zoltan@example.com"), state_dir=str(tmp_path)
     )
     metadata = contracts.lees_metadata("mahoniestraat", bestandsnaam, state_dir=str(tmp_path))
-    assert metadata["email"] == "bence@example.com"
-    assert metadata["huurder_naam"] == "Bence Neumayer"
+    assert metadata["email"] == "pieter@example.com"
+    assert metadata["huurder_naam"] == "Pieter Brouwer"
     assert metadata["kamer"] == "1"
     assert metadata["borg"] == "1000,00"
     assert metadata["huurprijs"] == "919,00"
     assert metadata["ingangsdatum_iso"] == "2026-07-01"
-    assert metadata["borgsteller_naam"] == "Tamás Neumayer"
-    assert metadata["borgsteller_email"] == "tamas@example.com"
+    assert metadata["borgsteller_naam"] == "Zoltán Brouwer"
+    assert metadata["borgsteller_email"] == "zoltan@example.com"
 
 
 def test_lees_metadata_zonder_bestand_geeft_lege_dict(tmp_path):
@@ -197,8 +197,8 @@ def test_lees_metadata_zonder_bestand_geeft_lege_dict(tmp_path):
 
 
 def test_is_getekend_contract_herkent_achtervoegsel():
-    assert contracts.is_getekend_contract("2026-07-10_1-bence-neumayer-getekend.html") is True
-    assert contracts.is_getekend_contract("2026-07-10_1-bence-neumayer.html") is False
+    assert contracts.is_getekend_contract("2026-07-10_1-pieter-brouwer-getekend.html") is True
+    assert contracts.is_getekend_contract("2026-07-10_1-pieter-brouwer.html") is False
 
 
 def test_genereer_getekend_contract_vervangt_handtekeningenblok(tmp_path):
@@ -214,7 +214,7 @@ def test_genereer_getekend_contract_vervangt_handtekeningenblok(tmp_path):
     assert "ECHTE HANDTEKENINGEN HIER" in html
     assert "(landlord)" not in html  # het lege handtekeningenblok is vervangen
     # de rest van het contract blijft ongewijzigd staan
-    assert "Bence Neumayer" in html
+    assert "Pieter Brouwer" in html
     assert "919,00" in html
     # het concept zelf blijft ook gewoon bestaan
     assert (tmp_path / "gegenereerde_contracten" / "mahoniestraat" / bestandsnaam).is_file()
@@ -226,24 +226,24 @@ def test_genereer_getekend_contract_kopieert_metadata_naar_getekende_versie(tmp_
     # wordt verwijderd - zie test_contract_bevestiging.py voor de route-test
     # van dat scenario.
     bestandsnaam = contracts.genereer_contract(
-        "mahoniestraat", _pand(), _form(email="bence@example.com"), state_dir=str(tmp_path)
+        "mahoniestraat", _pand(), _form(email="pieter@example.com"), state_dir=str(tmp_path)
     )
     getekend_bestandsnaam = contracts.genereer_getekend_contract(
         "mahoniestraat", bestandsnaam, "<p>handtekeningen</p>", state_dir=str(tmp_path)
     )
     metadata = contracts.lees_metadata("mahoniestraat", getekend_bestandsnaam, state_dir=str(tmp_path))
-    assert metadata["email"] == "bence@example.com"
+    assert metadata["email"] == "pieter@example.com"
     assert metadata["kamer"] == "1"
 
 
 def test_origineel_bestandsnaam_is_de_inverse_van_getekend_bestandsnaam():
-    origineel = "2026-07-10_1-bence-neumayer.html"
-    getekend = "2026-07-10_1-bence-neumayer-getekend.html"
+    origineel = "2026-07-10_1-pieter-brouwer.html"
+    getekend = "2026-07-10_1-pieter-brouwer-getekend.html"
     assert contracts.origineel_bestandsnaam(getekend) == origineel
 
 
 def test_origineel_bestandsnaam_op_al_niet_getekende_naam_geeft_ongewijzigd():
-    assert contracts.origineel_bestandsnaam("2026-07-10_1-bence-neumayer.html") == "2026-07-10_1-bence-neumayer.html"
+    assert contracts.origineel_bestandsnaam("2026-07-10_1-pieter-brouwer.html") == "2026-07-10_1-pieter-brouwer.html"
 
 
 def test_kopieer_metadata_zonder_bronmetadata_doet_niets(tmp_path):
@@ -253,18 +253,18 @@ def test_kopieer_metadata_zonder_bronmetadata_doet_niets(tmp_path):
 
 def test_bouw_concept_email_bevat_kamer_en_bold():
     pand = _pand()
-    metadata = {"huurder_naam": "Bence Neumayer", "kamer": "1", "borg": "1000,00"}
+    metadata = {"huurder_naam": "Pieter Brouwer", "kamer": "1", "borg": "1000,00"}
     opgesteld = contracts.bouw_concept_email(pand, metadata)
     assert "1" in opgesteld["onderwerp"]
     assert pand.naam in opgesteld["onderwerp"]
-    assert "Bence Neumayer" in opgesteld["tekst"]
+    assert "Pieter Brouwer" in opgesteld["tekst"]
     assert "sign the agreement electronically" in opgesteld["tekst"]
     assert "Bold" in opgesteld["tekst"]
 
 
 def test_bouw_concept_email_zonder_bold_slot_noemt_bold_niet():
     pand = _pand(heeft_bold_slot=False)
-    metadata = {"huurder_naam": "Bence Neumayer", "kamer": "1", "borg": "1000,00"}
+    metadata = {"huurder_naam": "Pieter Brouwer", "kamer": "1", "borg": "1000,00"}
     opgesteld = contracts.bouw_concept_email(pand, metadata)
     assert "Bold" not in opgesteld["tekst"]
     assert "rental agreement takes effect from its start date" in opgesteld["tekst"]
@@ -275,9 +275,9 @@ def test_bouw_concept_email_zonder_bold_slot_noemt_bold_niet():
 
 def test_bouw_bevestigingsmail_bold_slot_bevat_de_meegegeven_link():
     pand = _pand(heeft_bold_slot=True)
-    metadata = {"huurder_naam": "Bence Neumayer", "kamer": "1"}
+    metadata = {"huurder_naam": "Pieter Brouwer", "kamer": "1"}
     opgesteld = contracts.bouw_bevestigingsmail(pand, metadata, bold_link="https://bold.example/invite/abc123")
-    assert "Bence Neumayer" in opgesteld["tekst"]
+    assert "Pieter Brouwer" in opgesteld["tekst"]
     assert "signed by all parties" in opgesteld["tekst"]
     assert "https://bold.example/invite/abc123" in opgesteld["tekst"]
     assert "keybox" not in opgesteld["tekst"].lower()
@@ -287,7 +287,7 @@ def test_bouw_bevestigingsmail_bold_slot_bevat_de_meegegeven_link():
 
 def test_bouw_bevestigingsmail_baumannlaan_noemt_sleutelbox_code():
     pand = _pand(slug="baumannlaan", naam="Burgemeester Baumannlaan 70b", heeft_bold_slot=False)
-    metadata = {"huurder_naam": "Bence Neumayer", "kamer": "1"}
+    metadata = {"huurder_naam": "Pieter Brouwer", "kamer": "1"}
     opgesteld = contracts.bouw_bevestigingsmail(pand, metadata)
     assert "keybox" in opgesteld["tekst"].lower()
     assert "1590" in opgesteld["tekst"]
@@ -296,7 +296,7 @@ def test_bouw_bevestigingsmail_baumannlaan_noemt_sleutelbox_code():
 
 def test_bouw_bevestigingsmail_overig_pand_zonder_bold_slot_heeft_geen_toegangsinstructies():
     pand = _pand(slug="anderpand", heeft_bold_slot=False)
-    metadata = {"huurder_naam": "Bence Neumayer", "kamer": "1"}
+    metadata = {"huurder_naam": "Pieter Brouwer", "kamer": "1"}
     opgesteld = contracts.bouw_bevestigingsmail(pand, metadata)
     assert "Bold" not in opgesteld["tekst"]
     assert "keybox" not in opgesteld["tekst"].lower()
@@ -375,9 +375,9 @@ def test_genereer_contract_gebruikt_aangepaste_artikelen(tmp_path):
     bestandsnaam = contracts.genereer_contract("mahoniestraat", _pand(), _form(), state_dir=str(state_dir))
 
     html = (state_dir / "gegenereerde_contracten" / "mahoniestraat" / bestandsnaam).read_text()
-    assert "Aangepast contract voor Bence Neumayer, kamer 1" in html
+    assert "Aangepast contract voor Pieter Brouwer, kamer 1" in html
     # de vaste opmaak (partijen, handtekeningen) staat er nog steeds omheen
-    assert "Jurian Reckman" in html
+    assert "Joost Hendriks" in html
     assert "Signatures" in html
 
 
