@@ -65,7 +65,7 @@ def test_parse_onbruikbare_pagina_geeft_none():
 
 def _config(tmp_path, **overrides):
     defaults = dict(
-        gmail_address="s@e.com", gmail_app_password="x", report_to=["jmmreckman@gmail.com"],
+        gmail_address="s@e.com", gmail_app_password="x", report_to=["jij@example.com"],
         funda_mail_folder="INBOX", listing_expiry_days=30, opkoopbescherming_woz_grens=470_000,
         state_path=tmp_path / "state.json",
     )

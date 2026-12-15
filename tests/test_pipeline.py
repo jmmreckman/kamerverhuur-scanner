@@ -1142,8 +1142,8 @@ def _fav(object_id, favoriet_accounts=(), favoriet=False):
 def test_bekendmaking_mail_gaat_naar_account_eigen_adres_niet_env(tmp_path):
     # De kern van de fix: het mail-voorkeuren-adres overschrijft de env-ontvangers.
     cfg = _config(tmp_path, report_to=["jmmreckman@example.com", "winkellink@example.com"])
-    mv.zet_voorkeuren(cfg, "jurian", "jur@x.nl", {"dagelijkse_kansen"})
-    fav = _fav("1", favoriet_accounts=["jurian"])
+    mv.zet_voorkeuren(cfg, "joost", "jur@x.nl", {"dagelijkse_kansen"})
+    fav = _fav("1", favoriet_accounts=["joost"])
     nieuw = [(fav, [{"publicatie_id": "p1"}])]
     groepen = pipeline._bekendmaking_mailgroepen(cfg, nieuw)
     assert groepen == [(["jur@x.nl"], nieuw)]  # winkellink/env komt er niet in voor
@@ -1151,10 +1151,10 @@ def test_bekendmaking_mail_gaat_naar_account_eigen_adres_niet_env(tmp_path):
 
 def test_bekendmaking_mail_per_account_gescheiden(tmp_path):
     cfg = _config(tmp_path, report_to=["env@x.nl"])
-    mv.zet_voorkeuren(cfg, "jurian", "jur@x.nl", {"dagelijkse_kansen"})
-    mv.zet_voorkeuren(cfg, "justin", "jus@x.nl", {"dagelijkse_kansen"})
-    fav_j = _fav("1", favoriet_accounts=["jurian"])
-    fav_s = _fav("2", favoriet_accounts=["justin"])
+    mv.zet_voorkeuren(cfg, "joost", "jur@x.nl", {"dagelijkse_kansen"})
+    mv.zet_voorkeuren(cfg, "bram", "jus@x.nl", {"dagelijkse_kansen"})
+    fav_j = _fav("1", favoriet_accounts=["joost"])
+    fav_s = _fav("2", favoriet_accounts=["bram"])
     nieuw = [(fav_j, [{"publicatie_id": "pa"}]), (fav_s, [{"publicatie_id": "pb"}])]
     groepen = {tuple(adr): items for adr, items in pipeline._bekendmaking_mailgroepen(cfg, nieuw)}
     assert groepen[("jur@x.nl",)] == [(fav_j, [{"publicatie_id": "pa"}])]
@@ -1171,8 +1171,8 @@ def test_bekendmaking_legacy_gedeelde_favoriet_valt_terug_op_env(tmp_path):
 
 def test_bekendmaking_account_zonder_adres_valt_terug_op_env(tmp_path):
     cfg = _config(tmp_path, report_to=["env@x.nl"])
-    mv.zet_voorkeuren(cfg, "jurian", "", {"dagelijkse_kansen"})  # account zonder eigen adres
-    fav = _fav("1", favoriet_accounts=["jurian"])
+    mv.zet_voorkeuren(cfg, "joost", "", {"dagelijkse_kansen"})  # account zonder eigen adres
+    fav = _fav("1", favoriet_accounts=["joost"])
     nieuw = [(fav, [{"publicatie_id": "p1"}])]
     groepen = pipeline._bekendmaking_mailgroepen(cfg, nieuw)
     assert groepen == [(["env@x.nl"], nieuw)]

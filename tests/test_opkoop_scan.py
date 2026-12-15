@@ -368,8 +368,8 @@ def _config(tmp_path, **overrides):
         listing_expiry_days=30,
         opkoopbescherming_woz_grens=470_000,
         state_path=tmp_path / "state.json",
-        kansen_app_users={"jurian": "geheim123", "justin": "anderwachtwoord"},
-        kansen_app_beheerders={"jurian"},
+        kansen_app_users={"joost": "geheim123", "bram": "anderwachtwoord"},
+        kansen_app_beheerders={"joost"},
         kansen_app_secret_key="test-secret",
     )
     defaults.update(overrides)
@@ -384,7 +384,7 @@ def client(tmp_path):
 
 
 def _login(client):
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
 
 def _fake_geocode(adres):
@@ -461,7 +461,7 @@ def test_opkoop_scan_mailt_naar_opgegeven_ontvangers_zonder_bcc(client, monkeypa
 def test_opkoop_scan_zonder_veld_gebruikt_mail_voorkeuren(tmp_path, monkeypatch):
     from rotterdam_scanner import mail_voorkeuren
     cfg = _config(tmp_path)
-    mail_voorkeuren.zet_voorkeuren(cfg, "jurian", "voorkeur@x.nl", [])
+    mail_voorkeuren.zet_voorkeuren(cfg, "joost", "voorkeur@x.nl", [])
     app = kansen_app.create_app(cfg)
     app.testing = True
     client = app.test_client()

@@ -28,8 +28,8 @@ def test_ontvangers_valt_terug_op_report_to_zolang_niets_ingesteld(tmp_path):
 
 def test_zet_en_ontvangers_per_mailing(tmp_path):
     cfg = _config(tmp_path)
-    mv.zet_voorkeuren(cfg, "jurian", "jur@x.nl", {"dagelijkse_kansen", "rente_updates"})
-    mv.zet_voorkeuren(cfg, "justin", "jus@x.nl", {"dagelijkse_kansen"})  # geen rente
+    mv.zet_voorkeuren(cfg, "joost", "jur@x.nl", {"dagelijkse_kansen", "rente_updates"})
+    mv.zet_voorkeuren(cfg, "bram", "jus@x.nl", {"dagelijkse_kansen"})  # geen rente
     assert mv.ontvangers_voor(cfg, "dagelijkse_kansen") == ["jur@x.nl", "jus@x.nl"]
     assert mv.ontvangers_voor(cfg, "rente_updates") == ["jur@x.nl"]
 
@@ -37,21 +37,21 @@ def test_zet_en_ontvangers_per_mailing(tmp_path):
 def test_ingesteld_account_schakelt_fallback_uit(tmp_path):
     # Zodra één account is ingesteld, telt de env-terugval niet meer.
     cfg = _config(tmp_path, report_to=["oud@x.nl"])
-    mv.zet_voorkeuren(cfg, "jurian", "jur@x.nl", {"dagelijkse_kansen"})
+    mv.zet_voorkeuren(cfg, "joost", "jur@x.nl", {"dagelijkse_kansen"})
     assert mv.ontvangers_voor(cfg, "dagelijkse_kansen") == ["jur@x.nl"]
     assert "oud@x.nl" not in mv.ontvangers_voor(cfg, "dagelijkse_kansen")
 
 
 def test_leeg_of_ongeldig_mailadres_ontvangt_niet(tmp_path):
     cfg = _config(tmp_path)
-    mv.zet_voorkeuren(cfg, "jurian", "", {"dagelijkse_kansen"})
-    mv.zet_voorkeuren(cfg, "justin", "geen-email", {"dagelijkse_kansen"})
+    mv.zet_voorkeuren(cfg, "joost", "", {"dagelijkse_kansen"})
+    mv.zet_voorkeuren(cfg, "bram", "geen-email", {"dagelijkse_kansen"})
     assert mv.ontvangers_voor(cfg, "dagelijkse_kansen") == []
 
 
 def test_alles_uit_stuurt_naar_niemand_geen_fallback(tmp_path):
     cfg = _config(tmp_path, report_to=["oud@x.nl"])
-    mv.zet_voorkeuren(cfg, "jurian", "jur@x.nl", set())  # alles uit
+    mv.zet_voorkeuren(cfg, "joost", "jur@x.nl", set())  # alles uit
     assert mv.ontvangers_voor(cfg, "dagelijkse_kansen") == []
     assert mv.ontvangers_voor(cfg, "rente_updates") == []
 
@@ -64,13 +64,13 @@ def test_voorkeuren_voor_geeft_standaarden_zonder_entry(tmp_path):
 
 def test_meerdere_adressen_per_account(tmp_path):
     cfg = _config(tmp_path)
-    mv.zet_voorkeuren(cfg, "jurian", "a@x.nl, b@y.nl", {"dagelijkse_kansen"})
+    mv.zet_voorkeuren(cfg, "joost", "a@x.nl, b@y.nl", {"dagelijkse_kansen"})
     assert mv.ontvangers_voor(cfg, "dagelijkse_kansen") == ["a@x.nl", "b@y.nl"]
 
 
 def test_meerdere_adressen_puntkomma_en_spaties(tmp_path):
     cfg = _config(tmp_path)
-    mv.zet_voorkeuren(cfg, "jurian", " a@x.nl ;  b@y.nl ", {"rente_updates"})
+    mv.zet_voorkeuren(cfg, "joost", " a@x.nl ;  b@y.nl ", {"rente_updates"})
     assert mv.ontvangers_voor(cfg, "rente_updates") == ["a@x.nl", "b@y.nl"]
 
 
@@ -84,7 +84,7 @@ def test_ongeldig_adres_in_lijst_valt_weg_maar_geldige_blijven(tmp_path):
     # Via de module (de route weigert de hele invoer al bij een ongeldig adres);
     # ontvangers_voor negeert alsnog een eventueel ongeldig deel.
     cfg = _config(tmp_path)
-    mv.zet_voorkeuren(cfg, "jurian", "a@x.nl, kapot", {"dagelijkse_kansen"})
+    mv.zet_voorkeuren(cfg, "joost", "a@x.nl, kapot", {"dagelijkse_kansen"})
     assert mv.ontvangers_voor(cfg, "dagelijkse_kansen") == ["a@x.nl"]
 
 

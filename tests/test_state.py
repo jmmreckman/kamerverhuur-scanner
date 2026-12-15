@@ -152,9 +152,9 @@ def test_bron_statistieken_telt_overlap_en_alleen_bronnen():
 def test_is_favoriet_voor_per_account():
     from rotterdam_scanner.state import ListingState
     item = ListingState(object_id="1", url="u", weergavenaam="A", eerst_gezien="2026-01-01",
-                        laatst_gezien="2026-01-01", status="actief", favoriet_accounts=["jurian"])
-    assert item.is_favoriet_voor("jurian") is True
-    assert item.is_favoriet_voor("justin") is False
+                        laatst_gezien="2026-01-01", status="actief", favoriet_accounts=["joost"])
+    assert item.is_favoriet_voor("joost") is True
+    assert item.is_favoriet_voor("bram") is False
     assert item.heeft_favoriet() is True
 
 
@@ -163,9 +163,9 @@ def test_legacy_gedeelde_favoriet_telt_voor_iedereen():
     # Oude gedeelde favoriet (favoriet=True, nog geen accounts) -> favoriet voor iedereen.
     item = ListingState(object_id="1", url="u", weergavenaam="A", eerst_gezien="2026-01-01",
                         laatst_gezien="2026-01-01", status="actief", favoriet=True)
-    assert item.is_favoriet_voor("jurian") is True
-    assert item.is_favoriet_voor("justin") is True
+    assert item.is_favoriet_voor("joost") is True
+    assert item.is_favoriet_voor("bram") is True
     assert item.heeft_favoriet() is True
     # Zodra er een per-account-lijst is, telt de oude bool niet meer mee.
-    item.favoriet_accounts = ["jurian"]
-    assert item.is_favoriet_voor("justin") is False
+    item.favoriet_accounts = ["joost"]
+    assert item.is_favoriet_voor("bram") is False

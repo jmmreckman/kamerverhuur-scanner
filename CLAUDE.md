@@ -21,8 +21,8 @@ apps**, elk op een eigen branch die naar een eigen subdomein deployt. De repo be
 de volledige boomstructuur op elke deploy-branch; per subdomein wordt een andere
 app-map/branch gedraaid.
 
-Eigenaar/hoofdgebruiker: Jurian Reckman (`jmmreckman@gmail.com`), kamerverhuur-
-belegger in Rotterdam. Mede-gebruiker van de steenhub-app: Justin (beperkte
+Eigenaar/hoofdgebruiker: de beheerder (contactgegevens in de env, niet hier), kamerverhuur-
+belegger in Rotterdam. Mede-gebruiker van de steenhub-app: Bram (beperkte
 pandtoegang). Waarde die de gebruiker expliciet vraagt: **eerlijk, gekalibreerd,
 niet-sycofantisch** advies — liever een onderbouwde tegenwerping dan meegaan.
 
@@ -196,7 +196,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   nog-te-koop-woning nooit; die prune ruimt alleen woningen op die 30 dgn niet meer gezien
   zijn (echt van de markt).
 - `rotterdam_scanner/mailer.py` — uitgaande mail; **stille BCC** naar
-  `jmmreckman@gmail.com` (in SMTP-envelope, niet in headers). `send_mail(...,
+  `jij@example.com` (in SMTP-envelope, niet in headers). `send_mail(...,
   stille_bcc=False)` laat die BCC weg — gebruikt door de concurrentie-scan, waar de
   gebruiker zelf de ontvanger(s) kiest.
 - **Login/accounts (kansen):** drie bronnen, los van elkaar — (1) `KANSEN_APP_USERS`

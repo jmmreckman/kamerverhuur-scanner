@@ -61,9 +61,9 @@ def test_load_config_zonder_kansen_app_users_geeft_lege_dict(monkeypatch, tmp_pa
 
 def test_load_config_leest_kansen_app_users(monkeypatch, tmp_path):
     _zet_verplichte_env(monkeypatch)
-    monkeypatch.setenv("KANSEN_APP_USERS", "jurian:wachtwoord1,justin:wachtwoord2")
+    monkeypatch.setenv("KANSEN_APP_USERS", "joost:wachtwoord1,bram:wachtwoord2")
     config = load_config(tmp_path / "geen-env-bestand")
-    assert config.kansen_app_users == {"jurian": "wachtwoord1", "justin": "wachtwoord2"}
+    assert config.kansen_app_users == {"joost": "wachtwoord1", "bram": "wachtwoord2"}
 
 
 def test_load_config_leest_kansen_app_secret_key(monkeypatch, tmp_path):

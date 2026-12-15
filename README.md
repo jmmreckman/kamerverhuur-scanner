@@ -58,7 +58,7 @@ Elke ochtend om 09:00:
      kun je alleen zien door de advertentietekst zelf even door te lezen.
    - **Provinciaal monument** (15% huurprijsopslag) — geen bevraagbare open data
      gevonden bij de provincie; komt in Rotterdam bovendien vrijwel nooit voor.
-10. Mailt een dagoverzicht naar `jmmreckman@gmail.com`, met bovenaan een apart blokje
+10. Mailt een dagoverzicht naar `jij@example.com`, met bovenaan een apart blokje
     met alleen de **nieuwe kansen van vandaag**, en daaronder de volledige lijst met
     alle nog openstaande kansen (inclusief die nieuwe, met een groen "nieuw
     vandaag"-badge) en hoe lang ze al bekend zijn.
@@ -90,11 +90,11 @@ zelfbewoningsplicht-tekstcheck blijft (noodgedwongen) een korte handmatige stap.
 ### 1. Apart Gmail-adres aanmaken
 
 Maak één nieuw Gmail-adres aan, puur voor dit programma, bijvoorbeeld
-`rotterdam.kamerverhuur.scanner@gmail.com`. Dit adres:
+`jij@example.com`. Dit adres:
 
 - ontvangt de dagelijkse Funda-alertmail (stap 2),
 - wordt door het programma via IMAP uitgelezen,
-- verstuurt het dagrapport naar `jmmreckman@gmail.com`.
+- verstuurt het dagrapport naar `jij@example.com`.
 
 Zo blijft je persoonlijke Gmail volledig buiten schot.
 
@@ -133,8 +133,8 @@ notepad .env
 Vul in `.env` in:
 - `SCANNER_GMAIL_ADDRESS` — het nieuwe Gmail-adres.
 - `SCANNER_GMAIL_APP_PASSWORD` — het appwachtwoord uit stap 3.
-- `REPORT_TO_ADDRESS` — `jmmreckman@gmail.com` (staat al goed als default; meerdere
-  adressen mag ook, komma-gescheiden, bijv. `jmmreckman@gmail.com,winkellink@gmail.com`).
+- `REPORT_TO_ADDRESS` — `jij@example.com` (staat al goed als default; meerdere
+  adressen mag ook, komma-gescheiden, bijv. `jij@example.com,partner@example.com`).
 
 **Rapport versturen via een eigen mailbox in plaats van Gmail:** het Funda-alertmailtje
 wordt altijd via het Gmail-account hierboven gelezen (IMAP), maar het uitgaande
@@ -153,7 +153,7 @@ leeg om gewoon via Gmail te blijven versturen.
 venv\Scripts\python main.py
 ```
 
-Check of je een mail ontvangt op `jmmreckman@gmail.com`. De eerste keer zal de
+Check of je een mail ontvangt op `jij@example.com`. De eerste keer zal de
 lijst waarschijnlijk leeg zijn totdat funda's eigen alertmail is binnengekomen
 (die verstuurt funda 's nachts). Bekijk ook `data\scanner.log` als er iets misgaat.
 
@@ -201,7 +201,7 @@ docker compose exec fundazoeker python3 main.py
 # Zelfde, maar dit ene keer alleen naar jezelf (bv. om een wijziging te testen zonder
 # een medegebruiker mee te mailen) - REPORT_TO_ADDRESS in fundazoeker.env blijft
 # ongewijzigd, dit geldt alleen voor deze ene aanroep
-docker compose exec -e REPORT_TO_ADDRESS=jmmreckman@gmail.com fundazoeker python3 main.py
+docker compose exec -e REPORT_TO_ADDRESS=jij@example.com fundazoeker python3 main.py
 
 # Eerder afgevallen huizen opnieuw checken (bijv. na een bugfix in een van de regels)
 docker compose exec fundazoeker python3 herscan_afgevallen.py

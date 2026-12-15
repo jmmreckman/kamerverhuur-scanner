@@ -21,7 +21,7 @@ def _config(tmp_path, **overrides):
         listing_expiry_days=30,
         opkoopbescherming_woz_grens=470_000,
         state_path=tmp_path / "state.json",
-        kansen_app_users={"jurian": "geheim123", "justin": "anderwachtwoord"},
+        kansen_app_users={"joost": "geheim123", "bram": "anderwachtwoord"},
         kansen_app_secret_key="test-secret",
     )
     defaults.update(overrides)
@@ -66,14 +66,14 @@ def test_kaart_zonder_login_wordt_omgeleid_naar_login(app_client):
 
 
 def test_login_met_verkeerd_wachtwoord_geeft_foutmelding(app_client):
-    resp = app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "fout"})
+    resp = app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "fout"})
     assert resp.status_code == 200
     assert "onjuist" in resp.get_data(as_text=True).lower()
 
 
 def test_login_met_juist_wachtwoord_geeft_toegang_tot_kaart(app_client):
     resp = app_client.post(
-        "/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"}, follow_redirects=True,
+        "/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"}, follow_redirects=True,
     )
     assert resp.status_code == 200
     assert "Kansen" in resp.get_data(as_text=True)
@@ -81,13 +81,13 @@ def test_login_met_juist_wachtwoord_geeft_toegang_tot_kaart(app_client):
 
 def test_beide_gebruikers_kunnen_inloggen(app_client):
     resp = app_client.post(
-        "/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"}, follow_redirects=True,
+        "/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"}, follow_redirects=True,
     )
     assert resp.status_code == 200
 
 
 def test_logout_verwijdert_toegang(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     app_client.post("/logout")
     resp = app_client.get("/")
     assert resp.status_code == 302
@@ -102,7 +102,7 @@ def test_api_kansen_geeft_alleen_actieve_woningen_met_coordinaten(app_client, tm
     _zet_listing(tmp_path, object_id="a", status="actief", lat=51.9, lon=4.4)
     _zet_listing(tmp_path, object_id="b", status="afgevallen", lat=51.9, lon=4.4)
     _zet_listing(tmp_path, object_id="c", status="actief", lat=None, lon=None)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.get("/api/kansen")
     data = resp.get_json()
@@ -111,7 +111,7 @@ def test_api_kansen_geeft_alleen_actieve_woningen_met_coordinaten(app_client, tm
 
 def test_api_kansen_bevat_de_belangrijkste_velden(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.get("/api/kansen")
     item = resp.get_json()[0]
@@ -132,7 +132,7 @@ def test_api_kansen_bevat_investeerder_onafhankelijke_totalen(app_client, tmp_pa
     # omrekent; de p.p.-velden zijn die totalen gedeeld door het standaardaantal.
     from rotterdam_scanner.investering import AANTAL_INVESTEERDERS
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     item = app_client.get("/api/kansen").get_json()[0]
     for key in ("winst_pm_totaal", "eigen_inleg_na_ophoging_totaal", "schakelgeld_totaal"):
@@ -144,7 +144,7 @@ def test_api_kansen_bevat_investeerder_onafhankelijke_totalen(app_client, tmp_pa
 def test_api_kansen_totalen_zijn_none_zonder_cijfers(app_client, tmp_path):
     # Zonder koopsom of aantal kamers valt er niets door te rekenen.
     _zet_listing(tmp_path, prijs=None, aantal_kamers_mogelijk=None)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     item = app_client.get("/api/kansen").get_json()[0]
     assert item["winst_pm_totaal"] is None
@@ -155,7 +155,7 @@ def test_api_kansen_totalen_zijn_none_zonder_cijfers(app_client, tmp_path):
 def test_globale_reken_instellingen_werken_door_in_api_kansen(app_client, tmp_path):
     # De bug: globale uitgangspunten wijzigen moet doorwerken naar de lijst/kaart.
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     voor = app_client.get("/api/kansen").get_json()[0]["winst_pm_totaal"]
 
     # Alle gedeelde uitgangspunten opslaan, met een fors hogere kale huur per kamer.
@@ -186,7 +186,7 @@ def test_ververs_roept_pipeline_run_aan_en_geeft_samenvatting(app_client, monkey
         return RunResult(nieuw_actief=[object()], nieuw_afgevallen=[object(), object()], fouten=["een waarschuwing"])
 
     monkeypatch.setattr(appmodule.pipeline, "run", _fake_run)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.post("/ververs")
     assert resp.status_code == 200
@@ -206,14 +206,14 @@ def test_kans_verwijderen_zonder_login_wordt_omgeleid(app_client):
 
 
 def test_kans_verwijderen_onbekende_woning_geeft_404(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.post("/kansen/onbekend/verwijderen")
     assert resp.status_code == 404
 
 
 def test_kans_verwijderen_is_account_gebonden(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.post("/kansen/3000AA-1/verwijderen", data={"reden": "Zelfbewoningsplicht"})
     assert resp.status_code == 200
@@ -225,22 +225,22 @@ def test_kans_verwijderen_is_account_gebonden(app_client, tmp_path):
     assert item.handmatig_verwijderd is False
     # De verwijdering + reden staan in de account-store.
     verwijderd = json.loads((tmp_path / "verwijderd_accounts.json").read_text(encoding="utf-8"))
-    assert verwijderd["jurian"]["3000AA-1"] == "Zelfbewoningsplicht"
+    assert verwijderd["joost"]["3000AA-1"] == "Zelfbewoningsplicht"
 
 
 def test_kans_verwijderen_zonder_reden_gebruikt_standaardtekst(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     app_client.post("/kansen/3000AA-1/verwijderen")
 
     verwijderd = json.loads((tmp_path / "verwijderd_accounts.json").read_text(encoding="utf-8"))
-    assert verwijderd["jurian"]["3000AA-1"] == "Handmatig verwijderd via kansen.steenhub.nl."
+    assert verwijderd["joost"]["3000AA-1"] == "Handmatig verwijderd via kansen.steenhub.nl."
 
 
 def test_kans_verwijderd_valt_niet_meer_uit_api_kansen(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     app_client.post("/kansen/3000AA-1/verwijderen")
 
@@ -252,14 +252,14 @@ def test_verwijderen_heft_favoriet_op_en_haalt_van_kaart(app_client, tmp_path):
     # Een favoriete woning verwijderen moet 'm ook ontfavorieten, anders blijft 'ie
     # (als afgevallen favoriet) op de kaart staan en "komt 'ie terug" na een refresh.
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     app_client.post("/kansen/3000AA-1/favoriet")
     assert app_client.get("/api/kansen").get_json()  # staat op de kaart
 
     app_client.post("/kansen/3000AA-1/verwijderen")
 
     opgeslagen = StateStore(tmp_path / "state.json").get("3000AA-1")
-    assert opgeslagen.is_favoriet_voor("jurian") is False
+    assert opgeslagen.is_favoriet_voor("joost") is False
     assert app_client.get("/api/kansen").get_json() == []  # weg van de kaart, ook na refresh
 
 
@@ -268,19 +268,19 @@ def test_verwijderen_is_per_account_en_herstel(tmp_path):
     app.testing = True
     _zet_listing(tmp_path)
 
-    jurian = app.test_client()
-    jurian.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
-    justin = app.test_client()
-    justin.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
+    joost = app.test_client()
+    joost.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
+    bram = app.test_client()
+    bram.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
 
-    # Jurian verwijdert; verdwijnt uit ZIJN lijst maar Justin ziet 'm nog.
-    jurian.post("/kansen/3000AA-1/verwijderen")
-    assert jurian.get("/api/kansen").get_json() == []
-    assert len(justin.get("/api/kansen").get_json()) == 1
+    # Joost verwijdert; verdwijnt uit ZIJN lijst maar Bram ziet 'm nog.
+    joost.post("/kansen/3000AA-1/verwijderen")
+    assert joost.get("/api/kansen").get_json() == []
+    assert len(bram.get("/api/kansen").get_json()) == 1
 
-    # Jurian herstelt; staat weer in zijn eigen lijst.
-    jurian.post("/kansen/3000AA-1/terugplaatsen")
-    assert len(jurian.get("/api/kansen").get_json()) == 1
+    # Joost herstelt; staat weer in zijn eigen lijst.
+    joost.post("/kansen/3000AA-1/terugplaatsen")
+    assert len(joost.get("/api/kansen").get_json()) == 1
 
 
 def test_kans_kamers_zonder_login_wordt_omgeleid(app_client):
@@ -289,14 +289,14 @@ def test_kans_kamers_zonder_login_wordt_omgeleid(app_client):
 
 
 def test_kans_kamers_onbekende_woning_geeft_404(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.post("/kansen/onbekend/kamers", data={"aantal_kamers": "5"})
     assert resp.status_code == 404
 
 
 def test_kans_kamers_aanpassen_herberekent_investering(app_client, tmp_path):
     _zet_listing(tmp_path, prijs=403_000, opslag_percentage=0.0, aantal_kamers_mogelijk=6)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.post("/kansen/3000AA-1/kamers", data={"aantal_kamers": "4"})
     assert resp.status_code == 200
@@ -319,7 +319,7 @@ def test_kans_kamers_leeg_veld_gaat_terug_naar_automatisch(app_client, tmp_path)
         tmp_path, prijs=403_000, oppervlakte_advertentie=115,
         aantal_kamers_mogelijk=4, aantal_kamers_handmatig=True,
     )
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.post("/kansen/3000AA-1/kamers", data={"aantal_kamers": ""})
     assert resp.status_code == 200
@@ -334,7 +334,7 @@ def test_kans_kamers_leeg_veld_gaat_terug_naar_automatisch(app_client, tmp_path)
 
 def test_kans_kamers_negatief_geeft_fout(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.post("/kansen/3000AA-1/kamers", data={"aantal_kamers": "-1"})
     assert resp.status_code == 400
@@ -342,7 +342,7 @@ def test_kans_kamers_negatief_geeft_fout(app_client, tmp_path):
 
 def test_kans_kamers_ongeldige_waarde_geeft_fout(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.post("/kansen/3000AA-1/kamers", data={"aantal_kamers": "abc"})
     assert resp.status_code == 400
@@ -354,7 +354,7 @@ def test_kans_terugplaatsen_zonder_login_wordt_omgeleid(app_client):
 
 
 def test_kans_terugplaatsen_onbekende_woning_geeft_404(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.post("/kansen/onbekend/terugplaatsen")
     assert resp.status_code == 404
 
@@ -363,7 +363,7 @@ def test_kans_terugplaatsen_zet_weer_actief(app_client, tmp_path):
     _zet_listing(
         tmp_path, status="afgevallen", handmatig_verwijderd=True, afvalreden="Zelfbewoningsplicht",
     )
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.post("/kansen/3000AA-1/terugplaatsen", follow_redirects=True)
     assert resp.status_code == 200
@@ -389,7 +389,7 @@ def test_verwijderd_toont_alleen_handmatig_verwijderde_woningen(app_client, tmp_
         afvalreden="Buiten opkoopbescherming", weergavenaam="Automatisch afgevallen straat 2",
     )
     _zet_listing(tmp_path, object_id="c", status="actief", weergavenaam="Nog actieve straat 3")
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = app_client.get("/verwijderd")
     tekst = resp.get_data(as_text=True)
@@ -409,14 +409,14 @@ def test_handmatig_toevoegen_zonder_login_wordt_omgeleid(app_client):
 
 
 def test_handmatig_toevoegen_toont_formulier(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.get("/handmatig-toevoegen")
     assert resp.status_code == 200
     assert "Verwerken" in resp.get_data(as_text=True)
 
 
 def test_handmatig_toevoegen_zonder_leesbare_adressen_toont_foutmelding(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.post("/handmatig-toevoegen", data={"tekst": "dit is geen adres"}, follow_redirects=True)
     assert resp.status_code == 200
     assert "geen enkel adres" in resp.get_data(as_text=True).lower()
@@ -448,7 +448,7 @@ def test_handmatig_toevoegen_verwerkt_adresregel_en_toont_resultaat(tmp_path, mo
     app = appmodule.create_app(config)
     app.testing = True
     client = app.test_client()
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     # Start de (nu asynchrone) verwerking; de POST leidt om naar de pagina.
     resp = client.post("/handmatig-toevoegen", data={"tekst": "3073KJ 47A"})
@@ -480,7 +480,7 @@ def test_handmatig_toevoegen_forceer_herprocessen_vinkje(tmp_path, monkeypatch):
     app = appmodule.create_app(config)
     app.testing = True
     client = app.test_client()
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     client.post("/handmatig-toevoegen", data={"tekst": "3073KJ 47A", "forceer_herprocessen": "on"})
     _wacht_op_run_klaar(client)
@@ -505,7 +505,7 @@ def test_handmatig_toevoegen_weigert_tweede_run_terwijl_bezig(tmp_path, monkeypa
     app = appmodule.create_app(config)
     app.testing = True
     client = app.test_client()
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     client.post("/handmatig-toevoegen", data={"tekst": "3073KJ 47A"})
     assert gestart.wait(2.0)  # eerste run draait nu
@@ -524,7 +524,7 @@ def _ingelogd(tmp_path):
     app = create_app(_config(tmp_path))
     app.testing = True
     client = app.test_client()
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     return client
 
 
@@ -566,7 +566,7 @@ def test_berekening_opslaan_bewaart_en_geeft_doorgerekende_sommen(tmp_path):
 
     # Opgeslagen per account (procenten als fractie) en overleeft een herstart.
     overrides = json.loads((tmp_path / "reken_overrides.json").read_text(encoding="utf-8"))
-    bewaard = overrides["jurian"]["a"]
+    bewaard = overrides["joost"]["a"]
     assert bewaard["kale_huur_per_kamer"] == 560
     assert bewaard["overdrachtsbelasting"] == pytest.approx(0.08)
     assert bewaard["rente"] == pytest.approx(0.059)
@@ -585,33 +585,33 @@ def test_rekentool_overrides_zijn_per_account(tmp_path):
     app.testing = True
     _zet_listing(tmp_path, object_id="a", prijs=355_000, aantal_kamers_mogelijk=6)
 
-    jurian = app.test_client()
-    jurian.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
-    justin = app.test_client()
-    justin.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
+    joost = app.test_client()
+    joost.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
+    bram = app.test_client()
+    bram.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
 
     # Beide accounts stellen een eigen kale huur in voor dezelfde woning.
-    jurian.post("/woning/a/berekening", json={"kale_huur_per_kamer": "600"})
-    justin.post("/woning/a/berekening", json={"kale_huur_per_kamer": "700"})
+    joost.post("/woning/a/berekening", json={"kale_huur_per_kamer": "600"})
+    bram.post("/woning/a/berekening", json={"kale_huur_per_kamer": "700"})
 
     # Elk account ziet z'n eigen waarde terug; de ander wordt niet overschreven.
-    assert 'name="kale_huur_per_kamer" value="600' in jurian.get("/woning/a/berekening").get_data(as_text=True)
-    assert 'name="kale_huur_per_kamer" value="700' in justin.get("/woning/a/berekening").get_data(as_text=True)
+    assert 'name="kale_huur_per_kamer" value="600' in joost.get("/woning/a/berekening").get_data(as_text=True)
+    assert 'name="kale_huur_per_kamer" value="700' in bram.get("/woning/a/berekening").get_data(as_text=True)
     overrides = json.loads((tmp_path / "reken_overrides.json").read_text(encoding="utf-8"))
-    assert overrides["jurian"]["a"]["kale_huur_per_kamer"] == 600
-    assert overrides["justin"]["a"]["kale_huur_per_kamer"] == 700
+    assert overrides["joost"]["a"]["kale_huur_per_kamer"] == 600
+    assert overrides["bram"]["a"]["kale_huur_per_kamer"] == 700
 
     # "Instellingen alle panden" blijft gebruikersbreed: een globale rente-wijziging
     # schuift door naar álle accounts die de oude waarde nog volgden.
-    oude_rente = overrides["jurian"]["a"]["rente"]
+    oude_rente = overrides["joost"]["a"]["rente"]
     nieuw_pct = round(oude_rente * 100 + 1, 4)
-    jurian.post("/reken-instellingen", data={"rente": str(nieuw_pct)})
+    joost.post("/reken-instellingen", data={"rente": str(nieuw_pct)})
     na = json.loads((tmp_path / "reken_overrides.json").read_text(encoding="utf-8"))
-    assert na["jurian"]["a"]["rente"] == pytest.approx(nieuw_pct / 100)
-    assert na["justin"]["a"]["rente"] == pytest.approx(nieuw_pct / 100)
+    assert na["joost"]["a"]["rente"] == pytest.approx(nieuw_pct / 100)
+    assert na["bram"]["a"]["rente"] == pytest.approx(nieuw_pct / 100)
     # maar de per-account kale huur blijft onaangeroerd.
-    assert na["jurian"]["a"]["kale_huur_per_kamer"] == 600
-    assert na["justin"]["a"]["kale_huur_per_kamer"] == 700
+    assert na["joost"]["a"]["kale_huur_per_kamer"] == 600
+    assert na["bram"]["a"]["kale_huur_per_kamer"] == 700
 
 
 def test_berekening_opslaan_weigert_ongeldige_waarde(tmp_path):
@@ -656,7 +656,7 @@ def test_login_met_steenhub_account_verkeerd_wachtwoord_faalt(tmp_path):
 def test_eigen_kansen_users_blijven_werken_naast_steenhub(tmp_path):
     client = _client_met_steenhub(tmp_path)
     resp = client.post(
-        "/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"}, follow_redirects=True,
+        "/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"}, follow_redirects=True,
     )
     assert resp.status_code == 200
 
@@ -714,23 +714,23 @@ def test_favoriet_togglet_heen_en_weer(tmp_path):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     resp = client.post("/kansen/3000AA-1/favoriet")
     assert resp.status_code == 200
     assert resp.get_json()["favoriet"] is True
-    # Per account: jurian staat nu in favoriet_accounts (de oude gedeelde bool blijft uit).
+    # Per account: joost staat nu in favoriet_accounts (de oude gedeelde bool blijft uit).
     opgeslagen = StateStore(tmp_path / "state.json").get("3000AA-1")
-    assert opgeslagen.favoriet_accounts == ["jurian"]
-    assert opgeslagen.is_favoriet_voor("jurian") is True
+    assert opgeslagen.favoriet_accounts == ["joost"]
+    assert opgeslagen.is_favoriet_voor("joost") is True
 
     resp = client.post("/kansen/3000AA-1/favoriet")
     assert resp.get_json()["favoriet"] is False
-    assert StateStore(tmp_path / "state.json").get("3000AA-1").is_favoriet_voor("jurian") is False
+    assert StateStore(tmp_path / "state.json").get("3000AA-1").is_favoriet_voor("joost") is False
 
 
 def test_favoriet_onbekende_woning_geeft_404(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.post("/kansen/onbekend/favoriet")
     assert resp.status_code == 404
 
@@ -741,7 +741,7 @@ def test_api_kansen_toont_afgevallen_favoriet(tmp_path):
     client = app.test_client()
     # Een afgevallen woning die tóch favoriet is, moet op de kaart blijven staan.
     _zet_listing(tmp_path, status="afgevallen", favoriet=True)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = client.get("/api/kansen")
     data = resp.get_json()
     assert len(data) == 1
@@ -753,25 +753,25 @@ def test_filters_worden_per_account_onthouden(tmp_path):
     app = create_app(_config(tmp_path))
     app.testing = True
 
-    jurian = app.test_client()
-    jurian.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    joost = app.test_client()
+    joost.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     # Leeg bij start.
-    assert jurian.get("/api/filters").get_json() == {}
+    assert joost.get("/api/filters").get_json() == {}
     # Opslaan (met één onbekende sleutel die eruit gefilterd moet worden).
-    jurian.post("/api/filters", json={"filter-stad": "rotterdam", "filter-winst": "150",
+    joost.post("/api/filters", json={"filter-stad": "rotterdam", "filter-winst": "150",
                                       "filter-m2-min": "80", "filter-m2-max": "150",
                                       "filter-prijs-m2-max": "3500",
                                       "toon-vergunningen": True, "onbekend": "x"})
-    bewaard = jurian.get("/api/filters").get_json()
+    bewaard = joost.get("/api/filters").get_json()
     assert bewaard == {"filter-stad": "rotterdam", "filter-winst": "150",
                        "filter-m2-min": "80", "filter-m2-max": "150",
                        "filter-prijs-m2-max": "3500",
                        "toon-vergunningen": True}
 
-    # Ander account ziet eigen (lege) filters, niet die van jurian.
-    justin = app.test_client()
-    justin.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
-    assert justin.get("/api/filters").get_json() == {}
+    # Ander account ziet eigen (lege) filters, niet die van joost.
+    bram = app.test_client()
+    bram.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
+    assert bram.get("/api/filters").get_json() == {}
 
 
 def test_filters_zonder_login_geweigerd(app_client):
@@ -784,19 +784,19 @@ def test_favoriet_is_per_account(tmp_path):
     app.testing = True
     _zet_listing(tmp_path)  # actief
 
-    jurian = app.test_client()
-    jurian.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
-    jurian.post("/kansen/3000AA-1/favoriet")
+    joost = app.test_client()
+    joost.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
+    joost.post("/kansen/3000AA-1/favoriet")
 
-    # Justin ziet dezelfde woning NIET als favoriet (eigen lijst).
-    justin = app.test_client()
-    justin.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
-    woning_justin = next(w for w in justin.get("/api/kansen").get_json() if w["object_id"] == "3000AA-1")
-    assert woning_justin["favoriet"] is False
+    # Bram ziet dezelfde woning NIET als favoriet (eigen lijst).
+    bram = app.test_client()
+    bram.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
+    woning_bram = next(w for w in bram.get("/api/kansen").get_json() if w["object_id"] == "3000AA-1")
+    assert woning_bram["favoriet"] is False
 
-    # Jurian zelf ziet 'm wél als favoriet.
-    woning_jurian = next(w for w in jurian.get("/api/kansen").get_json() if w["object_id"] == "3000AA-1")
-    assert woning_jurian["favoriet"] is True
+    # Joost zelf ziet 'm wél als favoriet.
+    woning_joost = next(w for w in joost.get("/api/kansen").get_json() if w["object_id"] == "3000AA-1")
+    assert woning_joost["favoriet"] is True
 
 
 def test_favoriet_start_concurrentie_samenvatting(tmp_path, monkeypatch):
@@ -807,7 +807,7 @@ def test_favoriet_start_concurrentie_samenvatting(tmp_path, monkeypatch):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path)  # heeft lat/lon
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     class _DirecteThread:
         def __init__(self, target=None, daemon=None):
@@ -837,7 +837,7 @@ def test_bekendmakingen_check_roept_pipeline_aan(app_client, monkeypatch):
         appmodule.pipeline, "controleer_bekendmakingen",
         lambda config: {"aantal_nieuw": 2, "fouten": []},
     )
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.post("/bekendmakingen/check")
     assert resp.status_code == 200
     assert resp.get_json()["aantal_nieuw"] == 2
@@ -857,7 +857,7 @@ def _zet_vergunningen_index(tmp_path, vergunningen):
 
 
 def test_api_vergunningen_zonder_login_wordt_omgeleid(app_client):
-    resp = app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "fout"})
+    resp = app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "fout"})
     resp = app_client.get("/api/vergunningen")
     assert resp.status_code == 302
 
@@ -872,7 +872,7 @@ def test_api_vergunningen_geeft_alleen_bruikbare(tmp_path):
          "besluitdatum": "2026-08-08", "zaaknummer": "1-2026", "url": "u", "lat": 51.9, "lon": 4.45},
         {"publicatie_id": "gmb-2", "verwerkt": True, "bruikbaar": False, "adres": None},
     ])
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = client.get("/api/vergunningen")
     assert resp.status_code == 200
     data = resp.get_json()
@@ -884,7 +884,7 @@ def test_api_vergunningen_geeft_alleen_bruikbare(tmp_path):
 
 
 def test_api_vergunningen_zonder_index_geeft_lege_lijst(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.get("/api/vergunningen")
     assert resp.status_code == 200
     assert resp.get_json()["vergunningen"] == []
@@ -896,7 +896,7 @@ def test_data_analyse_pagina_vereist_login(app_client):
 
 
 def test_data_analyse_pagina_rendert(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.get("/data-analyse")
     assert resp.status_code == 200
     assert b"Data-analyse" in resp.data
@@ -909,7 +909,7 @@ from rotterdam_scanner.investering import RekenUitgangspunten as _RU
 
 
 def test_reken_instellingen_pagina_rendert(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.get("/reken-instellingen")
     assert resp.status_code == 200
     assert "Standaard-uitgangspunten voor alle panden".encode() in resp.data
@@ -927,7 +927,7 @@ def test_reken_instellingen_propageert_naar_volgende_panden_niet_naar_custom(tmp
     _zet_listing(tmp_path, object_id="A", berekening={"rente": default_rente, "bar": 0.076})
     _zet_listing(tmp_path, object_id="B", berekening={"rente": default_rente + 0.001, "bar": 0.076})
     _zet_listing(tmp_path, object_id="C")
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     nieuwe_rente_procent = round(default_rente * 100 + 1, 4)  # +1 procentpunt
     resp = client.post("/reken-instellingen", data={"rente": str(nieuwe_rente_procent)}, follow_redirects=True)
@@ -948,7 +948,7 @@ def test_woning_zonder_berekening_volgt_globale_rente(tmp_path):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path, object_id="C", prijs=350_000, aantal_kamers_mogelijk=6)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
     client.post("/reken-instellingen", data={"rente": str(round(default_rente * 100 + 2, 4))})
     # De rekentool van pand C (zonder eigen berekening) toont nu de nieuwe globale rente.
@@ -961,8 +961,8 @@ def test_woning_zonder_berekening_volgt_globale_rente(tmp_path):
 # --- Toegangsbeheer: accounts "buiten werking" zetten ---
 
 def _beheer_config(tmp_path, **overrides):
-    # jurian = beheerder, justin = gewoon (blokkeerbaar) account.
-    defaults = dict(kansen_app_beheerders={"jurian"})
+    # joost = beheerder, bram = gewoon (blokkeerbaar) account.
+    defaults = dict(kansen_app_beheerders={"joost"})
     defaults.update(overrides)
     return _config(tmp_path, **defaults)
 
@@ -974,9 +974,9 @@ def _beheer_client(tmp_path, **overrides):
 
 
 def test_buiten_werking_account_krijgt_storing_ipv_login(tmp_path):
-    (tmp_path / "toegang.json").write_text(json.dumps({"buiten_werking": ["justin"]}))
+    (tmp_path / "toegang.json").write_text(json.dumps({"buiten_werking": ["bram"]}))
     client = _beheer_client(tmp_path)
-    resp = client.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
+    resp = client.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
     # Kale, onopgemaakte serverfout - lijkt op een gewone crash, niets verklapt dat
     # de toegang bewust is ontzegd.
     assert resp.status_code == 500
@@ -988,28 +988,28 @@ def test_buiten_werking_account_krijgt_storing_ipv_login(tmp_path):
 
 
 def test_buiten_werking_poging_wordt_geteld(tmp_path):
-    (tmp_path / "toegang.json").write_text(json.dumps({"buiten_werking": ["justin"]}))
+    (tmp_path / "toegang.json").write_text(json.dumps({"buiten_werking": ["bram"]}))
     client = _beheer_client(tmp_path)
-    client.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
-    client.post("/login", data={"gebruiker": "justin", "wachtwoord": "fout"})
+    client.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
+    client.post("/login", data={"gebruiker": "bram", "wachtwoord": "fout"})
     data = json.loads((tmp_path / "toegang.json").read_text())
-    poging = data["pogingen"]["justin"]
+    poging = data["pogingen"]["bram"]
     assert poging["aantal"] == 2
     assert poging["laatste_wachtwoord_klopte"] is False  # laatste poging had fout wachtwoord
 
 
 def test_niet_geblokkeerd_account_kan_gewoon_inloggen(tmp_path):
     client = _beheer_client(tmp_path)
-    resp = client.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"},
+    resp = client.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"},
                        follow_redirects=False)
     assert resp.status_code == 302  # normaal ingelogd
 
 
 def test_zittende_sessie_valt_om_zodra_account_buiten_werking(tmp_path):
     client = _beheer_client(tmp_path)
-    client.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
+    client.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
     assert client.get("/").status_code == 200  # eerst nog toegang
-    (tmp_path / "toegang.json").write_text(json.dumps({"buiten_werking": ["justin"]}))
+    (tmp_path / "toegang.json").write_text(json.dumps({"buiten_werking": ["bram"]}))
     resp = client.get("/")
     assert resp.status_code == 500  # sessie meteen ongeldig
 
@@ -1019,29 +1019,29 @@ def test_toegangsbeheer_alleen_voor_beheerder(tmp_path):
     # Anoniem -> naar login.
     assert client.get("/toegangsbeheer").status_code == 302
     # Gewoon account -> 404 (bestaan wordt niet verklapt).
-    client.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
+    client.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
     assert client.get("/toegangsbeheer").status_code == 404
 
 
 def test_beheerder_ziet_en_zet_buiten_werking(tmp_path):
     client = _beheer_client(tmp_path)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = client.get("/toegangsbeheer")
     assert resp.status_code == 200
-    assert b"justin" in resp.data
-    # Zet justin buiten werking.
-    client.post("/toegangsbeheer", data={"buiten_werking": "justin"}, follow_redirects=True)
+    assert b"bram" in resp.data
+    # Zet bram buiten werking.
+    client.post("/toegangsbeheer", data={"buiten_werking": "bram"}, follow_redirects=True)
     data = json.loads((tmp_path / "toegang.json").read_text())
-    assert data["buiten_werking"] == ["justin"]
+    assert data["buiten_werking"] == ["bram"]
 
 
 def test_beheerder_kan_zichzelf_niet_buitensluiten(tmp_path):
     client = _beheer_client(tmp_path)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
-    # Probeer jurian (beheerder) én justin te blokkeren; alleen justin blijft over.
-    client.post("/toegangsbeheer", data={"buiten_werking": ["jurian", "justin"]}, follow_redirects=True)
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
+    # Probeer joost (beheerder) én bram te blokkeren; alleen bram blijft over.
+    client.post("/toegangsbeheer", data={"buiten_werking": ["joost", "bram"]}, follow_redirects=True)
     data = json.loads((tmp_path / "toegang.json").read_text())
-    assert data["buiten_werking"] == ["justin"]
+    assert data["buiten_werking"] == ["bram"]
 
 
 def test_vaste_eigenaar_is_beheerder_via_steenhub_login(tmp_path):
@@ -1051,7 +1051,7 @@ def test_vaste_eigenaar_is_beheerder_via_steenhub_login(tmp_path):
     users.write_text(json.dumps({
         "jmmreckman": {"wachtwoord_hash": generate_password_hash("eigenaar-pw")},
     }))
-    app = create_app(_config(tmp_path, kansen_app_users={"jurian": "geheim123"},
+    app = create_app(_config(tmp_path, kansen_app_users={"joost": "geheim123"},
                              steenhub_users_file=str(users)))
     app.testing = True
     client = app.test_client()
@@ -1068,7 +1068,7 @@ def test_api_broninfo_geeft_bronverdeling(tmp_path):
     _zet_listing(tmp_path, object_id="F", bronnen=["funda"])
     _zet_listing(tmp_path, object_id="N", bronnen=["nvm"])
     _zet_listing(tmp_path, object_id="B", bronnen=["funda", "nvm"])
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     data = client.get("/api/broninfo").get_json()
     assert data["funda"] == 2
     assert data["nvm"] == 2
@@ -1086,7 +1086,7 @@ def test_api_kansen_geeft_zoek_url_als_fallback(tmp_path):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path, url="", weergavenaam="Westzeedijk 74B, 3016AG Rotterdam")
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     item = client.get("/api/kansen").get_json()[0]
     assert item["zoek_url"].startswith("https://www.google.com/search?q=")
     assert "Westzeedijk" in item["zoek_url"]
@@ -1104,7 +1104,7 @@ def test_wwso_pagina_toont_scherm(tmp_path):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path, aantal_kamers_mogelijk=6, prijs=350_000)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = client.get("/woning/3000AA-1/wwso")
     assert resp.status_code == 200
     assert "WWSO-huur" in resp.get_data(as_text=True)
@@ -1115,7 +1115,7 @@ def test_wwso_bereken_geeft_huur_per_kamer(tmp_path):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path, aantal_kamers_mogelijk=6)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     payload = {
         "kamers": [{"oppervlakte_m2": "14", "verwarmd": True, "elementen": []}
                    for _ in range(6)],
@@ -1148,7 +1148,7 @@ def test_wwso_bereken_eigen_keuken_per_kamer(tmp_path):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     payload = {
         "kamers": [{
             "oppervlakte_m2": "18", "verwarmd": True,
@@ -1171,7 +1171,7 @@ def test_wwso_bereken_zonder_kamers_geeft_fout(tmp_path):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = client.post("/woning/3000AA-1/wwso/bereken", json={"kamers": []})
     assert resp.status_code == 400
 
@@ -1181,30 +1181,30 @@ def test_wwso_gebruik_zet_kale_huur_in_rekentool(tmp_path):
     app.testing = True
     client = app.test_client()
     _zet_listing(tmp_path)
-    client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = client.post("/woning/3000AA-1/wwso/gebruik", json={"kale_huur_per_kamer": 512.5})
     assert resp.status_code == 200
     assert resp.get_json()["ok"] is True
     overrides = json.loads((tmp_path / "reken_overrides.json").read_text(encoding="utf-8"))
-    assert overrides["jurian"]["3000AA-1"]["kale_huur_per_kamer"] == 512.5
+    assert overrides["joost"]["3000AA-1"]["kale_huur_per_kamer"] == 512.5
 
 
 # --- Gebruikers-logboek (beheerder-only) -------------------------------------
 
 def test_login_registreert_login_in_logboek(app_client, tmp_path):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     logboek = json.loads((tmp_path / "logboek.json").read_text())
-    assert logboek["gebruikers"]["jurian"]["logins"] == 1
-    assert logboek["gebruikers"]["jurian"]["eerste_login"]
+    assert logboek["gebruikers"]["joost"]["logins"] == 1
+    assert logboek["gebruikers"]["joost"]["eerste_login"]
 
 
 def test_paginabezoek_en_woning_worden_geteld(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     app_client.get("/")
     app_client.get("/woning/3000AA-1/berekening")
     app_client.post("/woning/3000AA-1/berekening", json={"aantal_kamers": "4"})
-    rec = json.loads((tmp_path / "logboek.json").read_text())["gebruikers"]["jurian"]
+    rec = json.loads((tmp_path / "logboek.json").read_text())["gebruikers"]["joost"]
     assert rec["paginas"]["Kaart"] >= 1
     assert rec["paginas"]["Berekening"] >= 1
     assert rec["woningen_bekeken"]["3000AA-1"] == 1
@@ -1213,29 +1213,29 @@ def test_paginabezoek_en_woning_worden_geteld(app_client, tmp_path):
 
 def test_api_en_static_endpoints_tellen_niet_als_pagina(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     app_client.get("/api/kansen")
-    rec = json.loads((tmp_path / "logboek.json").read_text())["gebruikers"]["jurian"]
+    rec = json.loads((tmp_path / "logboek.json").read_text())["gebruikers"]["joost"]
     # /api/kansen telt niet als paginabezoek (staat niet in _PAGINA_LABELS).
     assert "Kaart" not in rec.get("paginas", {})
 
 
 def test_gebruikerspagina_toont_activiteit_voor_beheerder(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     app_client.get("/woning/3000AA-1/berekening")
     resp = app_client.get("/gebruikers")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert "jurian" in body
+    assert "joost" in body
     assert "Teststraat 1, 3000AA Rotterdam" in body
 
 
 def test_gebruikerspagina_niet_bereikbaar_voor_niet_beheerder(tmp_path):
-    app = create_app(_config(tmp_path, kansen_app_beheerders={"jurian"}))
+    app = create_app(_config(tmp_path, kansen_app_beheerders={"joost"}))
     app.testing = True
     client = app.test_client()
-    client.post("/login", data={"gebruiker": "justin", "wachtwoord": "anderwachtwoord"})
+    client.post("/login", data={"gebruiker": "bram", "wachtwoord": "anderwachtwoord"})
     assert client.get("/gebruikers").status_code == 404
 
 
@@ -1254,7 +1254,7 @@ def test_rente_historie_zonder_login_wordt_omgeleid(app_client):
 
 
 def test_rente_historie_toont_seed_grafiekdata(app_client, tmp_path):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.get("/rente-historie")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
@@ -1275,13 +1275,13 @@ def test_berekening_pdf_zonder_login_wordt_omgeleid(app_client, tmp_path):
 
 
 def test_berekening_pdf_onbekende_woning_geeft_404(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     assert app_client.get("/woning/bestaat-niet/berekening.pdf").status_code == 404
 
 
 def test_berekening_pdf_geeft_downloadbare_pdf(app_client, tmp_path):
     _zet_listing(tmp_path)
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.get("/woning/3000AA-1/berekening.pdf")
     assert resp.status_code == 200
     assert resp.headers["Content-Type"] == "application/pdf"
@@ -1304,26 +1304,26 @@ def test_mail_voorkeuren_opslaan_en_terugzien(app_client, tmp_path):
     from unittest.mock import patch
 
     from rotterdam_scanner import mail_voorkeuren as mv
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     # send_mail mocken: opslaan stuurt nu een bevestigingsmail, die willen we in de
     # test niet echt (geen SMTP-verbinding), maar wel controleren dat 'ie afgaat.
     with patch("rotterdam_scanner.mailer.send_mail") as send_mail:
         resp = app_client.post("/mail-voorkeuren", data={
-            "email": "jurian@example.com", "mailings": ["dagelijkse_kansen"],
+            "email": "joost@example.com", "mailings": ["dagelijkse_kansen"],
         }, follow_redirects=True)
     assert resp.status_code == 200
     send_mail.assert_called_once()
-    assert send_mail.call_args.kwargs["recipients"] == ["jurian@example.com"]
+    assert send_mail.call_args.kwargs["recipients"] == ["joost@example.com"]
     cfg = _config(tmp_path)
-    assert mv.ontvangers_voor(cfg, "dagelijkse_kansen") == ["jurian@example.com"]
+    assert mv.ontvangers_voor(cfg, "dagelijkse_kansen") == ["joost@example.com"]
     assert mv.ontvangers_voor(cfg, "rente_updates") == []  # niet aangevinkt
     # pagina toont het opgeslagen adres terug
     body = app_client.get("/mail-voorkeuren").get_data(as_text=True)
-    assert "jurian@example.com" in body
+    assert "joost@example.com" in body
 
 
 def test_mail_voorkeuren_ongeldig_adres_geeft_melding(app_client, tmp_path):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
     resp = app_client.post("/mail-voorkeuren", data={
         "email": "geen-email", "mailings": ["dagelijkse_kansen"],
     })
@@ -1346,14 +1346,14 @@ def _fake_geocode_result(lat=51.9, lon=4.47, naam="Pompstraat 42, 3081 Rotterdam
     )
 
 
-def _login_jurian(app_client):
-    app_client.post("/login", data={"gebruiker": "jurian", "wachtwoord": "geheim123"})
+def _login_joost(app_client):
+    app_client.post("/login", data={"gebruiker": "joost", "wachtwoord": "geheim123"})
 
 
 def test_test_adres_toevoegen_en_ophalen(app_client, monkeypatch):
     import kansen_site.app as appmodule
     monkeypatch.setattr(appmodule.geocode, "geocode_vrij_landelijk", lambda a: _fake_geocode_result())
-    _login_jurian(app_client)
+    _login_joost(app_client)
 
     resp = app_client.post("/api/test-adressen", json={"adres": "Pompstraat 42, Rotterdam"})
     assert resp.status_code == 200
@@ -1369,7 +1369,7 @@ def test_test_adres_toevoegen_en_ophalen(app_client, monkeypatch):
 def test_test_adres_dubbel_toevoegen_blijft_een(app_client, monkeypatch):
     import kansen_site.app as appmodule
     monkeypatch.setattr(appmodule.geocode, "geocode_vrij_landelijk", lambda a: _fake_geocode_result())
-    _login_jurian(app_client)
+    _login_joost(app_client)
     app_client.post("/api/test-adressen", json={"adres": "Pompstraat 42"})
     app_client.post("/api/test-adressen", json={"adres": "Pompstraat 42"})
     lijst = app_client.get("/api/test-adressen").get_json()["adressen"]
@@ -1379,7 +1379,7 @@ def test_test_adres_dubbel_toevoegen_blijft_een(app_client, monkeypatch):
 def test_test_adres_verwijderen(app_client, monkeypatch):
     import kansen_site.app as appmodule
     monkeypatch.setattr(appmodule.geocode, "geocode_vrij_landelijk", lambda a: _fake_geocode_result())
-    _login_jurian(app_client)
+    _login_joost(app_client)
     app_client.post("/api/test-adressen", json={"adres": "Pompstraat 42"})
 
     resp = app_client.post("/api/test-adressen/OBJ123/verwijderen")
@@ -1388,7 +1388,7 @@ def test_test_adres_verwijderen(app_client, monkeypatch):
 
 
 def test_test_adres_zonder_adres_geeft_400(app_client):
-    _login_jurian(app_client)
+    _login_joost(app_client)
     resp = app_client.post("/api/test-adressen", json={"adres": "   "})
     assert resp.status_code == 400
 
@@ -1400,7 +1400,7 @@ def test_test_adres_onvindbaar_geeft_400(app_client, monkeypatch):
         raise GeocodeError("niets gevonden")
 
     monkeypatch.setattr(appmodule.geocode, "geocode_vrij_landelijk", _faalt)
-    _login_jurian(app_client)
+    _login_joost(app_client)
     resp = app_client.post("/api/test-adressen", json={"adres": "qzxwv nonsens"})
     assert resp.status_code == 400
     assert "fout" in resp.get_json()

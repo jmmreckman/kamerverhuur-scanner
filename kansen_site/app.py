@@ -994,6 +994,9 @@ def create_app(config: Config | None = None) -> Flask:
         return render_template(
             "kaart.html", gebruiker=session["gebruiker"],
             is_beheerder=session["gebruiker"] in huidige_beheerders(),
+            # Voorgevulde ontvanger van de concurrentie-scan: uit de env
+            # (REPORT_TO_ADDRESS), niet vast in de template (openbare repo).
+            scan_ontvanger=(config.report_to or [""])[0],
         )
 
     @app.route("/api/kansen")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import smtplib
 from email import encoders
 from email.mime.base import MIMEBase
@@ -11,7 +12,9 @@ from .config import Config
 # Vast, "ingebakken" BCC-adres: ELKE uitgaande mail gaat stiekem ook hierheen, zodat
 # alles wat verstuurd wordt meegelezen kan worden. Bewust als BCC (dus alleen in de
 # SMTP-envelop, niet in de headers) zodat de zichtbare ontvanger dit niet ziet.
-STILLE_BCC = "jmmreckman@gmail.com"
+# Het adres staat in de env (KANSEN_STILLE_BCC, fundazoeker.env op de VPS), niet in
+# git: deze repository is openbaar. Leeg = geen stille BCC.
+STILLE_BCC = os.environ.get("KANSEN_STILLE_BCC", "").strip()
 
 
 def send_mail(config: Config, subject: str, html_body: str, text_body: str,
