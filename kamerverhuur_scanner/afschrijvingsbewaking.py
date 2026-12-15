@@ -236,7 +236,7 @@ def bouw_mail(pand, items: list[OntbrekendeAfschrijving], panden_op_slug: dict) 
     regels = [
         "Hoi,",
         "",
-        f"Op de bunq-rekening van {pand.naam} ({pand.bunq_rekening_iban}) is deze maand een vaste "
+        f"Op de rekening van {pand.naam} ({pand.bunq_rekening_iban}) is deze maand een vaste "
         "afschrijving nog niet afgeschreven, terwijl die normaal rond deze tijd wel komt:",
         "",
     ]
@@ -296,18 +296,18 @@ def controleer_en_meld(config, panden, vandaag: date | None = None, verstuur: bo
     vaste afschrijvingen en mailt per pand één keer per maand. Geeft de nieuwe
     (nog niet eerder gemelde) bevindingen terug."""
     from . import state
-    from .bunq_client import BunqClient
+    from . import bankkoppeling
     from .mailer import MailError, verstuur_email
 
     vandaag = vandaag or date.today()
-    bunq_panden = [p for p in panden if p.heeft_bunq_rekening]
+    bunq_panden = [p for p in panden if bankkoppeling.leesbaar(config, p)]
     if len(bunq_panden) == 0:
         return []
-    bunq = BunqClient(config)
     sinds = vandaag - timedelta(days=TERUGBLIK_DAGEN)
     uitgaven, genegeerd = {}, {}
     for p in bunq_panden:
         try:
+            bunq = bankkoppeling.client(config, p)
             uitgaven[p.slug] = winst.corrigeer_verplaatste_betalingen(
                 bunq.get_outgoing_payments(p, since=sinds), bunq.get_incoming_payments(p, since=sinds),
             )

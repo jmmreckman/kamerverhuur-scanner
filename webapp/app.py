@@ -20,7 +20,7 @@ from functools import wraps
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from werkzeug.datastructures import ImmutableMultiDict
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -29,7 +29,7 @@ from kamerverhuur_scanner import (
     aanwezigheid, document_ai, drive_browse, drive_sync, huuroverzicht, mail_voorkeuren,
     state, verwarming_db, verwarming_regels, winst,
 )
-from kamerverhuur_scanner import aandacht, db, kamer_hernoemen, kamernet_db
+from kamerverhuur_scanner import aandacht, bankkoppeling, db, enable_banking, kamer_hernoemen, kamernet_db
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.lokale_media import LokaleMediaClient
 from kamerverhuur_scanner.mailer import MailError, verstuur_email
@@ -511,6 +511,14 @@ def create_app(config: Config | None = None) -> Flask:
             m("Vocht", v["pand_slug"], f"{v['provider']}-{v['home_id']}-{v['zone_id']}",
               f"{v['kamer']} is al dagen vochtig (gem. {v['gem']}%, piek {v['piek']}%) - schimmelrisico, check de ventilatie",
               url_for("verwarming_zone", pand_slug=v["pand_slug"], provider=v["provider"], home_id=v["home_id"], zone_id=v["zone_id"]))
+        for p in panden:
+            sessie = enable_banking.sessie_voor(config.state_dir, p.bunq_rekening_iban) if not p.heeft_bunq_rekening else None
+            tot = enable_banking.geldig_tot(sessie)
+            if tot and (tot - date.today()).days <= 14:
+                dagen = (tot - date.today()).days
+                m("Bankkoppeling", p.slug, tot.isoformat(),
+                  "bankkoppeling verlopen - opnieuw koppelen" if dagen < 0 else f"bankkoppeling verloopt over {dagen} dagen - opnieuw koppelen",
+                  url_for("betalingen", pand_slug=p.slug))
         for p in panden:
             try:
                 kamers = SheetClient(config, p).get_kamers()
@@ -1117,8 +1125,8 @@ def create_app(config: Config | None = None) -> Flask:
         maand_sleutel = volgende.strftime("%Y-%m")
         fouten: list[str] = []
         for pand in panden:
-            if not pand.heeft_bunq_rekening:
-                continue  # geen bunq-rekening -> niet automatisch uit te lezen, stil overslaan
+            if not bankkoppeling.leesbaar(config, pand):
+                continue  # niet automatisch uit te lezen, stil overslaan
             try:
                 _tenants, results, _unmatched = run_check(config, pand, dry_run=True, vandaag=volgende)
             except Exception as exc:  # noqa: BLE001 - één pand mag de rest niet breken
@@ -2493,7 +2501,7 @@ def create_app(config: Config | None = None) -> Flask:
     def betalingen(pand_slug: str):
         net_gecontroleerd = None
         if request.method == "POST":
-            if not g.pand.heeft_bunq_rekening:
+            if not bankkoppeling.leesbaar(config, g.pand):
                 flash(
                     "Dit pand heeft geen bunq-rekening gekoppeld (het IBAN is geen bunq-rekening), "
                     "dus de betalingen kunnen niet automatisch worden uitgelezen. Je kunt de "
@@ -2556,7 +2564,16 @@ def create_app(config: Config | None = None) -> Flask:
             verzonden=verzonden,
             herken_oud_huurder=_oud_huurder,
             oud_huurder_signalen=oud_huurder_signalen,
-            heeft_bunq_rekening=g.pand.heeft_bunq_rekening,
+            heeft_bunq_rekening=bankkoppeling.leesbaar(config, g.pand),
+            bank_sessie=(enable_banking.sessie_voor(config.state_dir, g.pand.bunq_rekening_iban)
+                         if not g.pand.heeft_bunq_rekening else None),
+            bank_geldig_tot=enable_banking.geldig_tot(
+                enable_banking.sessie_voor(config.state_dir, g.pand.bunq_rekening_iban)
+                if not g.pand.heeft_bunq_rekening else None),
+            bank_verlopen=bool(g.pand.bunq_rekening_iban) and not g.pand.heeft_bunq_rekening and not enable_banking.is_gekoppeld(
+                config.state_dir, g.pand.bunq_rekening_iban),
+            bank_koppelbaar=(not g.pand.heeft_bunq_rekening and _volledige_toegang()
+                             and enable_banking.is_ingesteld(config.state_dir)),
             handmatig_goedgekeurd=state.goedgekeurde_kamers(pand_slug, huidige_maand, config.state_dir),
         )
 
@@ -2586,10 +2603,55 @@ def create_app(config: Config | None = None) -> Flask:
               "actuele status uit bunq.")
         return redirect(url_for("betalingen", pand_slug=pand_slug))
 
+    @app.route("/pand/<pand_slug>/bank/koppelen", methods=["POST"])
+    @login_required
+    def bank_koppelen(pand_slug: str):
+        """Start de koppeling van een niet-bunq rekening (Rabobank) via Enable Banking:
+        stuurt door naar de bank, waar je in de bank-app bevestigt."""
+        if not _volledige_toegang() or g.pand.heeft_bunq_rekening:
+            abort(403)
+        kenmerk = secrets.token_urlsafe(24)
+        session["bank_koppeling"] = {"state": kenmerk, "pand_slug": pand_slug}
+        try:
+            url = enable_banking.start_koppeling(
+                config.state_dir, bank="Rabobank", land="NL",
+                redirect_url=url_for("bank_callback", _external=True), state=kenmerk,
+            )
+        except enable_banking.EnableBankingError as exc:
+            flash(f"Koppelen starten mislukt: {exc}")
+            return redirect(url_for("betalingen", pand_slug=pand_slug))
+        return redirect(url)
+
+    @app.route("/bank/callback")
+    @login_required
+    def bank_callback():
+        """Terugkeer van de bank na het bevestigen: sessie aanmaken en bewaren."""
+        if not _volledige_toegang():
+            abort(403)
+        verwacht = session.pop("bank_koppeling", None) or {}
+        pand_slug = verwacht.get("pand_slug")
+        terug = url_for("betalingen", pand_slug=pand_slug) if pand_slug else url_for("start")
+        if request.args.get("error"):
+            flash(f"Koppelen afgebroken: {request.args.get('error_description') or request.args.get('error')}")
+            return redirect(terug)
+        if not verwacht or request.args.get("state") != verwacht.get("state") or not request.args.get("code"):
+            flash("Koppelen mislukt: onbekende of verlopen aanvraag. Probeer het opnieuw.")
+            return redirect(terug)
+        try:
+            ibans = enable_banking.rond_koppeling_af(config.state_dir, request.args["code"])
+        except enable_banking.EnableBankingError as exc:
+            flash(f"Koppelen mislukt: {exc}")
+            return redirect(terug)
+        if not ibans:
+            flash("De bank gaf geen rekening terug. Probeer het opnieuw en kies de rekening van het pand.")
+        else:
+            flash(f"Bankrekening gekoppeld ({len(ibans)} rekening(en)). Klik 'Nu controleren' om de betalingen op te halen.")
+        return redirect(terug)
+
     @app.route("/pand/<pand_slug>/betalingen/geschiedenis-aanvullen", methods=["POST"])
     @login_required
     def geschiedenis_aanvullen(pand_slug: str):
-        if not g.pand.heeft_bunq_rekening:
+        if not bankkoppeling.leesbaar(config, g.pand):
             flash("Dit pand heeft geen bunq-rekening; de betaalgeschiedenis kan niet automatisch worden aangevuld.")
             return redirect(url_for("betalingen", pand_slug=pand_slug))
         aantal = backfill_geschiedenis(config, g.pand)

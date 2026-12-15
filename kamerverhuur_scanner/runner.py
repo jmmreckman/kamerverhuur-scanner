@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from . import mail_voorkeuren, state, winst
+from . import bankkoppeling
 from .bunq_client import BunqClient, BunqClientError
 from .config import Config
 from .mailer import MailError, verstuur_email
@@ -316,6 +317,14 @@ def _verwacht_bedrag_voor_maand(
     return tenant.verwacht_bedrag
 
 
+def _bank_client(config: Config, pand: Pand):
+    """bunq voor een bunq-IBAN, anders de Enable Banking-koppeling (bv. Rabobank).
+    BunqClient via de module-naam, zodat tests 'm kunnen vervangen."""
+    if pand.heeft_bunq_rekening:
+        return BunqClient(config)
+    return bankkoppeling.client(config, pand)
+
+
 def run_check(
     config: Config, pand: Pand, dry_run: bool = False, vandaag: date | None = None
 ) -> tuple[list[Tenant], list[TenantResult], list[Payment]]:
@@ -325,10 +334,11 @@ def run_check(
     # een vage "geen bunq-rekening gevonden" diep in de betaling-ophaalstap. De
     # aanroepers (webapp, dagelijkse controle) slaan zulke panden bij voorkeur al
     # over (zie pand.heeft_bunq_rekening) voordat ze hier komen.
-    if not pand.heeft_bunq_rekening:
+    if not bankkoppeling.leesbaar(config, pand):
         raise BunqClientError(
-            f"Pand '{pand.naam}' heeft geen bunq-rekening (IBAN '{pand.bunq_rekening_iban}'), "
-            "dus de betalingen kunnen niet automatisch worden uitgelezen."
+            f"Pand '{pand.naam}' heeft geen bunq-rekening of gekoppelde bankrekening "
+            f"(IBAN '{pand.bunq_rekening_iban}'), dus de betalingen kunnen niet automatisch "
+            "worden uitgelezen."
         )
     huidige_maand_sleutel = (vandaag.year, vandaag.month)
     zoek_vanaf = _zoek_vanaf_voor_maand(vandaag)
@@ -384,8 +394,8 @@ def run_check(
         for t in tenants
     }
 
-    logger.info("[%s] Betalingen ophalen via bunq sinds %s...", pand.slug, zoek_vanaf)
-    bunq = BunqClient(config)
+    logger.info("[%s] Betalingen ophalen sinds %s...", pand.slug, zoek_vanaf)
+    bunq = _bank_client(config, pand)
     alle_payments = bunq.get_incoming_payments(pand, since=zoek_vanaf)
     logger.info("[%s] %d inkomende betalingen in totaal opgehaald via bunq sinds %s", pand.slug, len(alle_payments), zoek_vanaf)
     # Op DEBUG (niet INFO) - handig bij het uitpluizen van een specifieke
@@ -552,8 +562,8 @@ def bereken_winstoverzicht(
     lastenscan overgeslagen: het winstoverzicht is er dan nog steeds, maar met alleen de
     handmatig ingevulde vaste lasten (onderhoud/energie/belasting) - zo geeft de
     winstpagina geen fout voor zo'n pand."""
-    if pand.heeft_bunq_rekening:
-        bunq = BunqClient(config)
+    if bankkoppeling.leesbaar(config, pand):
+        bunq = _bank_client(config, pand)
         sinds = date.today() - timedelta(days=winst.SCAN_TERUGBLIK_DAGEN)
         uitgaven = winst.corrigeer_verplaatste_betalingen(
             bunq.get_outgoing_payments(pand, since=sinds),
@@ -747,7 +757,7 @@ def backfill_geschiedenis(
     zoek_tot = date(nieuwste_jaar, nieuwste_maand, calendar.monthrange(nieuwste_jaar, nieuwste_maand)[1])
 
     logger.info("[%s] Geschiedenis aanvullen sinds %s...", pand.slug, zoek_vanaf)
-    bunq = BunqClient(config)
+    bunq = _bank_client(config, pand)
     alle_betalingen = bunq.get_incoming_payments(pand, since=zoek_vanaf)
     # betalingen van de huidige maand (die run_check() al afhandelt) horen niet mee te tellen
     betalingen_in_venster = [p for p in alle_betalingen if p.datum <= zoek_tot]

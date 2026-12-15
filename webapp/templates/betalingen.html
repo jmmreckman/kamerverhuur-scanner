@@ -150,16 +150,37 @@
 </div>
 {% endif %}
 
+{% if bank_sessie or bank_koppelbaar %}
+<div class="card">
+  {% if bank_geldig_tot %}
+    <p><strong>Rabobank-koppeling</strong> (via Enable Banking):
+      {% if bank_verlopen %}<span style="color:var(--bad)">verlopen op {{ bank_geldig_tot.strftime('%d-%m-%Y') }}</span>
+      {% else %}geldig tot {{ bank_geldig_tot.strftime('%d-%m-%Y') }}{% endif %}.
+      Betalingen worden hooguit drie keer per dag opnieuw bij de bank opgehaald.</p>
+  {% else %}
+    <p><strong>Rabobank koppelen.</strong> Koppel de rekening van dit pand, dan worden de betalingen
+      net als bij bunq automatisch gecontroleerd. Je bevestigt in de Rabo-app; de toestemming geldt 180 dagen.</p>
+  {% endif %}
+  {% if bank_koppelbaar %}
+  <form method="post" action="{{ url_for('bank_koppelen', pand_slug=huidig_pand.slug) }}">
+    <button class="btn {{ 'btn-secondary' if bank_geldig_tot and not bank_verlopen }}" type="submit">
+      {{ 'Opnieuw koppelen' if bank_geldig_tot else 'Rabobank koppelen' }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
 {% if not heeft_bunq_rekening %}
+{% if not bank_koppelbaar %}
 <div class="warning-box">
   <p><strong>Automatisch uitlezen niet beschikbaar voor dit pand.</strong> Het gekoppelde IBAN
-     is geen bunq-rekening (bijvoorbeeld een gezamenlijke Rabo-rekening), en alleen bunq-rekeningen
-     kunnen via de API worden uitgelezen. De betalingen moet je voor dit pand dus handmatig
+     is geen bunq-rekening en er is geen bankkoppeling. De betalingen moet je voor dit pand dus handmatig
      bijhouden; de huurdersgegevens, contracten en documenten werken gewoon.</p>
 </div>
+{% endif %}
 {% else %}
 <div class="card">
-  <p>Haalt de inkomende betalingen van deze maand op via bunq, koppelt ze aan de huurders
+  <p>Haalt de inkomende betalingen van deze maand op via {{ 'de bank' if bank_sessie else 'bunq' }}, koppelt ze aan de huurders
      en werkt de sheet + geschiedenis bij. Dit kan een paar seconden duren.</p>
   <form method="post">
     <button class="btn" type="submit">{{ icon_betalingen() }} Nu controleren</button>

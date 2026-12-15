@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-from kamerverhuur_scanner import afschrijvingsbewaking, db
+from kamerverhuur_scanner import afschrijvingsbewaking, bankkoppeling, db
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.runner import run_check
 
@@ -47,8 +47,8 @@ def _draai_alle_panden(config: Config, bij_opstarten: bool = False) -> None:
         logger.error("Kon panden niet laden: %s", exc)
         return
     for pand in panden:
-        if not pand.heeft_bunq_rekening:
-            logger.info("[%s] Overgeslagen: geen bunq-rekening, betalingen worden niet automatisch uitgelezen.", pand.slug)
+        if not bankkoppeling.leesbaar(config, pand):
+            logger.info("[%s] Overgeslagen: geen bunq-/gekoppelde rekening, betalingen worden niet automatisch uitgelezen.", pand.slug)
             continue
         try:
             logger.info("[%s] Automatische controle starten...", pand.slug)
