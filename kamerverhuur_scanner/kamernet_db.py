@@ -423,3 +423,28 @@ def markeer_fout(conn: sqlite3.Connection, conversation_id: int, fout: str) -> N
         "UPDATE reactie SET verzend_pogingen = verzend_pogingen + 1, verzend_fout = ? WHERE conversation_id = ?",
         (fout[:300], int(conversation_id)),
     )
+
+
+def _normaliseer_tekst(t: str) -> str:
+    return " ".join((t or "").split()).lower()
+
+
+def eigen_berichten(details: dict, eigen_ids: set, tekst: str = "") -> tuple[list[str], int | None]:
+    """Berichten van ons in een gesprek (conversationDetailsResponse). Kamernet gebruikt
+    voor de afzender van berichten een ánder ID dan de UserID van de advertentie, dus we
+    herkennen een eigen bericht aan een bekend afzender-ID óf aan onze eigen tekst (het
+    begin ervan). Geeft ook het afzender-ID terug van een bericht dat aan de tekst
+    herkend werd, zodat dat ID onthouden kan worden."""
+    begin = _normaliseer_tekst(tekst)[:80]
+    ander = details.get("otherParticipantUserID")
+    gevonden, afzender = [], None
+    for m in details.get("conversationMessages") or []:
+        van = m.get("senderUserID")
+        if van is not None and van == ander:
+            continue
+        if van in eigen_ids:
+            gevonden.append(m.get("text") or "")
+        elif begin and _normaliseer_tekst(m.get("text") or "").startswith(begin):
+            gevonden.append(m.get("text") or "")
+            afzender = van
+    return gevonden, afzender

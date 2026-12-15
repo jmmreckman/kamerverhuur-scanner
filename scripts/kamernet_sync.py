@@ -68,10 +68,15 @@ def _inloggen(page, email: str, wachtwoord: str) -> str:
     return login._beoordeel_na_submit(page)
 
 
-def _eigen_berichten(page, eigen_id) -> list[str]:
+def _eigen_berichten(page, conn, eigen_ids: set, tekst: str) -> list[str]:
+    """Onze berichten in het open gesprek; een aan de tekst herkend afzender-ID wordt
+    onthouden (sync_status 'eigen_afzender_id') zodat ook handmatige berichten herkend worden."""
     d = _paginadata(page).get("conversationDetailsResponse") or {}
-    return [m.get("text") or "" for m in d.get("conversationMessages") or []
-            if eigen_id is not None and m.get("senderUserID") == eigen_id]
+    berichten, afzender = kamernet_db.eigen_berichten(d, eigen_ids, tekst)
+    if afzender is not None and afzender not in eigen_ids:
+        eigen_ids.add(afzender)
+        kamernet_db.zet_status(conn, "eigen_afzender_id", str(afzender))
+    return berichten
 
 
 def _verstuur_automatische_reacties(page, conn, eigen_id) -> int:
@@ -80,14 +85,16 @@ def _verstuur_automatische_reacties(page, conn, eigen_id) -> int:
     bericht van ons staat (dan niets sturen), dan typen + Verstuur, en daarna
     controleren of het bericht er echt staat. Mislukt het, dan wordt dat bewaard
     en na MAX_VERZENDPOGINGEN niet meer geprobeerd."""
-    if eigen_id is None:
-        return 0
+    eigen_ids = {eigen_id} if eigen_id is not None else set()
+    opgeslagen = kamernet_db.lees_status(conn).get("eigen_afzender_id")
+    if opgeslagen and opgeslagen.isdigit():
+        eigen_ids.add(int(opgeslagen))
     verstuurd = 0
     for reactie, tekst in kamernet_db.te_versturen(conn)[:MAX_PER_RUN]:
         cid = reactie["conversation_id"]
         try:
             _open(page, GESPREK_URL.format(id=cid))
-            if _eigen_berichten(page, eigen_id):
+            if _eigen_berichten(page, conn, eigen_ids, tekst):
                 print(f"  gesprek {cid}: er staat al een bericht van ons -> niet opnieuw sturen")
                 kamernet_db.markeer_verzonden(conn, cid)
                 conn.commit()
@@ -100,7 +107,7 @@ def _verstuur_automatische_reacties(page, conn, eigen_id) -> int:
             page.get_by_role("button", name="Verstuur").first.click(timeout=10000)
             page.wait_for_timeout(4000)
             _open(page, GESPREK_URL.format(id=cid))
-            if _eigen_berichten(page, eigen_id):
+            if _eigen_berichten(page, conn, eigen_ids, tekst):
                 kamernet_db.markeer_verzonden(conn, cid)
                 verstuurd += 1
                 print(f"  gesprek {cid}: automatische reactie verstuurd")

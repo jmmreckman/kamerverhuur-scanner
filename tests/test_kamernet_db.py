@@ -119,3 +119,19 @@ def test_te_versturen_ook_bestaande_reacties_gekoppeld_en_eenmalig(tmp_path, mon
     k.zet_auto_actief(conn, "menk", "Kamer A", False)
     assert k.te_versturen(conn) == []
     assert k.laad_auto_reactie(conn, "menk", "Kamer A")["max_leeftijd"] == 25   # filters blijven bewaard
+
+
+def test_eigen_berichten_herkent_afzender_met_ander_id_aan_tekst():
+    # Kamernet: afzender-ID van berichten != UserID van de advertentie
+    details = {"otherParticipantUserID": 111, "conversationMessages": [
+        {"senderUserID": 111, "text": "Hoi, ik wil graag reageren"},
+        {"senderUserID": 999, "text": "Dear Jan,\n\nThank you  for your reaction!"},
+        {"senderUserID": 555, "text": "Jan is geblokkeerd door Kamernet."},
+    ]}
+    berichten, afzender = k.eigen_berichten(details, {222}, "Dear Jan,\nThank you for your reaction!")
+    assert len(berichten) == 1 and afzender == 999
+    # met het onthouden ID wordt ook een ander (handmatig) bericht herkend
+    berichten, afzender = k.eigen_berichten(details, {222, 999}, "iets anders")
+    assert len(berichten) == 1 and afzender is None
+    # niets van ons
+    assert k.eigen_berichten(details, {222}, "Andere tekst") == ([], None)
