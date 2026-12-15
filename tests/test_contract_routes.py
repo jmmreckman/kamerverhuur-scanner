@@ -137,7 +137,7 @@ def test_contract_genereren_schrijft_gegevens_terug_naar_sheet(app_client):
     assert update["geboortedatum"] == "27-11-2000"
     assert update["studentnummer"] == "1124601"
     assert update["borgsteller_naam"] == "Tamás Neumayer"
-    assert update["contract_startdatum"] == "2026-07-01"
+    assert update["contract_startdatum"] == "01-07-2026"  # canoniek dd-mm-jjjj, net als de einddatum
     # zelfde huurder, alleen bijgewerkte gegevens - geen "vertrokken huurder" archivering
     assert FakeSheetClient.archiveer_aangeroepen_met is None
 

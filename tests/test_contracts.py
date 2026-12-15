@@ -458,9 +458,9 @@ def test_genereer_pdf_toont_poolse_tekens_als_lettertype_aanwezig(tmp_path):
     fitz = pytest.importorskip("fitz")
     map_ = contracts._output_dir("x", str(tmp_path))
     map_.mkdir(parents=True)
-    (map_ / "c.html").write_text("<html><head></head><body><p>Rafał Stańczyszyn <b>Łódź</b></p></body></html>")
+    (map_ / "c.html").write_text("<html><head></head><body><p>Piotr Wiśniewski <b>Łódź</b></p></body></html>")
     pdf = contracts.genereer_pdf("x", "c.html", state_dir=str(tmp_path))
-    assert "Rafał Stańczyszyn Łódź" in fitz.open(stream=pdf, filetype="pdf")[0].get_text()
+    assert "Piotr Wiśniewski Łódź" in fitz.open(stream=pdf, filetype="pdf")[0].get_text()
 
 
 def test_met_unicode_lettertype_zonder_font_laat_html_ongemoeid(monkeypatch):

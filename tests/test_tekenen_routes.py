@@ -200,6 +200,29 @@ def test_tekenverzoek_met_vinkje_schrijft_terug_naar_sheet(mock_smtp_cls, app_cl
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
+def test_tekenverzoek_nieuwe_huurder_neemt_datums_en_huur_uit_contract(mock_smtp_cls, app_client, monkeypatch):
+    # Regressie: de contractmetadata heeft ingangsdatum_iso/einddatum_iso - die gingen
+    # bij het tekenverzoek verloren, waardoor de eerste maand niet pro-rata werd verwacht.
+    # En het IBAN van de vorige huurder mag niet bij de nieuwe blijven staan.
+    mock_smtp_cls.return_value.__enter__.return_value = MagicMock()
+    monkeypatch.setitem(globals(), "KAMER_1", Tenant(
+        row_index=2, naam="Oude Huurder", kamer="1", verwacht_bedrag=Decimal("800.00"),
+        iban="NL55BUNQ2000000001", zoekwoord="oud"))
+    bestandsnaam = _genereer_en_haal_bestandsnaam(
+        app_client, einddatum="2027-07-31", kale_huurprijs="700,00", servicekosten="230,00")
+
+    app_client.post(f"/pand/mahoniestraat/contracten/{bestandsnaam}/tekenverzoek",
+                    data={"schrijf_terug_naar_sheet": "on"})
+    update = FakeSheetClient.laatste_update
+    assert update["naam"] == "Bence Neumayer"
+    assert update["contract_startdatum"] == "10-07-2026"
+    assert update["contract_einddatum"] == "31-07-2027"
+    assert update["verwacht_bedrag"] == Decimal("930.00")
+    assert update["iban"] is None and update["zoekwoord"] is None
+    assert FakeSheetClient.archiveer_aangeroepen_met.naam == "Oude Huurder"
+
+
+@patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
 def test_tekenverzoek_zonder_vinkje_laat_sheet_ongemoeid(mock_smtp_cls, app_client):
     mock_smtp_cls.return_value.__enter__.return_value = MagicMock()
     bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)

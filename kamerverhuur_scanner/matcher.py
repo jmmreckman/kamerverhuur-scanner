@@ -15,6 +15,7 @@ zodat bedragen niet dubbel meetellen.
 """
 from __future__ import annotations
 
+import unicodedata
 from decimal import Decimal
 
 from .models import HistorieRegel, Payment, Status, Tenant, TenantResult
@@ -95,6 +96,18 @@ def openstaand_tekort_uit_geschiedenis(geschiedenis: list[HistorieRegel], voor_m
     return tekort
 
 
+# Letters die NFKD niet ontleedt (ł, ø, ...) - bv. een Poolse naam die vanaf een
+# buitenlandse bank zonder diakrieten binnenkomt ("Wisniewski" i.p.v. "Wiśniewski").
+_LETTER_VERVANGING = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe", "ı": "i"})
+
+
+def _normaliseer(tekst: str) -> str:
+    """Kleine letters zonder accenten/diakrieten, zodat naam-matching niet stukloopt
+    op hoe een bank (of de sheet) een naam spelt."""
+    tekst = (tekst or "").lower().translate(_LETTER_VERVANGING)
+    return "".join(c for c in unicodedata.normalize("NFKD", tekst) if not unicodedata.combining(c))
+
+
 def _matches_sterk(tenant: Tenant, payment: Payment) -> bool:
     """Ondubbelzinnige match: exact IBAN, of de volledige zoekwoord/naam-frase
     letterlijk in de betaling."""
@@ -106,8 +119,8 @@ def _matches_sterk(tenant: Tenant, payment: Payment) -> bool:
         # plaats van meteen "geen match" te zeggen - het IBAN op de sheet kan
         # verouderd zijn, of iemand anders betaalt namens de huurder.
 
-    haystack = f"{payment.tegenpartij_naam} {payment.omschrijving}".lower()
-    zoekterm = (tenant.zoekwoord or tenant.naam).strip().lower()
+    haystack = _normaliseer(f"{payment.tegenpartij_naam} {payment.omschrijving}")
+    zoekterm = _normaliseer((tenant.zoekwoord or tenant.naam).strip())
     return bool(zoekterm) and zoekterm in haystack
 
 
@@ -128,8 +141,8 @@ def _matches_los(tenant: Tenant, payment: Payment) -> bool:
     sheet met alleen zo'n zwakke match een betaling kunnen wegkapen die
     eigenlijk exact (IBAN of letterlijke zoekwoord-frase) bij een latere
     huurder hoort."""
-    haystack = f"{payment.tegenpartij_naam} {payment.omschrijving}".lower()
-    zoekterm = (tenant.zoekwoord or tenant.naam).strip().lower()
+    haystack = _normaliseer(f"{payment.tegenpartij_naam} {payment.omschrijving}")
+    zoekterm = _normaliseer((tenant.zoekwoord or tenant.naam).strip())
     return any(deel in haystack for deel in _naam_delen(zoekterm))
 
 
@@ -145,8 +158,8 @@ def betaling_matcht_naam(tegenpartij_naam: str, omschrijving: str, naam: str, *,
     vergeten automatische overschrijving. Iets strenger dan de gewone
     huurder-matching (naamdelen >= 4 i.p.v. 3 tekens) om valse treffers op korte,
     veelvoorkomende voornamen te beperken."""
-    haystack = f"{tegenpartij_naam} {omschrijving}".lower()
-    naam = naam.strip().lower()
+    haystack = _normaliseer(f"{tegenpartij_naam} {omschrijving}")
+    naam = _normaliseer(naam.strip())
     if not naam:
         return False
     if naam in haystack:

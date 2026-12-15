@@ -160,6 +160,69 @@ def _pro_rata_huur(verwacht_bedrag: Decimal, start: date) -> Decimal:
     return (verwacht_bedrag * resterende_dagen / dagen_in_maand).quantize(Decimal("0.01"))
 
 
+def _pro_rata_tot_en_met(verwacht_bedrag: Decimal, eind: date) -> Decimal:
+    """Huur voor de laatste maand: naar rato t/m de einddatum (die dag meegeteld).
+    Een einddatum op de laatste dag van de maand is gewoon de volle maandhuur."""
+    dagen_in_maand = calendar.monthrange(eind.year, eind.month)[1]
+    return (verwacht_bedrag * eind.day / dagen_in_maand).quantize(Decimal("0.01"))
+
+
+def _einddatum(tekst: str | None) -> date | None:
+    """Contract-einddatum als datum; None bij leeg of "onbepaalde tijd"."""
+    return _parse_datum_dmy(tekst) if tekst else None
+
+
+def _vertrekkers_in_maand(sheet, tenants: list[Tenant], maand_sleutel: tuple[int, int]) -> list[Tenant]:
+    """Huurderwissel midden in de maand: per kamer de vertrokken huurder wiens
+    contract in déze maand eindigt (en die niet meer de huidige huurder is), als
+    extra 'huurder' voor de matching - met als verwacht bedrag zijn pro-rata huur
+    t/m de einddatum. Zijn betaling telt zo mee voor de kamer, i.p.v. dat óf de
+    oude óf de nieuwe huurder als 'te weinig' blijft staan. Huur van de vertrokken
+    huurder onbekend (oudere archivering): die van de kamer nu."""
+    try:
+        vertrokken = sheet.get_alle_vertrokken_huurders()
+    except Exception:  # noqa: BLE001 - extraatje: mag de controle nooit breken
+        logger.warning("Vertrokken huurders ophalen mislukt", exc_info=True)
+        return []
+    huidig = {t.kamer: t for t in tenants}
+    pseudo = []
+    gezien = set()
+    for v in vertrokken:  # nieuwste eerst
+        t = huidig.get(v.kamer)
+        eind = _einddatum(v.contract_einddatum)
+        if (not t or v.kamer in gezien or not eind or (eind.year, eind.month) != maand_sleutel
+                or v.naam.strip() == (t.naam or "").strip()):
+            continue
+        gezien.add(v.kamer)
+        maandhuur = v.verwacht_bedrag or t.verwacht_bedrag
+        pseudo.append(Tenant(
+            row_index=-1, naam=v.naam, kamer=v.kamer,
+            verwacht_bedrag=_pro_rata_tot_en_met(maandhuur, eind),
+            iban=v.iban, zoekwoord=v.zoekwoord,
+        ))
+    return pseudo
+
+
+def _voeg_vertrekkers_samen(results: list[TenantResult], pseudo_ids: set[int]) -> list[TenantResult]:
+    """Telt het resultaat van een vertrokken huurder (wisselmaand) op bij dat van de
+    huidige huurder van dezelfde kamer: één regel per kamer, met als verwacht het
+    totaal (laatste huur oud + eerste huur/borg nieuw) en alle betalingen van beiden."""
+    per_kamer = {r.tenant.kamer: r for r in results if id(r.tenant) not in pseudo_ids}
+    uit = []
+    for r in results:
+        if id(r.tenant) not in pseudo_ids:
+            uit.append(r)
+            continue
+        doel = per_kamer.get(r.tenant.kamer)
+        if doel is None:
+            continue
+        doel.ontvangen_bedrag += r.ontvangen_bedrag
+        doel.gematchte_betalingen.extend(r.gematchte_betalingen)
+        doel.tenant = dataclasses.replace(
+            doel.tenant, verwacht_bedrag=doel.tenant.verwacht_bedrag + r.tenant.verwacht_bedrag)
+    return uit
+
+
 def _instapbedrag(tenant: Tenant, start: date) -> Decimal:
     return _pro_rata_huur(tenant.verwacht_bedrag, start) + (tenant.borg_bedrag or Decimal("0"))
 
@@ -224,8 +287,15 @@ def _verwacht_bedrag_voor_maand(
     (`instapbetaling_al_ontvangen`), dan verwacht de instapmaand zelf niets
     extra's meer - anders zou hetzelfde bedrag twee keer verwacht worden.
 
+    In de maand waarin het contract eindigt (kolom 'Contract einddatum', bv. na
+    een doorgegeven huuropzegging) is het de pro-rata huur t/m die einddatum.
+
     Voor elke andere maand blijft het gewoon de volle maandhuur."""
     start = _tenant_startdatum(tenant)
+    eind = _einddatum(tenant.contract_einddatum)
+    if eind and maand_sleutel == (eind.year, eind.month) and not (
+            start and maand_sleutel in ((start.year, start.month), _vorige_maand(start.year, start.month))):
+        return _pro_rata_tot_en_met(tenant.verwacht_bedrag, eind)
     if not start:
         return tenant.verwacht_bedrag
     start_sleutel = (start.year, start.month)
@@ -286,6 +356,14 @@ def run_check(
         if (start := _tenant_startdatum(t))
         and huidige_maand_sleutel in ((start.year, start.month), _vorige_maand(start.year, start.month))
     }
+
+    # Huurderwissel deze maand: de vertrekkende huurder (contract eindigt deze
+    # maand) telt als extra 'huurder' mee voor dezelfde kamer - zie
+    # _vertrekkers_in_maand(); na de matching samengevoegd per kamer.
+    vertrekkers = _vertrekkers_in_maand(sheet, tenants, huidige_maand_sleutel)
+    pseudo_ids = {id(v) for v in vertrekkers}
+    wissel_kamers = {v.kamer for v in vertrekkers}
+    tenants_voor_match = tenants_voor_match + vertrekkers
 
     # Een eventuele nog openstaande achterstand van eerdere maand(en) - zodat
     # een inhaalbetaling deze maand die eerst aflost i.p.v. als 'te veel
@@ -376,8 +454,17 @@ def run_check(
     logger.info("[%s] %d inkomende betalingen gevonden deze maand", pand.slug, len(payments))
 
     results, unmatched = match_tenants_to_payments(
-        tenants_voor_match, payments, config.bedrag_tolerantie, instapmaand_kamers, openstaand_tekort
+        tenants_voor_match, payments, config.bedrag_tolerantie, instapmaand_kamers | wissel_kamers,
+        openstaand_tekort,
     )
+    if vertrekkers:
+        results = _voeg_vertrekkers_samen(results, pseudo_ids)
+        for r in results:
+            if r.tenant.kamer in wissel_kamers:
+                r.status, _ = _verwerk_maand(
+                    r.ontvangen_bedrag, r.tenant.verwacht_bedrag, config.bedrag_tolerantie,
+                    _INSTAPMAAND_TOLERANTIE_PERCENTAGE, openstaand_tekort.get(r.tenant.kamer, Decimal("0")),
+                )
 
     # Handmatig goedgekeurde kamers (deze maand) altijd op "Betaald" zetten, zodat
     # een huurderwissel of een rommelige overboeking niet telkens als 'te weinig/te

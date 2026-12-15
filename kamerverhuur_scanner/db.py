@@ -184,7 +184,10 @@ CREATE TABLE IF NOT EXISTS vertrokken (
     email TEXT,
     telefoonnummer TEXT,
     contract_einddatum TEXT,
-    vertrokken_op TEXT NOT NULL
+    vertrokken_op TEXT NOT NULL,
+    iban TEXT,
+    zoekwoord TEXT,
+    verwacht_bedrag TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_vertrokken_pand ON vertrokken(pand_slug, id);
 """
@@ -227,6 +230,7 @@ _EXTRA_KOLOMMEN = {
         ("reminder_op", "TEXT NOT NULL DEFAULT ''"),
         ("afgewezen_op", "TEXT NOT NULL DEFAULT ''"),
     ],
+    "vertrokken": [("iban", "TEXT"), ("zoekwoord", "TEXT"), ("verwacht_bedrag", "TEXT")],
 }
 
 

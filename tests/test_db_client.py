@@ -412,7 +412,8 @@ def test_bezichtiging_token_is_pandgebonden(client, tmp_path):
 def test_archiveer_en_lees_vertrokken(client):
     c, _ = client
     kamer = Tenant(row_index=1, naam="Jan", kamer="Kamer 1", verwacht_bedrag=Decimal("500"),
-                   email="jan@x.nl", telefoonnummer="0612345678", contract_einddatum="01-01-2020")
+                   email="jan@x.nl", telefoonnummer="0612345678", contract_einddatum="01-01-2020",
+                   iban="NL55BUNQ2000000001", zoekwoord="kamer1")
     c.archiveer_vertrokken_huurder(kamer)
     allen = c.get_alle_vertrokken_huurders()
     assert len(allen) == 1
@@ -422,6 +423,9 @@ def test_archiveer_en_lees_vertrokken(client):
     assert v.email == "jan@x.nl"
     assert v.vertrokken_op == date.today()
     assert v.row_index >= 1
+    # betaalgegevens mee-gearchiveerd (voor de wisselmaand in de betaalcontrole)
+    assert v.iban == "NL55BUNQ2000000001" and v.zoekwoord == "kamer1"
+    assert v.verwacht_bedrag == Decimal("500")
     # opvraagbaar op row_index
     assert c.get_vertrokken_huurder(v.row_index).naam == "Jan"
     assert c.get_vertrokken_huurder(99999) is None

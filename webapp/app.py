@@ -3993,7 +3993,25 @@ def create_app(config: Config | None = None) -> Flask:
         # kolom F; zo kan de aanzeg-/"kamer komt leeg"-logica 'm parsen). De HTML
         # date-input levert "jjjj-mm-dd"; contractmetadata is al omgezet -
         # _datum_lang is idempotent, dus beide paden kloppen.
-        einddatum_in = contracts._datum_lang(velden.get("einddatum", "").strip())
+        # Formulier levert "ingangsdatum"/"einddatum", de contractmetadata (verzoek
+        # tot tekenen) "ingangsdatum_iso"/"einddatum_iso" - beide accepteren, anders
+        # gingen de datums bij het tekenverzoek stilletjes verloren (en daarmee de
+        # pro-rata eerste maand in de betaalcontrole).
+        def _veld(*namen: str) -> str:
+            return next((str(velden.get(n) or "").strip() for n in namen if str(velden.get(n) or "").strip()), "")
+
+        einddatum_in = contracts._datum_lang(_veld("einddatum", "einddatum_iso"))
+        ingangsdatum_in = contracts._datum_lang(_veld("ingangsdatum", "ingangsdatum_iso"))
+        # Huur uit het contract (kale huur + servicekosten) is wat er vanaf nu
+        # binnen moet komen; zonder beide bedragen de totale huurprijs.
+        nieuw_verwacht = None
+        try:
+            if kale and service:
+                nieuw_verwacht = parse_bedrag(kale) + parse_bedrag(service)
+            elif _veld("huurprijs"):
+                nieuw_verwacht = parse_bedrag(_veld("huurprijs"))
+        except Exception:  # noqa: BLE001 - onleesbaar bedrag: bestaande huur houden
+            nieuw_verwacht = None
         if nieuwe_huurder:
             # Nieuwe huurder in deze kamer: de einddatum van de vertrokken huurder
             # mag NIET blijven staan, anders blijft de "kamer komt leeg"-aanzegging
@@ -4005,9 +4023,12 @@ def create_app(config: Config | None = None) -> Flask:
             row_index=bestaande.row_index,
             naam=nieuwe_naam or bestaande.naam,
             kamer=kamer_naam,
-            verwacht_bedrag=bestaande.verwacht_bedrag,
-            iban=bestaande.iban,
-            zoekwoord=bestaande.zoekwoord,
+            verwacht_bedrag=nieuw_verwacht or bestaande.verwacht_bedrag,
+            # Nieuwe huurder: IBAN/zoekwoord van de vorige huurder NIET overnemen
+            # (die staan nu bij de vertrokken huurder) - anders telt de betaling van
+            # de oude huurder als die van de nieuwe en blijft die van de nieuwe los.
+            iban=None if nieuwe_huurder else bestaande.iban,
+            zoekwoord=None if nieuwe_huurder else bestaande.zoekwoord,
             kale_huurprijs=parse_bedrag(kale) if kale else bestaande.kale_huurprijs,
             servicekosten=parse_bedrag(service) if service else bestaande.servicekosten,
             contract_einddatum=nieuwe_einddatum,
@@ -4020,7 +4041,7 @@ def create_app(config: Config | None = None) -> Flask:
             studierichting=velden.get("studierichting", "").strip() or bestaande.studierichting,
             borgsteller_naam=velden.get("borgsteller_naam", "").strip() or bestaande.borgsteller_naam,
             borgsteller_relatie=velden.get("borgsteller_relatie", "").strip() or bestaande.borgsteller_relatie,
-            contract_startdatum=velden.get("ingangsdatum", "").strip() or bestaande.contract_startdatum,
+            contract_startdatum=ingangsdatum_in or bestaande.contract_startdatum,
             borg_bedrag=parse_bedrag(borg) if borg else bestaande.borg_bedrag,
         )
 

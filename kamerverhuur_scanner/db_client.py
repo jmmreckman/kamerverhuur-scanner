@@ -577,11 +577,13 @@ class DbClient:
         try:
             conn.execute(
                 """INSERT INTO vertrokken (pand_slug, kamer, naam, email, telefoonnummer,
-                                           contract_einddatum, vertrokken_op)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                                           contract_einddatum, vertrokken_op,
+                                           iban, zoekwoord, verwacht_bedrag)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (self._slug, kamer.kamer, kamer.naam, kamer.email or None,
                  kamer.telefoonnummer or None, kamer.contract_einddatum or None,
-                 date.today().isoformat()),
+                 date.today().isoformat(), kamer.iban or None, kamer.zoekwoord or None,
+                 _bedrag_db(kamer.verwacht_bedrag)),
             )
             conn.commit()
         finally:
@@ -606,6 +608,8 @@ class DbClient:
                 email=_tekst(row["email"]), telefoonnummer=_tekst(row["telefoonnummer"]),
                 contract_einddatum=_tekst(row["contract_einddatum"]),
                 vertrokken_op=vertrokken_op, row_index=row["id"],
+                iban=_tekst(row["iban"]), zoekwoord=_tekst(row["zoekwoord"]),
+                verwacht_bedrag=_bedrag_uit(row["verwacht_bedrag"]),
             ))
         resultaat.sort(key=lambda v: v.vertrokken_op, reverse=True)
         return resultaat

@@ -131,6 +131,12 @@ class VertrokkenHuurder:
     vertrokken_op: date  # moment waarop deze huurder als 'vertrokken' is gearchiveerd
     # rijnummer in de "Vertrokken"-sheet (voor de "Oude huurders"-detailpagina)
     row_index: int = 0
+    # Betaalgegevens van vóór het vertrek: nodig om in de wisselmaand de laatste
+    # (pro-rata) huur van de vertrekkende huurder nog aan de kamer te koppelen
+    # (zie runner.run_check). Leeg bij oudere archiveringen.
+    iban: str | None = None
+    zoekwoord: str | None = None
+    verwacht_bedrag: Decimal | None = None
 
 
 @dataclass(frozen=True)
