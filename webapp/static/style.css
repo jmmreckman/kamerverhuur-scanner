@@ -998,3 +998,7 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 .grid-tabel .grid-weg {
   text-align: center;
 }
+
+/* Terug naar het pand-dashboard (het pandmenu is weg; de tegels zijn de navigatie) */
+.terug-dashboard { display: inline-block; margin-bottom: 0.6rem; color: var(--muted); text-decoration: none; font-size: 0.9rem; }
+.terug-dashboard:hover { color: inherit; text-decoration: underline; }

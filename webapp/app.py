@@ -1144,9 +1144,10 @@ def create_app(config: Config | None = None) -> Flask:
     def dashboard(pand_slug: str):
         cache = state.load(pand_slug, config.state_dir)
         sheet = SheetClient(config, g.pand)
+        kamers = sheet.get_kamers()
         kamer_statussen = [
             (kamer, bereken_aanzeg_status(kamer.contract_einddatum))
-            for kamer in sheet.get_kamers()
+            for kamer in kamers
             if kamer.naam
         ]
         kamer_statussen = [(kamer, status) for kamer, status in kamer_statussen if status]
@@ -1177,7 +1178,57 @@ def create_app(config: Config | None = None) -> Flask:
         return render_template(
             "dashboard.html", cache=cache,
             aanzeg_waarschuwingen=aanzeg_waarschuwingen, aflopende_contracten=aflopende_contracten,
+            samenvatting=_dashboard_samenvatting(pand_slug, sheet, kamers),
         )
+
+    def _dashboard_samenvatting(pand_slug: str, sheet, kamers) -> dict:
+        """Korte status per tegel op het pand-dashboard. Alleen goedkope, lokale
+        bronnen (geen Drive/bunq); één kapotte bron mag het dashboard niet breken."""
+        bewoond = [k for k in kamers if k.naam]
+        s = {"huurders": len(bewoond), "leeg": len(kamers) - len(bewoond),
+             "verwarming": "", "contracten": "", "contracten_wachtend": 0, "aanmeldingen": ""}
+        try:
+            db = _verwarming_db()
+            temps = []
+            zones = verwarming_db.lijst_zones(db, pand_slug)
+            for z in zones:
+                laatste = verwarming_db.laatste_sample(db, z["provider"], z["home_id"], z["zone_id"])
+                if laatste is not None and laatste["inside"] is not None:
+                    temps.append(laatste["inside"])
+            if not zones:
+                s["verwarming"] = "geen knoppen gekoppeld"
+            elif temps:
+                gem = sum(temps) / len(temps)
+                s["verwarming"] = f"{len(zones)} knoppen, gem. {gem:.1f}°".replace(".", ",")
+            else:
+                s["verwarming"] = f"{len(zones)} knoppen"
+        except Exception:  # noqa: BLE001
+            app.logger.exception("Dashboard: verwarmingsstatus mislukt (%s)", pand_slug)
+            s["verwarming"] = "status onbekend"
+        try:
+            bestanden = contracts.list_contracten(pand_slug, config.state_dir)
+            getekend = {contracts.origineel_bestandsnaam(b) for b in bestanden if contracts.is_getekend_contract(b)}
+            wachtend = 0
+            for b in bestanden:
+                if contracts.is_getekend_contract(b) or b in getekend:
+                    continue
+                ronde = ondertekenen.lees_ondertekenronde(pand_slug, b, config.state_dir)
+                if ronde and ronde.get("verzonden_op") and not ondertekenen.alles_getekend(ronde):
+                    wachtend += 1
+            s["contracten_wachtend"] = wachtend
+            if wachtend:
+                s["contracten"] = f"{wachtend} wacht{'' if wachtend == 1 else 'en'} op handtekening"
+            else:
+                s["contracten"] = f"{len(getekend)} getekend, niets open"
+        except Exception:  # noqa: BLE001
+            app.logger.exception("Dashboard: contractstatus mislukt (%s)", pand_slug)
+            s["contracten"] = "opstellen en tekenen"
+        try:
+            n = len(sheet.get_aanmeldingen())
+            s["aanmeldingen"] = f"{n} aanmelding{'' if n == 1 else 'en'}"
+        except Exception:  # noqa: BLE001
+            s["aanmeldingen"] = "reacties op advertenties"
+        return s
 
     @app.route("/pand/<pand_slug>/sleutels")
     @login_required

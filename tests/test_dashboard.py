@@ -62,7 +62,7 @@ def test_geen_aflopende_contracten_toont_geen_tegel(app_client):
     client, _config = app_client
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "kamers komen binnenkort leeg" in body.lower()
+    assert "0 komen binnenkort vrij" in body.lower()
 
 
 def test_kamer_die_binnen_2_maanden_afloopt_toont_tegel(app_client):
@@ -71,7 +71,7 @@ def test_kamer_die_binnen_2_maanden_afloopt_toont_tegel(app_client):
     FakeSheetClient.kamers = [_kamer(einddatum=einddatum)]
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "komt kamer 1" in body.lower()
+    assert "1 (jan) komt vrij over" in body.lower()
 
 
 def test_kamer_die_over_6_maanden_afloopt_toont_geen_tegel(app_client):
@@ -80,10 +80,10 @@ def test_kamer_die_over_6_maanden_afloopt_toont_geen_tegel(app_client):
     FakeSheetClient.kamers = [_kamer(einddatum=einddatum)]
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "kamers komen binnenkort leeg" in body.lower()
+    assert "0 komen binnenkort vrij" in body.lower()
 
 
-def test_meerdere_aflopende_contracten_krijgen_elk_een_eigen_tegel(app_client):
+def test_meerdere_aflopende_contracten_tellen_op_in_de_kamerstegel(app_client):
     client, _config = app_client
     einddatum_1 = (date.today() + timedelta(days=20)).strftime("%d-%m-%Y")
     einddatum_2 = (date.today() + timedelta(days=40)).strftime("%d-%m-%Y")
@@ -93,9 +93,7 @@ def test_meerdere_aflopende_contracten_krijgen_elk_een_eigen_tegel(app_client):
     ]
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "komt kamer 1" in body.lower()
-    assert "komt kamer 2" in body.lower()
-    assert "+ 1 meer" not in body.lower()
+    assert "2 komen binnenkort vrij" in body.lower()
 
 
 def test_opnieuw_controleren_knop_staat_niet_meer_op_dashboard(app_client):
@@ -131,7 +129,7 @@ def test_aanzegging_afhandelen_verbergt_waarschuwing_maar_niet_de_leegkomt_tegel
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
     assert "aangezegd moeten worden" in body.lower()
-    assert "komt kamer 1" in body.lower()
+    assert "1 (jan) komt vrij over" in body.lower()
 
     status = bereken_aanzeg_status(einddatum)
     client.post("/pand/mahoniestraat/dashboard/aanzegging-afhandelen", data={
@@ -143,8 +141,8 @@ def test_aanzegging_afhandelen_verbergt_waarschuwing_maar_niet_de_leegkomt_tegel
     assert "aangezegd moeten worden" not in body.lower()
     # het wegklikken van de wettelijke aanzegging betekent niet dat er al een
     # nieuwe huurder is - de "komt leeg"-tegel moet dus gewoon blijven staan
-    assert "komt kamer 1" in body.lower()
-    assert "kamers komen binnenkort leeg" not in body.lower()
+    assert "1 (jan) komt vrij over" in body.lower()
+    assert "0 komen binnenkort vrij" not in body.lower()
 
     # de markering staat ook echt in de state-map, niet alleen in de sessie
     assert state.aanzegging_is_afgehandeld("mahoniestraat", "1", status.einddatum.isoformat(), config.state_dir)
@@ -157,8 +155,7 @@ def test_huurpenningen_tegel_toont_betaalstatus(app_client):
 
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "1 / 1" in body
-    assert "huurpenningen ontvangen" in body.lower()
+    assert "1/1 ontvangen" in body
 
 
 def test_huurpenningen_tegel_linkt_naar_betalingen_en_contracten_tegel_staat_er(app_client):
@@ -173,3 +170,21 @@ def test_huurpenningen_tegel_linkt_naar_betalingen_en_contracten_tegel_staat_er(
     assert body.count(f'<a class="stat-card" href="{betalingen_link}"') == 1
     assert '<a class="stat-card" href="/pand/mahoniestraat/contracten"' in body
     assert "stat-label\">winstberekening" not in body
+
+
+def test_pandmenu_is_weg_en_tegels_tonen_status(app_client):
+    client, _config = app_client
+    body = client.get("/pand/mahoniestraat/").get_data(as_text=True)
+    assert 'class="nav-links"' not in body
+    for titel in ("Huurders", "Kamers", "Betalingen", "Verwarming", "Contracten",
+                  "Documenten", "Aanmeldingen", "Opzegging", "Sleutels"):
+        assert f'<div class="stat-value">{titel}</div>' in body
+    assert "1 huurder" in body
+    assert "nog niet gecontroleerd" in body
+    assert "geen knoppen gekoppeld" in body
+
+
+def test_subpagina_heeft_terug_naar_dashboard_link(app_client):
+    client, _config = app_client
+    body = client.get("/pand/mahoniestraat/sleutels").get_data(as_text=True)
+    assert 'class="terug-dashboard" href="/pand/mahoniestraat/"' in body
