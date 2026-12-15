@@ -26,11 +26,11 @@
 <div class="grid tegel-lijst" id="pand-grid">
   {% for pand in panden %}
   {% set tegelkleur = (pand.kleur|hexkleur) if current_user.kleurenherkenning else '' %}
-  <a class="card kamer-tile pand-sleepbaar {{ 'pand-getint' if tegelkleur }}"
+  <a class="card kamer-tile tegel-rij pand-sleepbaar {{ 'pand-getint' if tegelkleur }}"
      href="{{ url_for('dashboard', pand_slug=pand.slug) }}" draggable="true" data-slug="{{ pand.slug }}"
      {% if tegelkleur %}style="--tegel-kleur: {{ tegelkleur }}"{% endif %}>
-    <div class="stat-icon" style="margin-bottom:0.6rem">{{ icon_kamers() }}</div>
-    <h2>{{ pand.naam }}</h2>
+    <div class="tegel-tekst"><h2>{{ pand.naam }}</h2></div>
+    <div class="stat-icon">{{ icon_kamers() }}</div>
   </a>
   {% endfor %}
 </div>

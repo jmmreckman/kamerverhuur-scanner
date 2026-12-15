@@ -3,7 +3,7 @@
 {% block title %}Dashboard - {{ huidig_pand.naam }}{% endblock %}
 
 {% macro tegel(url, onderwerp, titel, status, icoon, signaal="") %}
-  <a class="card kamer-tile pand-getint onderwerp-tegel {{ ('tegel-' ~ signaal) if signaal }}" href="{{ url }}"
+  <a class="card kamer-tile pand-getint onderwerp-tegel tegel-rij {{ ('tegel-' ~ signaal) if signaal }}" href="{{ url }}"
      style="--tegel-kleur: var(--c-{{ onderwerp }})">
     <div class="tegel-tekst">
       <h2>{{ titel }}</h2>
