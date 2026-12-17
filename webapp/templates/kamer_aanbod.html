@@ -119,8 +119,11 @@
         <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <p>Sleep foto's/video's hierheen, of <label for="bestand-input" class="dropzone-link">kies bestanden</label></p>
-      <input id="bestand-input" type="file" name="bestand" multiple hidden accept="image/*,video/*">
     </div>
+    {# Buiten de dropzone: die krijgt tijdens het uploaden nieuwe inhoud, en een input die
+       daarbij uit de pagina verdwijnt stuurt geen bestanden mee. Bewust geen accept-filter:
+       met alleen image/video opent Android de beperkte fotokiezer i.p.v. Bestanden/Drive. #}
+    <input id="bestand-input" type="file" name="bestand" multiple hidden>
   </form>
 </div>
 

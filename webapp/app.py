@@ -2857,12 +2857,21 @@ def create_app(config: Config | None = None) -> Flask:
         _kamer_of_404(SheetClient(config, g.pand), kamer_naam)
         media_client = _aanbod_media()
         try:
-            aantal = 0
+            aantal, overgeslagen = 0, []
             for bestand in request.files.getlist("bestand"):
                 if bestand and bestand.filename:
-                    media_client.upload_bestand(kamer_naam, bestand.filename, bestand.mimetype, bestand.read())
+                    soort = bestand.mimetype or ""
+                    if not soort.startswith(("image/", "video/")):
+                        soort = mimetypes.guess_type(bestand.filename)[0] or ""  # bv. .heic als octet-stream
+                    if not soort.startswith(("image/", "video/")):
+                        overgeslagen.append(bestand.filename)
+                        continue
+                    media_client.upload_bestand(kamer_naam, bestand.filename, soort, bestand.read())
                     aantal += 1
-            flash(f"{aantal} bestand(en) geupload." if aantal else "Geen bestand geselecteerd.")
+            if overgeslagen:
+                flash("Overgeslagen (geen foto of video): " + ", ".join(overgeslagen))
+            if aantal or not overgeslagen:
+                flash(f"{aantal} bestand(en) geupload." if aantal else "Geen bestand geselecteerd.")
         except Exception:
             app.logger.exception("Uploaden van aanbod-foto/video voor kamer %s is mislukt.", kamer_naam)
             flash("Uploaden is helaas mislukt (probeer het opnieuw).")

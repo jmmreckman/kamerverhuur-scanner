@@ -99,3 +99,24 @@ def test_falende_documenten_upload_geeft_nette_foutmelding_geen_500(app_client):
     )
     assert resp.status_code == 200
     assert "mislukt" in resp.get_data(as_text=True).lower()
+
+
+def test_aanbod_upload_slaat_niet_foto_video_over(app_client):
+    resp = app_client.post(
+        "/pand/mahoniestraat/kamers/1/aanbod/upload",
+        data={"bestand": (BytesIO(b"%PDF"), "contract.pdf")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "geen foto of video" in resp.get_data(as_text=True)
+
+
+def test_aanbod_bestandskeuze_staat_buiten_de_dropzone(app_client):
+    """De dropzone krijgt tijdens het uploaden nieuwe inhoud; een input daarbinnen
+    verdwijnt dan uit het formulier en er komt 'Geen bestand geselecteerd'."""
+    html = app_client.get("/pand/mahoniestraat/kamers/1/aanbod").get_data(as_text=True)
+    zone = html[html.index('id="dropzone"'):]
+    zone = zone[:zone.index("</div>")]
+    assert 'id="bestand-input"' not in zone
+    assert 'id="bestand-input"' in html
