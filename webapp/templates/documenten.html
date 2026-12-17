@@ -76,13 +76,34 @@
 
   dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dropzone-actief'); });
   dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dropzone-actief'));
+  // Bestanden uit Google Drive (e.d.) eerst volledig inlezen; anders meldt Chrome op
+  // Android ERR_UPLOAD_FILE_CHANGED (zie kamer_aanbod.html).
+  async function leesIn(f) {
+    for (let poging = 0; poging < 4; poging++) {
+      try { return new File([await f.arrayBuffer()], f.name, {type: f.type || 'application/octet-stream'}); }
+      catch (e) { await new Promise(r => setTimeout(r, 1500)); }
+    }
+    throw new Error(f.name);
+  }
+  async function verstuur(bestanden) {
+    if (!bestanden.length) return;
+    try {
+      const dt = new DataTransfer();
+      for (const f of bestanden) dt.items.add(await leesIn(f));
+      bestandInput.files = dt.files;
+    } catch (e) {
+      alert('Kon "' + e.message + '" niet ophalen. Download het eerst naar je telefoon en kies het dan opnieuw.');
+      bestandInput.value = '';
+      return;
+    }
+    uploadForm.submit();
+  }
   dropzone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropzone.classList.remove('dropzone-actief');
-    bestandInput.files = e.dataTransfer.files;
-    uploadForm.submit();
+    verstuur(Array.from(e.dataTransfer.files));
   });
-  bestandInput.addEventListener('change', () => uploadForm.submit());
+  bestandInput.addEventListener('change', () => verstuur(Array.from(bestandInput.files)));
 </script>
 {% endif %}
 {% endblock %}

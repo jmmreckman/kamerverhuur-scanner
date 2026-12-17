@@ -159,10 +159,39 @@
   const uploadForm = document.getElementById('upload-form');
 
   let bezig = false;
-  function startUpload() {
-    if (bezig) return;
+
+  // Bestanden uit Google Drive (e.d.) worden op Android pas tijdens het versturen
+  // opgehaald; Chrome ziet ze dan als "gewijzigd" (ERR_UPLOAD_FILE_CHANGED). Daarom
+  // lezen we elk bestand eerst volledig in en versturen we die kopie.
+  async function leesIn(f) {
+    for (let poging = 0; poging < 4; poging++) {
+      try {
+        const data = await f.arrayBuffer();
+        return new File([data], f.name, {type: f.type || 'application/octet-stream'});
+      } catch (e) {
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
+    throw new Error(f.name);
+  }
+
+  async function startUpload(bestanden) {
+    if (bezig || !bestanden || !bestanden.length) return;
     bezig = true;
     dropzone.classList.add('dropzone-bezig');
+    dropzone.innerHTML = '<span class="knop-spinner"></span> Bestanden ophalen… even geduld aub';
+    try {
+      const dt = new DataTransfer();
+      for (const f of bestanden) dt.items.add(await leesIn(f));
+      bestandInput.files = dt.files;
+    } catch (e) {
+      bezig = false;
+      dropzone.classList.remove('dropzone-bezig');
+      dropzone.innerHTML = '<p>Kon "' + e.message + '" niet ophalen. Download het eerst naar je telefoon '
+        + '(in Drive: Downloaden) en kies het dan opnieuw. <label for="bestand-input" class="dropzone-link">Opnieuw kiezen</label></p>';
+      bestandInput.value = '';
+      return;
+    }
     dropzone.innerHTML = '<span class="knop-spinner"></span> Bezig met uploaden… even geduld aub';
     uploadForm.submit();
   }
@@ -170,11 +199,9 @@
   dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dropzone-actief'));
   dropzone.addEventListener('drop', (e) => {
     e.preventDefault();
-    if (bezig) return;
     dropzone.classList.remove('dropzone-actief');
-    bestandInput.files = e.dataTransfer.files;
-    startUpload();
+    startUpload(Array.from(e.dataTransfer.files));
   });
-  bestandInput.addEventListener('change', startUpload);
+  bestandInput.addEventListener('change', () => startUpload(Array.from(bestandInput.files)));
 </script>
 {% endblock %}
