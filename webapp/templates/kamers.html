@@ -13,6 +13,9 @@
      href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">
     <div class="tegel-tekst">
       <h2>{{ k.kamer }}</h2>
+      {% if k.aanbod_verhuurd %}{# op de aanbodpagina als VERHUURD: niet te huur #}
+      {% elif k.aanbod_optie %}<span class="pil" style="background:var(--warn-soft);color:var(--warn);margin:0.35rem 0 0.15rem">Onder optie</span>
+      {% elif k.beschikbaar %}<span class="pil" style="background:var(--primary-soft);color:var(--primary);margin:0.35rem 0 0.15rem">Te huur</span>{% endif %}
       {% if k.naam %}
         <p class="tegel-status">{{ k.naam }}</p>
         <p class="tegel-status">{{ k.verwacht_bedrag|eur }} / maand</p>
