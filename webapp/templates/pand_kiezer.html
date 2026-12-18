@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon_kamers %}
+{% from "_icons.html" import icon_kamers, icon_baksteen %}
 {% block title %}Kies een woning{% endblock %}
 {% block content %}
 {% if panden %}
@@ -22,6 +22,12 @@
   /* Alleen een subtiele hint + feedback tijdens het slepen - verder blijft het
      uiterlijk van de tegels ongewijzigd. */
   .pand-sleepbaar { cursor: grab; }
+  /* Pandtegel: gekleurd huisje links, naam (en meldingen) ernaast, geen streep. */
+  #pand-grid .kamer-tile.pand-getint { border-left: 1px solid var(--border); }
+  #pand-grid .tegel-rij { grid-template-columns: 60px 1fr; }
+  #pand-grid .stat-icon { grid-column: 1; grid-row: 1; }
+  #pand-grid .tegel-tekst { grid-column: 2; grid-row: 1; text-align: left; }
+  #pand-grid .tegel-warn.onderwerp-tegel::after { left: auto; right: 1rem; top: 1rem; }
   .pand-sleepbaar.pand-sleept { opacity: 0.5; cursor: grabbing; }
 </style>
 <script>
@@ -73,9 +79,18 @@
   })();
 </script>
 
-{% else %}
+{% elif not current_user.beperkt %}
 <div class="card">
   <p>Je hebt nog geen toegang tot een pand. Vraag de beheerder om je toegang te geven.</p>
+</div>
+{% endif %}
+
+{% if current_user.beperkt %}
+<div class="grid tegel-lijst">
+  <a class="card kamer-tile tegel-rij" href="https://kansen.steenhub.nl" target="_blank" rel="noopener">
+    <div class="tegel-tekst"><h2>Kansen</h2><p class="tegel-status">woningen en rekentool</p></div>
+    <div class="stat-icon">{{ icon_baksteen() }}</div>
+  </a>
 </div>
 {% endif %}
 {% endblock %}

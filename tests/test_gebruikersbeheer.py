@@ -175,7 +175,7 @@ def test_testaccount_ziet_waarschuwingsbanner(client):
     c, users_file = client
     _maak_testaccount(users_file)
     _login(c, "kijker")
-    resp = c.get("/beheer/gebruikers")
+    resp = c.get("/")
     assert "testaccount" in resp.get_data(as_text=True).lower()
 
 

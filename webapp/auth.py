@@ -26,6 +26,7 @@ class User(UserMixin):
         self, username: str, alle_panden: bool = False, panden: list[str] | None = None,
         email: str | None = None, mail_voorkeuren: dict | None = None,
         test_account: bool = False, kleurenherkenning: bool = False,
+        volledige_toegang: bool = True,
     ):
         self.id = username
         self.alle_panden = alle_panden
@@ -36,16 +37,23 @@ class User(UserMixin):
         # Persoonlijke voorkeur: kleurt de site-accent mee in de herkenningskleur
         # van het pand waar je in zit (zie webapp/templates/base.html).
         self.kleurenherkenning = kleurenherkenning
+        # Uit = beperkte toegang: alleen de basis (kamers, huurders, winst) van de
+        # expliciet gekozen panden, Todo en Kansen. Een testaccount is altijd beperkt.
+        self.volledige_toegang = volledige_toegang
+
+    @property
+    def beperkt(self) -> bool:
+        return self.test_account or not self.volledige_toegang
 
     def heeft_toegang(self, pand_slug: str) -> bool:
+        # Beperkt: alleen de expliciet aangevinkte panden ("alle panden" telt dan niet).
+        if self.beperkt:
+            return pand_slug in self.panden
         return self.alle_panden or pand_slug in self.panden
 
     def mag_gebruikers_beheren(self) -> bool:
-        # Een testaccount mag rondkijken in het gebruikersbeheer, maar de echte
-        # wijzig-acties (aanmaken/bewerken/verwijderen) worden geblokkeerd door
-        # de testaccount-check in webapp/app.py - niet hier, zodat de pagina's
-        # gewoon zichtbaar blijven.
-        return self.alle_panden
+        # Beperkte gebruikers (en dus testaccounts) zien het beheer niet.
+        return self.alle_panden and not self.beperkt
 
     def is_test_account(self) -> bool:
         return self.test_account
@@ -64,7 +72,7 @@ def save_users(path: str, users: dict) -> None:
 
 def zet_gebruiker(
     users: dict, username: str, wachtwoord: str | None, alle_panden: bool, panden: list[str],
-    test_account: bool = False, kleurenherkenning: bool = False,
+    test_account: bool = False, kleurenherkenning: bool = False, volledige_toegang: bool = True,
 ) -> dict:
     """Voegt een gebruiker toe of werkt 'm bij. Zonder wachtwoord blijft het
     bestaande wachtwoord staan (voor het bewerken van alleen de toegang).
@@ -81,6 +89,7 @@ def zet_gebruiker(
     gebruiker["panden"] = panden
     gebruiker["test_account"] = test_account
     gebruiker["kleurenherkenning"] = kleurenherkenning
+    gebruiker["volledige_toegang"] = volledige_toegang
     users[username] = gebruiker
     return users
 
@@ -104,6 +113,7 @@ def user_uit_gegevens(username: str, gebruiker: dict) -> User:
         username, gebruiker.get("alle_panden", False), gebruiker.get("panden", []),
         gebruiker.get("email"), gebruiker.get("mail_voorkeuren"),
         gebruiker.get("test_account", False), gebruiker.get("kleurenherkenning", False),
+        gebruiker.get("volledige_toegang", True),
     )
 
 

@@ -239,7 +239,11 @@ def create_app(config: Config | None = None) -> Flask:
     # onomkeerbare of naar-buiten-tredende actie is): uitloggen en de eigen
     # mailvoorkeuren instellen (zodat een testaccount met een e-mailadres gewoon
     # meldingen kan aanzetten). Al het overige POST'en wordt geblokkeerd.
-    _TESTACCOUNT_TOEGESTANE_ACTIES = {"logout", "mail_voorkeuren_overzicht"}
+    _TESTACCOUNT_TOEGESTANE_ACTIES = {
+        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan",
+        # Todo is per gebruiker, dus een testaccount mag die gewoon gebruiken.
+        "todo_nieuw", "todo_klaar", "todo_wijzig", "todo_verwijder", "todo_verplaats", "todo_afgerond_leegmaken",
+    }
 
     @app.before_request
     def _blokkeer_echte_acties_voor_testaccount():
@@ -274,10 +278,33 @@ def create_app(config: Config | None = None) -> Flask:
         testaccounts - voor gewone gebruikers gebeurt hier niets."""
         if request.method != "GET" or request.endpoint in (None, "static"):
             return None
-        if not current_user.is_authenticated or not current_user.is_test_account():
+        # Ook beperkte accounts (vinkje "Volledige toegang" uit) worden gelogd; alleen
+        # de hoofdgebruiker kan het logboek lezen (zie test_account_logboek()).
+        if not current_user.is_authenticated or not current_user.beperkt:
             return None
         state.log_testaccount_activiteit(current_user.id, request.remote_addr, request.path, config.state_dir)
         return None
+
+    # Beperkte toegang (vinkje "Volledige toegang" uit, of een testaccount): alleen
+    # de basis. Alles wat hier niet staat stuurt terug naar de startpagina; openbare
+    # pagina's (zonder login, bv. het aanbod) blijven gewoon bereikbaar.
+    _BEPERKT_TOEGESTAAN = {
+        "start", "dashboard", "kamers_overzicht", "huurders", "winstberekening",
+        "todo", "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan",
+    } | {e for e in _TESTACCOUNT_TOEGESTANE_ACTIES if e.startswith("todo_")}
+
+    @app.before_request
+    def _beperkte_toegang():
+        if not current_user.is_authenticated or not current_user.beperkt:
+            return None
+        ep = request.endpoint
+        if ep in (None, "static") or ep in _BEPERKT_TOEGESTAAN:
+            return None
+        view = app.view_functions.get(ep)
+        if view is not None and not hasattr(view, "__wrapped__"):
+            return None  # openbare pagina (geen @login_required)
+        flash("Deze pagina is niet beschikbaar voor jouw account.")
+        return redirect(url_for("start"))
 
     # Endpoints met alléén pand_slug als dynamisch urldeel worden 1-op-1
     # hergebruikt bij het wisselen van pand (zie _pand_wissel_url()). Voor
@@ -455,11 +482,13 @@ def create_app(config: Config | None = None) -> Flask:
     @login_required
     def start():
         eigen_panden = [p for p in _properties() if current_user.heeft_toegang(p.slug)]
-        if len(eigen_panden) == 1:
+        if len(eigen_panden) == 1 and not current_user.beperkt:
             return redirect(url_for("dashboard", pand_slug=eigen_panden[0].slug))
         volgorde = state.laad_pand_volgorde(current_user.id, config.state_dir)
         eigen_panden = state.sorteer_op_volgorde(eigen_panden, volgorde)
-        return render_template("pand_kiezer.html", panden=eigen_panden, signalen=_pand_signalen(eigen_panden))
+        # Beperkte toegang: geen meldingen, wel een tegel naar Kansen.
+        signalen = {} if current_user.beperkt else _pand_signalen(eigen_panden)
+        return render_template("pand_kiezer.html", panden=eigen_panden, signalen=signalen)
 
     # --- Signalen op de tegels (oranje stip + korte tekst) ---
     # Wat aandacht vraagt staat op de passende tegel van het pand-dashboard
@@ -534,14 +563,21 @@ def create_app(config: Config | None = None) -> Flask:
     # "pand" (een blok per pand); in beide is slepen = verplaatsen in de lijst.
 
     def _mag_taak_pand(slug: str) -> bool:
-        return current_user.heeft_toegang(slug) if slug else _volledige_toegang()
+        # Leeg = algemeen (pandoverstijgend): mag iedereen, de lijst is toch per gebruiker.
+        return current_user.heeft_toegang(slug) if slug else True
+
+    def _is_mijn_taak(t: dict) -> bool:
+        """Todo's zijn per gebruiker. Oude taken zonder eigenaar (van vóór die
+        scheiding) horen bij de beheerder met volledige toegang."""
+        eigenaar = t.get("eigenaar")
+        return eigenaar == current_user.id if eigenaar else _volledige_toegang()
 
     def _todo_taak_of_404(taak_id: str) -> dict:
         taak = aandacht.haal_taak(config.state_dir, taak_id)
         if taak is None:
             abort(404)
-        if not _mag_taak_pand(taak.get("pand_slug") or ""):
-            abort(403)
+        if not _is_mijn_taak(taak):
+            abort(404)
         return taak
 
     def _todo_pand(waarde) -> str:
@@ -560,19 +596,18 @@ def create_app(config: Config | None = None) -> Flask:
         panden = _toegankelijke_panden()
         slugs = {p.slug for p in panden}
         zichtbaar = [t for t in aandacht.laad(config.state_dir)["taken"]
-                     if (t.get("pand_slug") in slugs) or (not t.get("pand_slug") and _volledige_toegang())]
+                     if _is_mijn_taak(t) and (not t.get("pand_slug") or t.get("pand_slug") in slugs)]
         open_taken = [t for t in zichtbaar if aandacht.is_open(t)]
         afgerond = sorted((t for t in zichtbaar if not aandacht.is_open(t)),
                           key=lambda t: t["klaar_op"], reverse=True)
         groepen = [{"slug": p.slug, "pand": p, "taken": [t for t in open_taken if t.get("pand_slug") == p.slug]}
                    for p in panden]
-        if _volledige_toegang():
-            groepen.append({"slug": "", "pand": None, "taken": [t for t in open_taken if not t.get("pand_slug")]})
+        groepen.append({"slug": "", "pand": None, "taken": [t for t in open_taken if not t.get("pand_slug")]})
         blokken = [{"wanneer": w, "titel": w.capitalize(),
                     "taken": [t for t in open_taken if aandacht.wanneer_van(t) == w]} for w in aandacht.WANNEER]
         antwoord = make_response(render_template(
             "todo.html", weergave=weergave, panden=panden, taken=open_taken, groepen=groepen, blokken=blokken,
-            afgerond=afgerond, algemeen_mag=_volledige_toegang(),
+            afgerond=afgerond, algemeen_mag=True,
         ))
         if gekozen == weergave:
             antwoord.set_cookie("todo_weergave", weergave, max_age=365 * 86400, samesite="Lax")
@@ -583,7 +618,7 @@ def create_app(config: Config | None = None) -> Flask:
     def todo_nieuw():
         slug = _todo_pand(request.form.get("pand_slug"))
         if not aandacht.voeg_taak_toe(config.state_dir, request.form.get("tekst", ""), slug,
-                                      request.form.get("wanneer") or "vandaag"):
+                                      request.form.get("wanneer") or "vandaag", eigenaar=current_user.id):
             flash("Vul een omschrijving van de taak in.")
         return redirect(url_for("todo"))
 
@@ -626,7 +661,7 @@ def create_app(config: Config | None = None) -> Flask:
     def todo_afgerond_leegmaken():
         """Wist alle afgevinkte taken die deze gebruiker ziet definitief."""
         ids = {t["id"] for t in aandacht.laad(config.state_dir)["taken"]
-               if not aandacht.is_open(t) and _mag_taak_pand(t.get("pand_slug") or "")}
+               if not aandacht.is_open(t) and _is_mijn_taak(t)}
         n = aandacht.wis_afgerond(config.state_dir, ids)
         flash(f"{n} afgeronde ta{'ak' if n == 1 else 'ken'} definitief verwijderd.")
         return redirect(url_for("todo"))
@@ -825,7 +860,8 @@ def create_app(config: Config | None = None) -> Flask:
                 alle_panden, panden = _panden_uit_form(request.form)
                 test_account = request.form.get("test_account") == "on"
                 kleurenherkenning = request.form.get("kleurenherkenning") == "on"
-                zet_gebruiker(users, username, wachtwoord, alle_panden, panden, test_account, kleurenherkenning)
+                volledig = request.form.get("volledige_toegang") == "on"
+                zet_gebruiker(users, username, wachtwoord, alle_panden, panden, test_account, kleurenherkenning, volledig)
                 save_users(config.users_file, users)
                 flash(f"Gebruiker '{username}' aangemaakt.")
                 return redirect(url_for("gebruikers_overzicht"))
@@ -844,12 +880,16 @@ def create_app(config: Config | None = None) -> Flask:
             alle_panden, panden = _panden_uit_form(request.form)
             test_account = request.form.get("test_account") == "on"
             kleurenherkenning = request.form.get("kleurenherkenning") == "on"
+            volledig = request.form.get("volledige_toegang") == "on"
             if wachtwoord and len(wachtwoord) < 8:
                 flash("Gebruik een wachtwoord van minimaal 8 tekens.")
             elif username == current_user.id and not alle_panden:
                 flash("Je kunt jezelf niet de toegang tot alle panden ontnemen.")
+            elif username == current_user.id and (not volledig or test_account):
+                flash("Je kunt jezelf niet beperken of tot testaccount maken.")
             else:
-                zet_gebruiker(users, username, wachtwoord or None, alle_panden, panden, test_account, kleurenherkenning)
+                zet_gebruiker(users, username, wachtwoord or None, alle_panden, panden, test_account, kleurenherkenning,
+                              volledig)
                 save_users(config.users_file, users)
                 flash(f"Gebruiker '{username}' bijgewerkt.")
                 return redirect(url_for("gebruikers_overzicht"))

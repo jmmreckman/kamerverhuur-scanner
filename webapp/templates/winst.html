@@ -61,12 +61,14 @@
       <td>{{ last.omschrijving }}</td>
       <td>{{ last.bedrag|eur }}</td>
       <td>
+        {% if not current_user.beperkt %}
         <form method="post" action="{{ url_for('winst_last_negeren', pand_slug=huidig_pand.slug) }}"
               onsubmit="return confirm('Deze betaling definitief negeren? \'{{ last.omschrijving }}\' telt dan nooit meer mee als vaste last, tot je 'm terugzet via Negeerlijst beheren.');">
           <input type="hidden" name="sleutel" value="{{ last.sleutel }}">
           <input type="hidden" name="omschrijving" value="{{ last.omschrijving }}">
           <button class="btn-link-danger" type="submit" title="Deze betaling negeren">&times;</button>
         </form>
+        {% endif %}
       </td>
     </tr>
     {% endfor %}
@@ -86,17 +88,21 @@
      die in bij <a href="{{ url_for('pand_bewerken', slug=huidig_pand.slug) }}">Panden beheren</a> als je die wilt
      meetellen{% endif %}.</p>
   {% endif %}
+  {% if not current_user.beperkt %}
   <p style="margin-top:1rem">
     <a href="{{ url_for('winst_negeerlijst', pand_slug=huidig_pand.slug) }}">Negeerlijst beheren</a>
   </p>
+  {% endif %}
 </div>
 
 <div class="card">
   <h2>Winst over tijd</h2>
   {{ winst_grafiek(geschiedenis) }}
+  {% if not current_user.beperkt %}
   <p style="margin-top:.6rem">
     <a class="btn btn-secondary btn-xs" href="{{ url_for('winst_meetpunten', pand_slug=huidig_pand.slug) }}">Meetpunten aanpassen</a>
     <span class="muted">- foute metingen (bv. een uitschieter) aanpassen of uit de grafiek halen</span>
   </p>
+  {% endif %}
 </div>
 {% endblock %}

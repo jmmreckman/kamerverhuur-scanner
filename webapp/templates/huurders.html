@@ -6,32 +6,36 @@
   <h1>Huurders</h1>
   <p class="muted">Wijzigingen worden direct in de database opgeslagen</p>
 </div>
+{% if not current_user.beperkt %}
 <div class="pand-acties">
   <a href="{{ url_for('huishouden_mailen', pand_slug=huidig_pand.slug) }}">{{ icon_inbox() }} Mail huishouden</a>
   <a href="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}">{{ icon_instellingen() }} Bewerken</a>
   <a href="{{ url_for('oude_huurders', pand_slug=huidig_pand.slug) }}">{{ icon_clock() }} Vertrokken</a>
 </div>
+{% endif %}
 
 <div class="grid tegel-lijst info-tegels onderwerp-kleuren">
   {% for k in kamers %}
   {% set detail = url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) %}
   <div class="card kamer-tile pand-getint onderwerp-tegel info-tegel" style="--tegel-kleur: var(--c-huurders)">
-    <a class="tegel-rij" href="{{ detail }}">
+    <{{ 'div' if current_user.beperkt else 'a' }} class="tegel-rij"{% if not current_user.beperkt %} href="{{ detail }}"{% endif %}>
       <div class="tegel-tekst">
         <h2>{{ k.naam or "Leegstaand" }}</h2>
         <p class="tegel-status">{{ k.kamer }}</p>
       </div>
       <div class="stat-icon">{{ icon_huurders() }}</div>
-    </a>
+    </{{ 'div' if current_user.beperkt else 'a' }}>
     <dl class="tegel-feiten">
       <div><dt>Mail</dt><dd>{% if k.email %}<a href="mailto:{{ k.email }}">{{ k.email }}</a>{% else %}-{% endif %}</dd></div>
       <div><dt>Telefoon</dt><dd>{% if k.telefoonnummer %}<a href="tel:{{ k.telefoonnummer }}">{{ k.telefoonnummer }}</a>{% else %}-{% endif %}</dd></div>
       <div><dt>Totale huur</dt><dd>{{ k.verwacht_bedrag|eur }}</dd></div>
       <div><dt>Contract tot</dt><dd>{{ k.contract_einddatum or "-" }}</dd></div>
     </dl>
+    {% if not current_user.beperkt %}
     <div class="tegel-knoppen">
       <a href="{{ url_for('huurder_bewerken', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">Bewerken</a>
     </div>
+    {% endif %}
   </div>
   {% endfor %}
 </div>

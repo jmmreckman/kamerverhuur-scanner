@@ -3,7 +3,10 @@
 Opslag in `<state_dir>/aandacht.json` (gedeeld door alle beheerders; de
 bestandsnaam is historisch):
 
-    {"taken": [{"id": ..., "tekst": ..., "pand_slug": ..., "op": ..., "klaar_op": ...}]}
+    {"taken": [{"id": ..., "tekst": ..., "pand_slug": ..., "eigenaar": <gebruikersnaam>,
+                "wanneer": ..., "op": ..., "klaar_op": ...}]}
+
+De lijst is per gebruiker (`eigenaar`); de filtering gebeurt in webapp/app.py.
 
 Een oud veld "verborgen" (weggeklikte meldingen van de vroegere pagina "Wat
 vraagt aandacht") wordt genegeerd.
@@ -48,7 +51,8 @@ def _nu() -> str:
     return nu_amsterdam().isoformat(timespec="minutes")
 
 
-def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "", wanneer: str = "vandaag") -> str | None:
+def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "", wanneer: str = "vandaag",
+                  eigenaar: str = "") -> str | None:
     tekst = (tekst or "").strip()
     if not tekst:
         return None
@@ -56,7 +60,8 @@ def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "", wanneer: str 
     with _LOCK:
         data = laad(state_dir)
         data["taken"].insert(0, {"id": taak_id, "tekst": tekst[:500], "pand_slug": pand_slug or "",
-                                 "wanneer": wanneer if wanneer in WANNEER else WANNEER[0], "op": _nu()})
+                                 "wanneer": wanneer if wanneer in WANNEER else WANNEER[0],
+                                 "eigenaar": eigenaar, "op": _nu()})
         _bewaar(state_dir, data)
     return taak_id
 

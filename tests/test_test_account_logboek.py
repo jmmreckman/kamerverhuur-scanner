@@ -34,7 +34,7 @@ def opzet(tmp_path, monkeypatch):
     users_file.write_text(json.dumps({
         "jmmreckman": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
         "bram": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": []},
-        "kijker": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": [],
+        "kijker": {"wachtwoord_hash": generate_password_hash("geheim123"), "alle_panden": True, "panden": ["mahoniestraat"],
                    "test_account": True},
     }))
     state_dir = tmp_path / "state"
@@ -78,13 +78,13 @@ def test_activiteit_van_gewone_gebruiker_wordt_niet_gelogd(opzet):
 def test_alleen_hoofdgebruiker_ziet_de_knop(opzet):
     client, _config = opzet
     _login(client, "jmmreckman")
-    assert "Logboek test accounts" in client.get("/winst-overzicht").get_data(as_text=True)
+    assert "Logboek gebruikers" in client.get("/winst-overzicht").get_data(as_text=True)
 
 
 def test_gewone_gebruiker_ziet_de_knop_niet(opzet):
     client, _config = opzet
     _login(client, "bram")
-    assert "Logboek test accounts" not in client.get("/winst-overzicht").get_data(as_text=True)
+    assert "Logboek gebruikers" not in client.get("/winst-overzicht").get_data(as_text=True)
 
 
 def test_logboekpagina_is_verboden_voor_niet_hoofdgebruiker(opzet):

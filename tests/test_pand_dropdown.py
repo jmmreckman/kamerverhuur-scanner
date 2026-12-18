@@ -1,7 +1,6 @@
-"""Tests voor de pand-dropdown in de navbar: alle panden moeten zichtbaar
-zijn voor iedereen (ook gebruikers met beperkte toegang), zodat het niet
-lijkt alsof er maar één pand bestaat - maar een pand kiezen waar je geen
-toegang tot hebt geeft nog steeds de "Geen toegang"-pagina."""
+"""Tests voor de pand-dropdown in de navbar: alleen de panden waar je toegang toe
+hebt staan erin; een pand kiezen waar je geen toegang tot hebt (via een oude link)
+geeft nog steeds de "Geen toegang"-pagina."""
 import json
 from decimal import Decimal
 
@@ -52,12 +51,12 @@ def _login(client, username, password="geheim123"):
     return client.post("/login", data={"username": username, "password": password})
 
 
-def test_gebruiker_met_beperkte_toegang_ziet_alle_panden_in_dropdown(client):
+def test_gebruiker_ziet_alleen_eigen_panden_in_dropdown(client):
     _login(client, "bram")
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
     assert "Mahoniestraat 15" in body
-    assert "Burgemeester Baumannlaan 70b" in body  # ook zichtbaar, ook al heeft bram hier geen toegang toe
+    assert "Burgemeester Baumannlaan 70b" not in body  # geen toegang = ook niet in de pandkeuze
 
 
 def test_kiezen_van_pand_zonder_toegang_geeft_geen_toegang_pagina(client):

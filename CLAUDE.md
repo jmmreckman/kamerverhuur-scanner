@@ -231,6 +231,13 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   bovenaan, afgevinkt = `klaar_op`, max 50 afgerond bewaard). Weergave Prioriteit (blokken Vandaag/Binnenkort/Ooit, veld `wanneer`) of Per pand (cookie
   `todo_weergave`); knop Leegmaken wist afgerond definitief; pandkleur als streepje, pandoverstijgend grijs. Ingedrukt houden = slepen
   (`/todo/<id>/verplaats` met voor/na/pand_slug). Functies in `kamerverhuur_scanner/aandacht.py`.
+- **Beperkte toegang** (dec 2026): per gebruiker vinkje "Volledige toegang" (`users.json` -> `volledige_toegang`,
+  default aan); een testaccount is altijd beperkt (`User.beperkt`). Beperkt = alleen expliciet aangevinkte panden
+  (alle_panden telt niet), per pand Kamers/Huurders/Winstberekening (zonder bewerkknoppen), eigen Todo en een
+  Kansen-tegel; overige ingelogde endpoints sturen terug naar de start (`_beperkte_toegang`, allowlist
+  `_BEPERKT_TOEGESTAAN`; openbare pagina's zonder `@login_required` blijven bereikbaar). Mails ongewijzigd.
+  Paginaweergaven van beperkte accounts komen in het logboek (alleen leesbaar voor HOOFDGEBRUIKER).
+  Todo's zijn per gebruiker (`eigenaar`; oude taken zonder eigenaar = van de beheerder met volledige toegang).
 - **Signalen op tegels** (dec 2026; vervangt de vroegere pagina "Wat vraagt aandacht"): `_pand_signalen()` in
   app.py verzamelt per pand wat aandacht vraagt (achterstand, bankkoppeling, aanzeggen, lege kamer, contract
   loopt af, verwarming hoog/vochtig) uit lokale data. Pand-dashboard: oranje stip + korte tekst op de passende

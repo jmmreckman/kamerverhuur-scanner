@@ -50,10 +50,10 @@
     </label>
     <div class="nav-menu">
       <div class="nav-right">
-        {% if alle_panden|length > 1 %}
+        {% if eigen_panden|length > 1 %}
         <select onchange="if (this.value) window.location.href = this.value">
           <option value="">Wissel van pand...</option>
-          {% for pand in alle_panden %}
+          {% for pand in eigen_panden %}
           <option value="{{ pand_wissel_url(pand.slug) }}" {{ 'selected' if huidig_pand and pand.slug == huidig_pand.slug }}>{{ pand.naam }}</option>
           {% endfor %}
         </select>
@@ -65,9 +65,11 @@
         <a class="nav-link {{ 'actief' if ep.startswith('kamernet') }}" href="{{ url_for('kamernet_overzicht') }}">{{ icon_inbox() }} Kamernet</a>
         {% endif %}
         <a class="nav-link" href="https://kansen.steenhub.nl" target="_blank" rel="noopener">{{ icon_baksteen() }} Kansen</a>
+        {% if not current_user.beperkt %}
         <a class="nav-link {{ 'actief' if ep == 'winst_overzicht' or ep.startswith('huur_overzicht') }}" href="{{ url_for('winst_overzicht') }}">{{ icon_betalingen() }} Huuroverzicht</a>
         <a class="nav-link {{ 'actief' if ep.startswith('tekenportaal') or ep.startswith('document_tekenen') }}" href="{{ url_for('tekenportaal_overzicht') }}">{{ icon_contracten() }} Documenten tekenen</a>
         <a class="nav-link" href="{{ url_for('aanbod_overzicht') }}" target="aanbod-voorbeeld" rel="noopener">{{ icon_megafoon() }} Advertenties</a>
+        {% endif %}
         <details class="nav-user">
           <summary class="nav-user-knop" aria-label="Account" title="{{ current_user.id }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>

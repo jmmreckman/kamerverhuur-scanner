@@ -9,8 +9,8 @@
 <div class="grid tegel-lijst onderwerp-kleuren">
   {% for k in kamers %}
   {% set cache_regel = (cache["resultaten"]|selectattr("kamer", "equalto", k.kamer)|first) if cache else none %}
-  <a class="card kamer-tile pand-getint onderwerp-tegel tegel-rij" style="--tegel-kleur: var(--c-kamers)"
-     href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">
+  <{{ 'div' if current_user.beperkt else 'a' }} class="card kamer-tile pand-getint onderwerp-tegel tegel-rij" style="--tegel-kleur: var(--c-kamers)"
+     {% if not current_user.beperkt %}href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}"{% endif %}>
     <div class="tegel-tekst">
       <h2>{{ k.kamer }}</h2>
       {% if k.aanbod_verhuurd %}{# op de aanbodpagina als VERHUURD: niet te huur #}
@@ -29,7 +29,7 @@
       {% endif %}
     </div>
     <div class="stat-icon">{{ icon_kamers() }}</div>
-  </a>
+  </{{ 'div' if current_user.beperkt else 'a' }}>
   {% endfor %}
 </div>
 {% endblock %}

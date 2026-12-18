@@ -39,14 +39,22 @@
     </fieldset>
 
     <label style="margin-top:1rem">
+      <input type="checkbox" name="volledige_toegang" style="width:auto; display:inline-block"
+             {{ 'checked' if not gebruiker or gebruiker.get('volledige_toegang', True) }}>
+      Volledige toegang
+    </label>
+    <p class="muted" style="margin-top:0.25rem">Uit = beperkte toegang: na inloggen alleen de pandkiezer met de hierboven
+       aangevinkte panden (niet "alle panden"), en per pand alleen Kamers, Huurders en de winstberekening, plus Todo
+       (eigen lijst) en een tegel naar Kansen. Geen meldingen, betalingen, contracten of beheer. Mailmeldingen blijven
+       gewoon komen volgens de pand-toegang en de mailvoorkeuren.</p>
+
+    <label style="margin-top:1rem">
       <input type="checkbox" name="test_account" style="width:auto; display:inline-block"
              {{ 'checked' if gebruiker and gebruiker.test_account }}>
       Testaccount
     </label>
-    <p class="muted" style="margin-top:0.25rem">Een testaccount ziet en doorloopt alles waar je 'm toegang toe geeft
-       (en krijgt mailmeldingen als 'die zelf een e-mailadres invult bij Mailvoorkeuren), maar op de laatste "echte"
-       stap - een mail versturen, iets opslaan/wijzigen/verwijderen, een gebruiker of pand beheren - verschijnt een
-       waarschuwing en wordt de actie niet uitgevoerd. Handig om iemand veilig te laten rondkijken.</p>
+    <p class="muted" style="margin-top:0.25rem">Een testaccount heeft altijd beperkte toegang (zie hierboven) en kan
+       niets opslaan of versturen, behalve zijn eigen todo's.</p>
 
     <label style="margin-top:1rem">
       <input type="checkbox" name="kleurenherkenning" style="width:auto; display:inline-block"
