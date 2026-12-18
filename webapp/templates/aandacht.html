@@ -5,38 +5,22 @@
 {% set pand_per_slug = {} %}{% for p in panden %}{% set _ = pand_per_slug.update({p.slug: p}) %}{% endfor %}
 <div class="page-header">
   <h1>Wat vraagt aandacht</h1>
-  <p class="muted">Eigen taken en automatische meldingen. Klik een melding weg als je er al mee bezig bent of
+  <p class="muted">Je todo's en automatische meldingen. Klik een melding weg als je er al mee bezig bent of
     hem niet meer wilt zien; verandert de situatie (bv. de kamer komt later opnieuw leeg), dan verschijnt hij vanzelf weer.</p>
 </div>
 
 <div class="card" style="margin-bottom:1.2rem">
-  <h2 style="margin-top:0">Eigen taken</h2>
+  <h2 style="margin-top:0;display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap">Todo
+    <a class="btn btn-secondary btn-xs" href="{{ url_for('todo') }}">Naar de todo-lijst &rarr;</a></h2>
   {% if taken %}
   <ul class="aandacht-lijst">
     {% for t in taken %}
-    <li>
-      <form method="post" action="{{ url_for('aandacht_taak_klaar', taak_id=t.id) }}" style="display:inline">
-        <button class="btn btn-secondary btn-xs" type="submit" title="Taak afvinken (verdwijnt)">&check; Klaar</button>
-      </form>
-      {{ am.pand_merk(pand_per_slug.get(t.pand_slug)) }}
-      <span>{{ t.tekst }}</span>
-      <span class="muted" style="font-size:.8rem">{{ t.op[:10] }}</span>
-    </li>
+    <li>{{ am.pand_merk(pand_per_slug.get(t.pand_slug)) }} <a href="{{ url_for('todo') }}">{{ t.tekst }}</a></li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="muted">Nog geen eigen taken.</p>
+  <p class="muted">Geen open taken.</p>
   {% endif %}
-  <form method="post" action="{{ url_for('aandacht_taak_toevoegen') }}" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end;margin-top:1rem">
-    <label style="flex:1 1 20rem">Nieuwe taak
-      <input type="text" name="tekst" maxlength="500" required placeholder="bv. Rookmelders Dordtselaan vervangen"></label>
-    <label>Pand
-      <select name="pand_slug">
-        <option value="">geen (algemeen)</option>
-        {% for p in panden %}<option value="{{ p.slug }}">{{ p|pand_afkorting }} - {{ p.naam }}</option>{% endfor %}
-      </select></label>
-    <button class="btn" type="submit">Toevoegen</button>
-  </form>
 </div>
 
 <div class="card" style="margin-bottom:1.2rem">

@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+{% block title %}Todo{% endblock %}
+{% block content %}
+{# Kleur per pand: de ingestelde pandkleur, anders grijs. Pandoverstijgend = grijs. #}
+{% set kleur_per_slug = {"": "#94a3b8"} %}
+{% set pand_per_slug = {} %}
+{% for p in panden %}{% set _ = kleur_per_slug.update({p.slug: (p.kleur|hexkleur) or "#94a3b8"}) %}{% set _ = pand_per_slug.update({p.slug: p}) %}{% endfor %}
+
+{% macro taak_item(t) -%}
+{%- set slug = t.pand_slug or "" -%}
+<li class="todo-item" data-id="{{ t.id }}" data-pand="{{ slug }}" style="--tk: {{ kleur_per_slug.get(slug, '#94a3b8') }}">
+  <button type="button" class="todo-vink" aria-label="Afvinken" title="Afvinken"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+  <span class="todo-tekst">{{ t.tekst }}</span>
+  <form class="todo-bewerk" method="post" action="{{ url_for('todo_wijzig', taak_id=t.id) }}" hidden>
+    <input type="text" name="tekst" value="{{ t.tekst }}" maxlength="500" required>
+    <div class="todo-chips">{{ chips(slug) }}</div>
+    <div class="todo-bewerk-knoppen">
+      <button class="btn btn-sm" type="submit">Opslaan</button>
+      <button class="btn btn-secondary btn-sm todo-annuleer" type="button">Annuleren</button>
+      <button class="btn btn-secondary btn-sm todo-weg" type="submit" formaction="{{ url_for('todo_verwijder', taak_id=t.id) }}">Verwijderen</button>
+    </div>
+  </form>
+</li>
+{%- endmacro %}
+
+{% macro chips(gekozen) -%}
+{%- for p in panden -%}
+<label class="todo-chip" style="--tk: {{ kleur_per_slug[p.slug] }}"><input type="radio" name="pand_slug" value="{{ p.slug }}" {{ 'checked' if gekozen == p.slug }}><span>{{ p|pand_afkorting }}</span></label>
+{%- endfor -%}
+{%- if algemeen_mag -%}
+<label class="todo-chip" style="--tk: #94a3b8"><input type="radio" name="pand_slug" value="" {{ 'checked' if gekozen == '' }}><span>Algemeen</span></label>
+{%- endif -%}
+{%- endmacro %}
+
+<div class="todo-kop">
+  <h1>Todo</h1>
+  <div class="todo-weergave">
+    <a href="{{ url_for('todo', weergave='prioriteit') }}" class="{{ 'actief' if weergave == 'prioriteit' }}">Prioriteit</a>
+    <a href="{{ url_for('todo', weergave='pand') }}" class="{{ 'actief' if weergave == 'pand' }}">Per pand</a>
+  </div>
+</div>
+
+{% if weergave == 'pand' %}
+  {% for g in groepen %}
+  <section class="todo-groep">
+    <h2>{{ g.pand.naam|korte_pandnaam if g.pand else "Algemeen" }}
+      <button type="button" class="todo-plus" data-pand="{{ g.slug }}" aria-label="Taak toevoegen aan {{ g.pand.naam if g.pand else 'Algemeen' }}">+</button></h2>
+    <ul class="todo-lijst" data-pand="{{ g.slug }}" data-kleur="{{ kleur_per_slug.get(g.slug, '#94a3b8') }}">
+      {% for t in g.taken %}{{ taak_item(t) }}{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+{% else %}
+  <section class="todo-groep">
+    <h2>Alle taken <button type="button" class="todo-plus" data-pand="" aria-label="Taak toevoegen">+</button></h2>
+    <ul class="todo-lijst">
+      {% for t in taken %}{{ taak_item(t) }}{% endfor %}
+    </ul>
+    {% if not taken %}<p class="muted todo-leeg">Niets te doen.</p>{% endif %}
+  </section>
+{% endif %}
+
+{% if afgerond %}
+<details class="todo-afgerond">
+  <summary>Afgerond ({{ afgerond|length }})</summary>
+  <ul class="todo-lijst">
+    {% for t in afgerond %}
+    <li class="todo-item klaar" style="--tk: {{ kleur_per_slug.get(t.pand_slug or '', '#94a3b8') }}">
+      <form method="post" action="{{ url_for('todo_klaar', taak_id=t.id) }}">
+        <input type="hidden" name="terug" value="1">
+        <button class="todo-vink" type="submit" title="Terugzetten" aria-label="Terugzetten"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      </form>
+      <span class="todo-tekst">{{ t.tekst }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+
+<p class="muted todo-hint">Tik op een taak om hem te wijzigen, houd hem ingedrukt om te slepen{% if weergave == 'pand' %} (ook naar een ander pand){% endif %}.</p>
+
+<form class="todo-invoer" method="post" action="{{ url_for('todo_nieuw') }}">
+  <div class="todo-chips" hidden>{{ chips("" if algemeen_mag else (panden[0].slug if panden else "")) }}</div>
+  <input type="text" name="tekst" maxlength="500" required placeholder="Ik wil..." autocomplete="off" enterkeyhint="done">
+</form>
+
+<style>
+  .todo-kop { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .5rem; }
+  .todo-kop h1 { margin: 0; font-size: 1.15rem; letter-spacing: .06em; text-transform: uppercase; }
+  .todo-weergave { display: inline-flex; gap: .2rem; }
+  .todo-weergave a { padding: .3rem .7rem; border-radius: 999px; font-size: .82rem; font-weight: 600; color: var(--muted); text-decoration: none; }
+  .todo-weergave a.actief { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+  .todo-groep { margin-top: 1.4rem; }
+  .todo-groep h2 { display: flex; justify-content: space-between; align-items: center; font-size: 1.5rem; font-weight: 800; margin: 0 0 .3rem; }
+  .todo-plus { background: none; border: 0; color: var(--muted); font-size: 2rem; font-weight: 300; line-height: 1; padding: 0 .2rem; cursor: pointer; }
+  .todo-lijst { list-style: none; margin: 0; padding: 0; min-height: .5rem; }
+  .todo-groep .todo-lijst:empty { min-height: 2.2rem; }
+  .todo-leeg { margin: .6rem 0 0 2.6rem; }
+
+  .todo-item {
+    display: flex; align-items: center; gap: .9rem; flex-wrap: wrap;
+    padding: .8rem .2rem .8rem .7rem; position: relative;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer;
+    transition: opacity .35s, transform .35s;
+  }
+  .todo-item::before { content: ""; position: absolute; left: 0; top: .75rem; bottom: .75rem; width: 4px; border-radius: 2px; background: var(--tk); }
+  .todo-item form { margin: 0; display: contents; }
+  .todo-tekst { flex: 1 1 0; min-width: 0; font-size: 1.08rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .todo-vink {
+    flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%; padding: 0; cursor: pointer;
+    border: 1.5px solid var(--muted); background: transparent; display: grid; place-items: center;
+  }
+  .todo-vink svg { width: .85rem; height: .85rem; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .todo-item.klaar .todo-vink { background: var(--muted); border-color: var(--muted); }
+  .todo-item.klaar .todo-vink svg { opacity: 1; }
+  .todo-item.klaar .todo-tekst { text-decoration: line-through; color: var(--muted); }
+  .todo-item.weg { opacity: 0; transform: translateX(24px); }
+  .todo-item.sleept { position: fixed; z-index: 50; pointer-events: none; background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); }
+  .todo-plek { border-radius: var(--radius-sm); background: color-mix(in srgb, var(--tk, var(--muted)) 15%, transparent); list-style: none; }
+
+  .todo-bewerk { flex-basis: 100%; display: flex; flex-direction: column; gap: .6rem; padding-left: 2.25rem; cursor: default; }
+  .todo-bewerk[hidden] { display: none; }
+  .todo-bewerk input[type=text] { width: 100%; }
+  .todo-bewerk-knoppen { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .todo-weg { margin-left: auto; color: var(--bad); }
+  .todo-item.bewerken .todo-tekst { display: none; }
+  .todo-item.bewerken { -webkit-user-select: text; user-select: text; cursor: default; }
+
+  .todo-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .todo-chips[hidden] { display: none; }
+  .todo-chip { position: relative; display: inline-flex; margin: 0; padding: 0; width: auto; }
+  .todo-chip input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; margin: 0; }
+  .todo-chip span {
+    display: inline-block; padding: .25rem .65rem; border-radius: 999px; font-size: .78rem; font-weight: 700;
+    letter-spacing: .03em; cursor: pointer; color: var(--tk);
+    border: 1.5px solid color-mix(in srgb, var(--tk) 45%, transparent);
+  }
+  .todo-chip input:checked + span { background: var(--tk); color: #fff; border-color: var(--tk); text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+
+  .todo-afgerond { margin-top: 1.6rem; }
+  .todo-afgerond summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+  .todo-afgerond .todo-item { cursor: default; }
+  .todo-hint { font-size: .78rem; margin: 1.4rem 0 0; }
+
+  /* Invoerbalk onderaan, zoals "Ik wil..." */
+  main.container { padding-bottom: 7rem; }
+  .todo-invoer {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: max(1rem, env(safe-area-inset-bottom));
+    width: min(36rem, calc(100% - 2rem)); z-index: 40;
+    background: var(--surface); border-radius: 1.6rem; box-shadow: var(--shadow-lg);
+    border: 1px solid var(--border); padding: .35rem .5rem; display: flex; flex-direction: column; gap: .5rem;
+  }
+  .todo-invoer .todo-chips { padding: .5rem .6rem 0; }
+  .todo-invoer input[type=text] { border: 0; background: transparent; font-size: 1.05rem; padding: .7rem .9rem; outline: none; width: 100%; color: var(--text); box-shadow: none; }
+</style>
+
+<script>
+(function () {
+  const VERTRAGING = 350, DREMPEL = 8;
+  const perPand = {{ 'true' if weergave == 'pand' else 'false' }};
+  const basis = "{{ url_for('todo') }}";
+  let kandidaat = null, timer = null, start = null, sleep = null;
+
+  function post(url, data) {
+    return fetch(url, {method: "POST", headers: {"Content-Type": "application/json", "X-Requested-With": "fetch"},
+                       body: JSON.stringify(data || {})}).then(r => { if (!r.ok) throw r; return r; });
+  }
+
+  // Afvinken: even doorstrepen, dan weg.
+  document.querySelectorAll(".todo-item[data-id] .todo-vink").forEach(knop => knop.addEventListener("click", e => {
+    e.stopPropagation();
+    const li = knop.closest(".todo-item");
+    li.classList.add("klaar");
+    post(basis + "/" + li.dataset.id + "/klaar").then(() => {
+      setTimeout(() => { li.classList.add("weg"); setTimeout(() => li.remove(), 350); }, 900);
+    }).catch(() => location.reload());
+  }));
+
+  // Tikken = bewerken.
+  document.querySelectorAll(".todo-item[data-id]").forEach(li => {
+    li.addEventListener("click", e => {
+      if (li.classList.contains("bewerken") || e.target.closest(".todo-vink") || li.dataset.netGesleept) return;
+      document.querySelectorAll(".todo-item.bewerken").forEach(sluit);
+      li.classList.add("bewerken");
+      const f = li.querySelector(".todo-bewerk"); f.hidden = false;
+      const inp = f.querySelector("input[type=text]"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+    });
+    li.querySelector(".todo-annuleer").addEventListener("click", e => { e.stopPropagation(); sluit(li); });
+    li.addEventListener("contextmenu", e => { if (!li.classList.contains("bewerken")) e.preventDefault(); });
+  });
+  function sluit(li) { li.classList.remove("bewerken"); li.querySelector(".todo-bewerk").hidden = true; }
+
+  // Slepen na ingedrukt houden (touch en muis).
+  document.addEventListener("pointerdown", e => {
+    const li = e.target.closest(".todo-item[data-id]");
+    if (!li || li.classList.contains("bewerken") || e.target.closest(".todo-vink") || e.button > 0) return;
+    kandidaat = li; start = {x: e.clientX, y: e.clientY};
+    timer = setTimeout(() => begin(e), VERTRAGING);
+  });
+  document.addEventListener("pointermove", e => {
+    if (sleep) { beweeg(e.clientX, e.clientY); return; }
+    if (kandidaat && (Math.abs(e.clientX - start.x) > DREMPEL || Math.abs(e.clientY - start.y) > DREMPEL)) annuleer();
+  });
+  document.addEventListener("pointerup", eind);
+  document.addEventListener("pointercancel", () => { if (!sleep) annuleer(); });
+  document.addEventListener("touchmove", e => { if (sleep) e.preventDefault(); }, {passive: false});
+
+  // Invoerbalk: bij focus de pandkeuze tonen; "+" bij een groep kiest dat pand.
+  const invoer = document.querySelector(".todo-invoer"), invoerChips = invoer.querySelector(".todo-chips"),
+        invoerTekst = invoer.querySelector("input[type=text]");
+  invoerTekst.addEventListener("focus", () => { invoerChips.hidden = false; });
+  document.addEventListener("pointerdown", e => {
+    if (!invoer.contains(e.target) && !e.target.closest(".todo-plus") && !invoerTekst.value) invoerChips.hidden = true;
+  });
+  document.querySelectorAll(".todo-plus").forEach(knop => knop.addEventListener("click", () => {
+    const keuze = invoer.querySelector('input[name=pand_slug][value="' + knop.dataset.pand + '"]');
+    if (keuze && perPand) keuze.checked = true;
+    invoerChips.hidden = false; invoerTekst.focus();
+  }));
+
+  function annuleer() { clearTimeout(timer); kandidaat = null; }
+
+  function begin(e) {
+    const li = kandidaat; if (!li) return;
+    const r = li.getBoundingClientRect();
+    const plek = document.createElement("li");
+    plek.className = "todo-plek"; plek.style.height = r.height + "px";
+    plek.style.setProperty("--tk", getComputedStyle(li).getPropertyValue("--tk"));
+    li.parentNode.insertBefore(plek, li);
+    li.classList.add("sleept");
+    li.style.width = r.width + "px"; li.style.left = r.left + "px"; li.style.top = r.top + "px";
+    sleep = {li, plek, dy: start.y - r.top, y: start.y};
+    if (navigator.vibrate) navigator.vibrate(25);
+  }
+
+  function beweeg(x, y) {
+    sleep.y = y;
+    sleep.li.style.top = (y - sleep.dy) + "px";
+    const onder = document.elementFromPoint(x, y);
+    const lijst = onder && onder.closest(".todo-lijst");
+    if (lijst) {
+      const items = [...lijst.querySelectorAll(".todo-item:not(.sleept)")];
+      const volgende = items.find(it => { const r = it.getBoundingClientRect(); return y < r.top + r.height / 2; });
+      if (volgende) { if (volgende.previousElementSibling !== sleep.plek) lijst.insertBefore(sleep.plek, volgende); }
+      else if (lijst.lastElementChild !== sleep.plek) lijst.appendChild(sleep.plek);
+      if (perPand) sleep.plek.style.setProperty("--tk", lijst.dataset.kleur);
+    }
+    // Automatisch scrollen bij de rand van het scherm.
+    const rand = 70;
+    if (y < rand) window.scrollBy(0, -12); else if (y > innerHeight - rand) window.scrollBy(0, 12);
+  }
+
+  function eind() {
+    if (!sleep) { annuleer(); return; }
+    const {li, plek} = sleep; sleep = null; kandidaat = null;
+    const lijst = plek.parentNode;
+    lijst.insertBefore(li, plek); plek.remove();
+    li.classList.remove("sleept"); li.style.width = li.style.left = li.style.top = "";
+    li.dataset.netGesleept = "1"; setTimeout(() => delete li.dataset.netGesleept, 50);
+    const data = {};
+    const vorige = li.previousElementSibling, volgende = li.nextElementSibling;
+    if (volgende && volgende.classList.contains("todo-item")) data.voor = volgende.dataset.id;
+    if (vorige && vorige.classList.contains("todo-item")) data.na = vorige.dataset.id;
+    if (perPand) {
+      data.pand_slug = lijst.dataset.pand;
+      if (li.dataset.pand !== lijst.dataset.pand) {
+        li.dataset.pand = lijst.dataset.pand;
+        li.style.setProperty("--tk", lijst.dataset.kleur);
+        tel();
+      }
+    }
+    post(basis + "/" + li.dataset.id + "/verplaats", data).catch(() => location.reload());
+  }
+
+  function tel() {}
+})();
+</script>
+{% endblock %}

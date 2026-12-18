@@ -226,6 +226,11 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   /mail-routes en geen aandacht-seintje meer. `_volledige_toegang()` in app.py (beheerder, geen
   testaccount) is de toegangscheck die o.a. Kamernet gebruikt.
 - `kamerverhuur_scanner/utils.py` — o.a. `is_bunq_iban()`, `straatnaam()` (adres zonder huisnummer) en `volledig_adres()`.
+- **Todo** (dec 2026, nav "Todo", route `/todo`, `webapp/templates/todo.html`): any.do-achtige takenlijst,
+  zelfde opslag als de eigen taken (`aandacht.json` -> `taken`; volgorde van de lijst = prioriteit, nieuw =
+  bovenaan, afgevinkt = `klaar_op`, max 50 afgerond bewaard). Weergave Prioriteit of Per pand (cookie
+  `todo_weergave`); pandkleur als streepje, pandoverstijgend grijs. Ingedrukt houden = slepen
+  (`/todo/<id>/verplaats` met voor/na/pand_slug). Functies in `kamerverhuur_scanner/aandacht.py`.
 - **Wat vraagt aandacht** (dec 2026): startpagina toont meldingen + eigen taken compact (pand-merkje =
   huisje in pandkleur + `Pand.afkorting`, bv. BAU/DOR/MAH/MENK, in te stellen bij Panden beheren; geen merkje
   bij pandoverstijgend); klikken -> `/aandacht`: eigen taken toevoegen/afvinken, meldingen wegklikken/

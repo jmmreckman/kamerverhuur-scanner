@@ -442,11 +442,35 @@ def test_aandacht_wegklikken_terugzetten_en_eigen_taak(opzet):
     client.post("/aandacht/terugzetten", data={"sleutel": sleutel})
     assert "achterstand: Ground floor street side" in client.get("/").get_data(as_text=True)
 
-    client.post("/aandacht/taak", data={"tekst": "Rookmelders vervangen", "pand_slug": "mahoniestraat"})
+    client.post("/todo/nieuw", data={"tekst": "Rookmelders vervangen", "pand_slug": "mahoniestraat"})
     assert "Rookmelders vervangen" in client.get("/").get_data(as_text=True)
     taak_id = aandacht.laad(config.state_dir)["taken"][0]["id"]
-    client.post(f"/aandacht/taak/{taak_id}/klaar")
+    client.post(f"/todo/{taak_id}/klaar", headers={"X-Requested-With": "fetch"})
     assert "Rookmelders vervangen" not in client.get("/").get_data(as_text=True)
+    assert "Afgerond (1)" in client.get("/todo").get_data(as_text=True)
+
+
+def test_todo_weergaven_slepen_en_bewerken(opzet):
+    from kamerverhuur_scanner import aandacht
+    client, config = opzet
+    client.post("/todo/nieuw", data={"tekst": "Ramen wassen", "pand_slug": "mahoniestraat"})
+    client.post("/todo/nieuw", data={"tekst": "Belasting aangifte", "pand_slug": ""})
+    eerste, tweede = [t["id"] for t in aandacht.laad(config.state_dir)["taken"]]
+    body = client.get("/todo").get_data(as_text=True)
+    assert body.index("Belasting aangifte") < body.index("Ramen wassen")
+    assert client.post(f"/todo/{tweede}/verplaats", json={"voor": eerste}).status_code == 200
+    assert [t["id"] for t in aandacht.laad(config.state_dir)["taken"]] == [tweede, eerste]
+    resp = client.get("/todo?weergave=pand")
+    assert "todo_weergave=pand" in resp.headers.get("Set-Cookie", "")
+    pand_body = resp.get_data(as_text=True)
+    assert 'data-pand="baumannlaan"' in pand_body and "Algemeen" in pand_body
+    client.post(f"/todo/{eerste}/verplaats", json={"pand_slug": "baumannlaan"})
+    assert aandacht.haal_taak(config.state_dir, eerste)["pand_slug"] == "baumannlaan"
+    client.post(f"/todo/{eerste}/wijzig", data={"tekst": "Ramen zemen", "pand_slug": "mahoniestraat"})
+    t = aandacht.haal_taak(config.state_dir, eerste)
+    assert t["tekst"] == "Ramen zemen" and t["pand_slug"] == "mahoniestraat"
+    client.post(f"/todo/{eerste}/verwijder")
+    assert aandacht.haal_taak(config.state_dir, eerste) is None
 
 
 def test_kamernet_pagina_filter_keuze_en_koppeling(opzet):

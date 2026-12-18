@@ -78,7 +78,7 @@ def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "") -> str | None
     taak_id = uuid.uuid4().hex[:10]
     with _LOCK:
         data = laad(state_dir)
-        data["taken"].append({"id": taak_id, "tekst": tekst[:500], "pand_slug": pand_slug or "", "op": _nu()})
+        data["taken"].insert(0, {"id": taak_id, "tekst": tekst[:500], "pand_slug": pand_slug or "", "op": _nu()})
         _bewaar(state_dir, data)
     return taak_id
 
@@ -106,3 +106,81 @@ def ruim_verborgen_op(state_dir: str, actieve_sleutels: set[str], bekeken_panden
             for s in weg:
                 del data["verborgen"][s]
             _bewaar(state_dir, data)
+
+
+# --- Todo-lijst (dezelfde taken, met volgorde + afvinken) ---------------------
+# De volgorde van `data["taken"]` is de prioriteit (nieuw = bovenaan). In de
+# weergave "per pand" is de volgorde binnen een pand de onderlinge volgorde in
+# diezelfde lijst. Afgevinkte taken krijgen `klaar_op` en blijven nog even
+# bewaard (terugzetten kan), de oudste vallen er na MAX_AFGEROND af.
+
+MAX_AFGEROND = 50
+
+
+def is_open(taak: dict) -> bool:
+    return not taak.get("klaar_op")
+
+
+def _zoek(taken: list, taak_id: str | None) -> dict | None:
+    return next((t for t in taken if t.get("id") == taak_id), None) if taak_id else None
+
+
+def haal_taak(state_dir: str, taak_id: str) -> dict | None:
+    return _zoek(laad(state_dir)["taken"], taak_id)
+
+
+def verplaats(state_dir: str, taak_id: str, voor: str | None = None, na: str | None = None,
+              pand_slug: str | None = None) -> bool:
+    """Zet taak `taak_id` direct vóór taak `voor` (of anders direct ná taak `na`;
+    zonder beide: achteraan). Met `pand_slug` (ook '' = pandoverstijgend) wisselt
+    hij meteen van pand - zo werkt slepen naar een ander pand-blok."""
+    with _LOCK:
+        data = laad(state_dir)
+        taak = _zoek(data["taken"], taak_id)
+        if taak is None:
+            return False
+        lijst = [t for t in data["taken"] if t is not taak]
+        if pand_slug is not None:
+            taak["pand_slug"] = pand_slug
+        doel = _zoek(lijst, voor)
+        if doel is not None:
+            lijst.insert(lijst.index(doel), taak)
+        elif (doel := _zoek(lijst, na)) is not None:
+            lijst.insert(lijst.index(doel) + 1, taak)
+        else:
+            lijst.append(taak)
+        data["taken"] = lijst
+        _bewaar(state_dir, data)
+    return True
+
+
+def zet_klaar(state_dir: str, taak_id: str, klaar: bool = True) -> bool:
+    with _LOCK:
+        data = laad(state_dir)
+        taak = _zoek(data["taken"], taak_id)
+        if taak is None:
+            return False
+        if klaar:
+            taak["klaar_op"] = _nu()
+            afgerond = sorted((t for t in data["taken"] if not is_open(t)),
+                              key=lambda t: t["klaar_op"], reverse=True)
+            te_oud = {t["id"] for t in afgerond[MAX_AFGEROND:]}
+            data["taken"] = [t for t in data["taken"] if t.get("id") not in te_oud]
+        else:
+            taak.pop("klaar_op", None)
+        _bewaar(state_dir, data)
+    return True
+
+
+def wijzig_taak(state_dir: str, taak_id: str, tekst: str | None = None, pand_slug: str | None = None) -> bool:
+    with _LOCK:
+        data = laad(state_dir)
+        taak = _zoek(data["taken"], taak_id)
+        if taak is None:
+            return False
+        if tekst is not None and tekst.strip():
+            taak["tekst"] = tekst.strip()[:500]
+        if pand_slug is not None:
+            taak["pand_slug"] = pand_slug
+        _bewaar(state_dir, data)
+    return True

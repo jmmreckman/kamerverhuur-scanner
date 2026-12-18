@@ -32,3 +32,42 @@ def test_straatnaam_zonder_huisnummer():
     assert straatnaam("Menkemaborgstraat 6") == "Menkemaborgstraat"
     assert straatnaam("Dordtselaan 123 A") == "Dordtselaan"
     assert straatnaam("Zonder nummer") == "Zonder nummer"
+
+
+def test_todo_nieuw_bovenaan_verplaatsen_en_van_pand_wisselen(tmp_path):
+    sd = str(tmp_path)
+    a = aandacht.voeg_taak_toe(sd, "A", "bau")
+    b = aandacht.voeg_taak_toe(sd, "B", "dor")
+    c = aandacht.voeg_taak_toe(sd, "C", "")
+    ids = lambda: [t["id"] for t in aandacht.laad(sd)["taken"]]
+    assert ids() == [c, b, a]  # nieuw = bovenaan
+    assert aandacht.verplaats(sd, a, voor=c)
+    assert ids() == [a, c, b]
+    assert aandacht.verplaats(sd, a, na=b, pand_slug="dor")
+    assert ids() == [c, b, a] and aandacht.haal_taak(sd, a)["pand_slug"] == "dor"
+    assert aandacht.verplaats(sd, c)  # zonder buren: achteraan
+    assert ids() == [b, a, c]
+    assert not aandacht.verplaats(sd, "bestaat-niet")
+
+
+def test_todo_afvinken_terugzetten_en_wijzigen(tmp_path):
+    sd = str(tmp_path)
+    a = aandacht.voeg_taak_toe(sd, "A", "bau")
+    assert aandacht.zet_klaar(sd, a)
+    assert not aandacht.is_open(aandacht.haal_taak(sd, a))
+    assert aandacht.zet_klaar(sd, a, klaar=False)
+    assert aandacht.is_open(aandacht.haal_taak(sd, a))
+    assert aandacht.wijzig_taak(sd, a, " Nieuw ", "")
+    t = aandacht.haal_taak(sd, a)
+    assert t["tekst"] == "Nieuw" and t["pand_slug"] == ""
+
+
+def test_todo_afgerond_wordt_begrensd(tmp_path, monkeypatch):
+    sd = str(tmp_path)
+    monkeypatch.setattr(aandacht, "MAX_AFGEROND", 2)
+    ids = [aandacht.voeg_taak_toe(sd, f"T{i}") for i in range(3)]
+    tijden = iter(["2026-12-01T10:00", "2026-12-02T10:00", "2026-12-03T10:00"])
+    monkeypatch.setattr(aandacht, "_nu", lambda: next(tijden))
+    for i in ids:
+        aandacht.zet_klaar(sd, i)
+    assert {t["id"] for t in aandacht.laad(sd)["taken"]} == set(ids[1:])

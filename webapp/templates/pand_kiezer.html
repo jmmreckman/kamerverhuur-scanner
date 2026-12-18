@@ -11,8 +11,8 @@
     <a class="btn btn-secondary btn-xs" href="{{ url_for('aandacht_pagina') }}">Alle taken &amp; beheren &rarr;</a></h2>
   <ul id="aandacht-lijst" class="aandacht-lijst">
     {% for t in taken %}
-    <li>{{ am.pand_merk(pand_per_slug.get(t.pand_slug)) }} <span class="pil" style="background:#e0e7ff;color:#3730a3">Taak</span>
-      <a href="{{ url_for('aandacht_pagina') }}">{{ t.tekst }}</a></li>
+    <li>{{ am.pand_merk(pand_per_slug.get(t.pand_slug)) }} <span class="pil" style="background:#e0e7ff;color:#3730a3">Todo</span>
+      <a href="{{ url_for('todo') }}">{{ t.tekst }}</a></li>
     {% endfor %}
     {% for x in aandacht %}
     <li>{{ am.pand_merk(pand_per_slug.get(x.pand_slug)) }} <span class="pil pil-neutral">{{ x.soort }}</span>

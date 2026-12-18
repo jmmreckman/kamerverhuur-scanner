@@ -20,7 +20,7 @@ from functools import wraps
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, g, jsonify, make_response, redirect, render_template, request, session, url_for
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from werkzeug.datastructures import ImmutableMultiDict
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -525,8 +525,8 @@ def create_app(config: Config | None = None) -> Flask:
         zichtbaar = [x for x in meldingen if x["sleutel"] not in verborgen]
         weg = [dict(x, verborgen_op=verborgen[x["sleutel"]]["op"]) for x in meldingen if x["sleutel"] in verborgen]
         slugs = {p.slug for p in panden}
-        taken = [t for t in data["taken"]
-                 if (t.get("pand_slug") in slugs) or (not t.get("pand_slug") and _volledige_toegang())]
+        taken = [t for t in data["taken"] if aandacht.is_open(t)
+                 and ((t.get("pand_slug") in slugs) or (not t.get("pand_slug") and _volledige_toegang()))]
         return zichtbaar, taken, weg
 
     @app.route("/aandacht")
@@ -554,29 +554,94 @@ def create_app(config: Config | None = None) -> Flask:
             aandacht.herstel(config.state_dir, sleutel)
         return redirect(url_for("aandacht_pagina") + "#verborgen")
 
-    @app.route("/aandacht/taak", methods=["POST"])
-    @login_required
-    def aandacht_taak_toevoegen():
-        slug = request.form.get("pand_slug", "")
-        if slug and not current_user.heeft_toegang(slug):
-            abort(403)
-        if not slug and not _volledige_toegang():
-            abort(403)
-        if not aandacht.voeg_taak_toe(config.state_dir, request.form.get("tekst", ""), slug):
-            flash("Vul een omschrijving van de taak in.")
-        return redirect(url_for("aandacht_pagina"))
+    # --- Todo (pandoverstijgende takenlijst; zelfde opslag als de eigen taken) ---
+    # Volgorde van de lijst = prioriteit. Weergave "prioriteit" (een lijst) of
+    # "pand" (een blok per pand); in beide is slepen = verplaatsen in de lijst.
 
-    @app.route("/aandacht/taak/<taak_id>/klaar", methods=["POST"])
-    @login_required
-    def aandacht_taak_klaar(taak_id: str):
-        taak = next((t for t in aandacht.laad(config.state_dir)["taken"] if t.get("id") == taak_id), None)
+    def _mag_taak_pand(slug: str) -> bool:
+        return current_user.heeft_toegang(slug) if slug else _volledige_toegang()
+
+    def _todo_taak_of_404(taak_id: str) -> dict:
+        taak = aandacht.haal_taak(config.state_dir, taak_id)
         if taak is None:
             abort(404)
-        slug = taak.get("pand_slug") or ""
-        if not (current_user.heeft_toegang(slug) if slug else _volledige_toegang()):
+        if not _mag_taak_pand(taak.get("pand_slug") or ""):
             abort(403)
+        return taak
+
+    def _todo_pand(waarde) -> str:
+        slug = (waarde or "").strip()
+        if not _mag_taak_pand(slug):
+            abort(403)
+        return slug
+
+    @app.route("/todo")
+    @login_required
+    def todo():
+        gekozen = request.args.get("weergave")
+        weergave = gekozen or request.cookies.get("todo_weergave") or "prioriteit"
+        if weergave not in ("prioriteit", "pand"):
+            weergave = "prioriteit"
+        panden = _toegankelijke_panden()
+        slugs = {p.slug for p in panden}
+        zichtbaar = [t for t in aandacht.laad(config.state_dir)["taken"]
+                     if (t.get("pand_slug") in slugs) or (not t.get("pand_slug") and _volledige_toegang())]
+        open_taken = [t for t in zichtbaar if aandacht.is_open(t)]
+        afgerond = sorted((t for t in zichtbaar if not aandacht.is_open(t)),
+                          key=lambda t: t["klaar_op"], reverse=True)
+        groepen = [{"slug": p.slug, "pand": p, "taken": [t for t in open_taken if t.get("pand_slug") == p.slug]}
+                   for p in panden]
+        if _volledige_toegang():
+            groepen.append({"slug": "", "pand": None, "taken": [t for t in open_taken if not t.get("pand_slug")]})
+        antwoord = make_response(render_template(
+            "todo.html", weergave=weergave, panden=panden, taken=open_taken, groepen=groepen,
+            afgerond=afgerond, algemeen_mag=_volledige_toegang(),
+        ))
+        if gekozen == weergave:
+            antwoord.set_cookie("todo_weergave", weergave, max_age=365 * 86400, samesite="Lax")
+        return antwoord
+
+    @app.route("/todo/nieuw", methods=["POST"])
+    @login_required
+    def todo_nieuw():
+        slug = _todo_pand(request.form.get("pand_slug"))
+        if not aandacht.voeg_taak_toe(config.state_dir, request.form.get("tekst", ""), slug):
+            flash("Vul een omschrijving van de taak in.")
+        return redirect(url_for("todo"))
+
+    @app.route("/todo/<taak_id>/klaar", methods=["POST"])
+    @login_required
+    def todo_klaar(taak_id: str):
+        _todo_taak_of_404(taak_id)
+        aandacht.zet_klaar(config.state_dir, taak_id, request.form.get("terug") != "1")
+        if request.headers.get("X-Requested-With") == "fetch":
+            return {"ok": True}
+        return redirect(url_for("todo"))
+
+    @app.route("/todo/<taak_id>/wijzig", methods=["POST"])
+    @login_required
+    def todo_wijzig(taak_id: str):
+        _todo_taak_of_404(taak_id)
+        aandacht.wijzig_taak(config.state_dir, taak_id, request.form.get("tekst"),
+                             _todo_pand(request.form.get("pand_slug")))
+        return redirect(url_for("todo"))
+
+    @app.route("/todo/<taak_id>/verwijder", methods=["POST"])
+    @login_required
+    def todo_verwijder(taak_id: str):
+        _todo_taak_of_404(taak_id)
         aandacht.verwijder_taak(config.state_dir, taak_id)
-        return redirect(url_for("aandacht_pagina"))
+        return redirect(url_for("todo"))
+
+    @app.route("/todo/<taak_id>/verplaats", methods=["POST"])
+    @login_required
+    def todo_verplaats(taak_id: str):
+        _todo_taak_of_404(taak_id)
+        data = request.get_json(silent=True) or {}
+        slug = data.get("pand_slug")
+        aandacht.verplaats(config.state_dir, taak_id, voor=data.get("voor") or None, na=data.get("na") or None,
+                           pand_slug=None if slug is None else _todo_pand(slug))
+        return {"ok": True}
 
     def _aandacht_goedkope_signalen(panden: list) -> dict:
         """De ruwe signalen uit de lokale databases/state: betaalachterstanden
