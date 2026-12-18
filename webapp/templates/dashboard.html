@@ -22,6 +22,10 @@
   {% set verw_sig = signalen.verwarming or [] %}
   {% if current_user.beperkt %}
   {# Beperkte toegang: alleen de basis. #}
+  <div class="pand-acties">
+    <a href="{{ url_for('huishouden_mailen', pand_slug=p) }}">{{ icon_mail() }} Mail huishouden</a>
+    <a href="{{ url_for('sleuteloverzicht', pand_slug=p) }}">{{ icon_sleutel() }} Sleutels</a>
+  </div>
   <div class="grid tegel-lijst onderwerp-kleuren">
     {{ tegel(url_for('kamers_overzicht', pand_slug=p), "kamers", "Kamers", "", icon_kamers()) }}
     {{ tegel(url_for('huurders', pand_slug=p), "huurders", "Huurders", "", icon_huurders()) }}

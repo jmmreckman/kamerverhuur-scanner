@@ -22,11 +22,11 @@
   /* Alleen een subtiele hint + feedback tijdens het slepen - verder blijft het
      uiterlijk van de tegels ongewijzigd. */
   .pand-sleepbaar { cursor: grab; }
-  /* Pandtegel: gekleurd huisje links, naam (en meldingen) ernaast, geen streep. */
-  #pand-grid .kamer-tile.pand-getint { border-left: 1px solid var(--border); }
-  #pand-grid .tegel-rij { grid-template-columns: 60px 1fr; }
-  #pand-grid .stat-icon { grid-column: 1; grid-row: 1; }
-  #pand-grid .tegel-tekst { grid-column: 2; grid-row: 1; text-align: left; }
+  /* Pandtegel: streep in de pandkleur, geen huisje, naam (en meldingen) links uitgelijnd. */
+  #pand-grid .kamer-tile.pand-getint.onderwerp-tegel { border-left-color: var(--tegel-kleur); }
+  #pand-grid .stat-icon { display: none; }
+  #pand-grid .tegel-rij { grid-template-columns: 1fr; min-height: 88px; }
+  #pand-grid .tegel-tekst { text-align: left; padding-left: .6rem; }
   #pand-grid .tegel-warn.onderwerp-tegel::after { left: auto; right: 1rem; top: 1rem; }
   .pand-sleepbaar.pand-sleept { opacity: 0.5; cursor: grabbing; }
 </style>

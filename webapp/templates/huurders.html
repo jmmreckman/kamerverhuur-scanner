@@ -6,13 +6,13 @@
   <h1>Huurders</h1>
   <p class="muted">Wijzigingen worden direct in de database opgeslagen</p>
 </div>
-{% if not current_user.beperkt %}
 <div class="pand-acties">
   <a href="{{ url_for('huishouden_mailen', pand_slug=huidig_pand.slug) }}">{{ icon_inbox() }} Mail huishouden</a>
+  {% if not current_user.beperkt %}
   <a href="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}">{{ icon_instellingen() }} Bewerken</a>
   <a href="{{ url_for('oude_huurders', pand_slug=huidig_pand.slug) }}">{{ icon_clock() }} Vertrokken</a>
+  {% endif %}
 </div>
-{% endif %}
 
 <div class="grid tegel-lijst info-tegels onderwerp-kleuren">
   {% for k in kamers %}

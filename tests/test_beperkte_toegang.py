@@ -23,6 +23,9 @@ class _FakeSheetClient:
     def get_recent_vertrokken_huurders(self, *a, **k):
         return []
 
+    def get_tenants(self):
+        return []
+
 
 @pytest.fixture
 def opzet(tmp_path, monkeypatch):
@@ -74,9 +77,12 @@ def test_beperkte_gebruiker_ziet_alleen_de_basis(opzet):
     assert "Mahoniestraat 15" in start and "Baumannlaan" not in start
     assert "kansen.steenhub.nl" in start and "Huuroverzicht" not in start
     dash = client.get("/pand/mahoniestraat/").get_data(as_text=True)
-    assert "Winstberekening" in dash and "Betalingen" not in dash and "Mail huishouden" not in dash
+    assert "Winstberekening" in dash and "Betalingen" not in dash and "Mail huishouden" in dash and "Sleutels" in dash
     assert client.get("/pand/mahoniestraat/kamers").status_code == 200
     assert client.get("/pand/mahoniestraat/huurders").status_code == 200
+    assert "Mail huishouden" in client.get("/pand/mahoniestraat/huurders").get_data(as_text=True)
+    assert client.get("/pand/mahoniestraat/huurders/mailen").status_code == 200
+    assert client.get("/pand/mahoniestraat/sleutels").status_code == 200
     for verboden in ("/pand/mahoniestraat/betalingen", "/pand/mahoniestraat/contracten", "/winst-overzicht",
                      "/beheer/gebruikers", "/kamernet"):
         resp = client.get(verboden)

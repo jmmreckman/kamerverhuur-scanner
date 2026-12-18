@@ -291,6 +291,7 @@ def create_app(config: Config | None = None) -> Flask:
     _BEPERKT_TOEGESTAAN = {
         "start", "dashboard", "kamers_overzicht", "huurders", "winstberekening",
         "todo", "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan",
+        "huishouden_mailen", "sleuteloverzicht",
     } | {e for e in _TESTACCOUNT_TOEGESTANE_ACTIES if e.startswith("todo_")}
 
     @app.before_request
