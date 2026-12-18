@@ -237,11 +237,23 @@ a { color: inherit; }
   flex-shrink: 0;
 }
 .nav-toggle-btn:hover { background: var(--surface-alt); }
+
+/* Todo-icoon in de hoofdbalk, rechts (op mobiel links van het hamburgermenu). */
+.nav-todo {
+  grid-column: 2; grid-row: 1; justify-self: end;
+  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 8px; color: var(--muted); flex-shrink: 0;
+}
+.nav-todo:hover { background: var(--surface-alt); color: var(--text); }
+.nav-todo.actief { color: var(--primary); }
+.nav-todo svg { width: 22px; height: 22px; }
 .nav-toggle-btn svg { width: 22px; height: 22px; }
 
 @media (max-width: 860px) {
   .navbar { display: flex; flex-wrap: wrap; }
   .nav-toggle-btn { display: flex; }
+  .nav-todo { margin-left: auto; }
+  .nav-todo ~ .nav-toggle-btn { margin-left: 0.25rem; }
 
   .nav-menu {
     display: none;

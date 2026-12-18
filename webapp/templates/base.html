@@ -43,6 +43,7 @@
       <span class="logo-mark">{{ icon_baksteen() }}</span>
       <span>{{ huidig_pand.naam if huidig_pand else "Steenhub" }}</span>
     </a>
+    <a class="nav-todo {{ 'actief' if ep.startswith('todo') }}" href="{{ url_for('todo') }}" aria-label="Todo" title="Todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></a>
     <input type="checkbox" id="nav-toggle" class="nav-toggle-checkbox">
     <label for="nav-toggle" class="nav-toggle-btn" aria-label="Menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
@@ -60,7 +61,6 @@
         {% if current_user.mag_gebruikers_beheren() %}
         <a class="nav-link {{ 'actief' if ep.startswith('pand_') or ep.startswith('panden_') }}" href="{{ url_for('panden_overzicht') }}">{{ icon_panden() }} Panden</a>
         {% endif %}
-        <a class="nav-link {{ 'actief' if ep.startswith('todo') }}" href="{{ url_for('todo') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-.12em"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg> Todo</a>
         {% if kamernet_beschikbaar %}
         <a class="nav-link {{ 'actief' if ep.startswith('kamernet') }}" href="{{ url_for('kamernet_overzicht') }}">{{ icon_inbox() }} Kamernet</a>
         {% endif %}
