@@ -43,7 +43,7 @@
       <span class="logo-mark">{{ icon_baksteen() }}</span>
       <span>{{ huidig_pand.naam if huidig_pand else "Steenhub" }}</span>
     </a>
-    <a class="nav-todo {{ 'actief' if ep.startswith('todo') }}" href="{{ url_for('todo') }}" aria-label="Todo" title="Todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></a>
+    {% if not current_user.is_authenticated or not current_user.beperkt %}<a class="nav-todo {{ 'actief' if ep.startswith('todo') }}" href="{{ url_for('todo') }}" aria-label="Todo" title="Todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></a>{% endif %}
     <input type="checkbox" id="nav-toggle" class="nav-toggle-checkbox">
     <label for="nav-toggle" class="nav-toggle-btn" aria-label="Menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>

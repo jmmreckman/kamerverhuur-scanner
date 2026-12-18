@@ -233,8 +233,8 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   (`/todo/<id>/verplaats` met voor/na/pand_slug). Functies in `kamerverhuur_scanner/aandacht.py`.
 - **Beperkte toegang** (dec 2026): per gebruiker vinkje "Volledige toegang" (`users.json` -> `volledige_toegang`,
   default aan); een testaccount is altijd beperkt (`User.beperkt`). Beperkt = alleen expliciet aangevinkte panden
-  (alle_panden telt niet), per pand Kamers/Huurders/Winstberekening (zonder bewerkknoppen), eigen Todo en een
-  Kansen-tegel; overige ingelogde endpoints sturen terug naar de start (`_beperkte_toegang`, allowlist
+  (alle_panden telt niet), per pand Kamers/Huurders/Winstberekening (zonder bewerkknoppen) plus Mail huishouden/Sleutels,
+  en een Kansen-tegel; géén Todo; overige ingelogde endpoints sturen terug naar de start (`_beperkte_toegang`, allowlist
   `_BEPERKT_TOEGESTAAN`; openbare pagina's zonder `@login_required` blijven bereikbaar). Mails ongewijzigd.
   Paginaweergaven van beperkte accounts komen in het logboek (alleen leesbaar voor HOOFDGEBRUIKER).
   Todo's zijn per gebruiker (`eigenaar`; oude taken zonder eigenaar = van de beheerder met volledige toegang).

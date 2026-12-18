@@ -1,5 +1,5 @@
 """Beperkte toegang (vinkje "Volledige toegang" uit, of een testaccount): alleen
-de basis - pandkiezer met de eigen panden, per pand Kamers/Huurders/Winst, Todo
+de basis - pandkiezer met de eigen panden, per pand Kamers/Huurders/Winst (+ Mail huishouden/Sleutels)
 (per gebruiker) en een tegel naar Kansen."""
 import json
 from decimal import Decimal
@@ -91,15 +91,16 @@ def test_beperkte_gebruiker_ziet_alleen_de_basis(opzet):
     assert client.get("/aanbod").status_code == 200  # openbare pagina blijft bereikbaar
 
 
-def test_testaccount_is_beperkt_maar_mag_todo_gebruiken(opzet):
+def test_testaccount_is_beperkt_en_heeft_geen_todo(opzet):
     client, config = opzet
     _login(client, "kijker")
     start = client.get("/").get_data(as_text=True)
     assert "kansen.steenhub.nl" in start and "Mahoniestraat 15" not in start
     assert client.get("/pand/mahoniestraat/").status_code == 403
+    assert 'class="nav-todo' not in start
+    assert client.get("/todo").status_code == 302
     client.post("/todo/nieuw", data={"tekst": "Woning bekijken", "pand_slug": ""})
-    taken = aandacht.laad(config.state_dir)["taken"]
-    assert taken[0]["tekst"] == "Woning bekijken" and taken[0]["eigenaar"] == "kijker"
+    assert aandacht.laad(config.state_dir)["taken"] == []
 
 
 def test_todo_is_per_gebruiker(opzet):
@@ -112,9 +113,9 @@ def test_todo_is_per_gebruiker(opzet):
     assert "Oude taak" in client.get("/todo").get_data(as_text=True)
     client.get("/logout")
     _login(client, "bram")
-    body = client.get("/todo").get_data(as_text=True)
-    assert "Geheime taak" not in body and "Oude taak" not in body
-    assert client.post(f"/todo/{tid}/klaar").status_code == 404
+    assert client.get("/todo").status_code == 302
+    assert client.post(f"/todo/{tid}/klaar").status_code == 302
+    assert aandacht.is_open(aandacht.haal_taak(config.state_dir, tid))
 
 
 def test_beperkte_gebruiker_wordt_gelogd_maar_kan_logboek_niet_lezen(opzet):
