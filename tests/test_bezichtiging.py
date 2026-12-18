@@ -880,3 +880,18 @@ def test_bevestigingsmail_bevat_volledig_adres_met_postcode():
     pand = replace(_mini_pand(), postcode="3011 AB", plaats="Rotterdam")
     mail = bouw_bevestigingsmail(pand, _mini_afspraak(), date(2026, 8, 1))
     assert "an in-person viewing at Teststraat 1, 3011 AB Rotterdam" in mail["tekst"]
+
+
+def test_alleen_inplannen_zonder_mail(app_client, verstuurde_mails):
+    _login(app_client)
+    verstuurde_mails.clear()
+    resp = app_client.post(
+        "/pand/mahoniestraat/aanmeldingen/bezichtiging/bevestigen",
+        data={"datum": "2026-08-01", "zonder_mail": "1",
+              "afspraken": ["1|Jane Doe|jane@example.com|+31612345678|In person||14:00|14:15"]},
+        follow_redirects=True,
+    )
+    assert "geen mail verstuurd" in resp.get_data(as_text=True)
+    assert verstuurde_mails == []
+    lijst = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen").get_data(as_text=True)
+    assert "Jane Doe" in lijst and "Bevestigd" in lijst

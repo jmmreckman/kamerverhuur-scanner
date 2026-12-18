@@ -43,13 +43,17 @@
 
 <div class="card">
   <form method="post" action="{{ url_for('bezichtiging_bevestigen', pand_slug=huidig_pand.slug) }}"
-        onsubmit="return confirm('{% if dubbele_emails %}Let op: mogelijk dubbele uitnodiging (zie waarschuwing hierboven). {% endif %}Bevestigingsmails versturen naar alle {{ afspraken|length }} aanmelder(s) hierboven?');">
+        onsubmit="return confirm(event.submitter && event.submitter.name === 'zonder_mail'
+          ? 'Alleen in de bezichtigingenlijst zetten (als bevestigd), zonder mail aan de aanmelder(s)?'
+          : '{% if dubbele_emails %}Let op: mogelijk dubbele uitnodiging (zie waarschuwing hierboven). {% endif %}Bevestigingsmails versturen naar alle {{ afspraken|length }} aanmelder(s) hierboven?');">
     <input type="hidden" name="datum" value="{{ datum.isoformat() }}">
     {% for r in ruwe_afspraken %}
     <input type="hidden" name="afspraken" value="{{ r }}">
     {% endfor %}
-    <div style="display:flex; gap:0.6rem">
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap">
       <button class="btn" type="submit">Akkoord - versturen</button>
+      <button class="btn btn-secondary" type="submit" name="zonder_mail" value="1"
+              title="Bijv. als de afspraak al buiten Steenhub om bevestigd is">Alleen inplannen, geen mail</button>
       <a class="btn btn-secondary" href="{{ url_for('aanmeldingen_overzicht', pand_slug=huidig_pand.slug) }}">Annuleren</a>
     </div>
   </form>

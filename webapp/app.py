@@ -3214,6 +3214,17 @@ def create_app(config: Config | None = None) -> Flask:
             except Exception:
                 app.logger.exception("Bezichtiging wegschrijven naar de sheet mislukt voor %s.", afspraak["naam"])
 
+        if request.form.get("zonder_mail"):
+            # Al buiten Steenhub om afgesproken: alleen in de lijst zetten, als
+            # bevestigd, zonder mail aan de aanmelder.
+            for afspraak in afspraken:
+                try:
+                    sheet.zet_reactie_via_token(afspraak["token"], bezichtiging.REACTIE_BEVESTIGD)
+                except Exception:
+                    app.logger.exception("Bezichtiging op bevestigd zetten mislukt voor %s.", afspraak["naam"])
+            flash(f"{len(afspraken)} bezichtiging(en) ingepland als bevestigd - er is geen mail verstuurd.")
+            return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+
         beheerder_bcc = _ontvangers(g.pand.slug, "bezichtigingen", config.email_bcc_beheerder or config.email_bcc)
         mislukt = []
         for afspraak in afspraken:
