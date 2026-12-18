@@ -240,7 +240,7 @@ def create_app(config: Config | None = None) -> Flask:
     # mailvoorkeuren instellen (zodat een testaccount met een e-mailadres gewoon
     # meldingen kan aanzetten). Al het overige POST'en wordt geblokkeerd.
     _TESTACCOUNT_TOEGESTANE_ACTIES = {
-        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan",
+        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan", "tegel_volgorde_opslaan",
         # Todo is per gebruiker, dus een testaccount mag die gewoon gebruiken.
         "todo_nieuw", "todo_klaar", "todo_wijzig", "todo_verwijder", "todo_verplaats", "todo_afgerond_leegmaken",
     }
@@ -290,7 +290,7 @@ def create_app(config: Config | None = None) -> Flask:
     # pagina's (zonder login, bv. het aanbod) blijven gewoon bereikbaar.
     _BEPERKT_TOEGESTAAN = {
         "start", "dashboard", "kamers_overzicht", "huurders", "winstberekening",
-        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan",
+        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan", "tegel_volgorde_opslaan",
         "huishouden_mailen", "sleuteloverzicht",
     }
 
@@ -829,6 +829,19 @@ def create_app(config: Config | None = None) -> Flask:
         state.bewaar_pand_volgorde(current_user.id, schoon, config.state_dir)
         return {"ok": True}
 
+    DASHBOARD_TEGELS = ("betalingen", "contracten", "huurders", "kamers", "aanmeldingen", "verwarming", "winst")
+
+    @app.route("/tegel-volgorde", methods=["POST"])
+    @login_required
+    def tegel_volgorde_opslaan():
+        """Bewaart de versleepte volgorde van de grote tegels op het pand-dashboard."""
+        gevraagd = (request.get_json(silent=True) or {}).get("volgorde", [])
+        schoon = [s for s in gevraagd if s in DASHBOARD_TEGELS] if isinstance(gevraagd, list) else []
+        # Tegels die nu niet zichtbaar waren (bv. bij beperkte toegang) houden hun plek achteraan.
+        oud = state.laad_tegel_volgorde(current_user.id, config.state_dir)
+        state.bewaar_tegel_volgorde(current_user.id, schoon + [s for s in oud if s not in schoon], config.state_dir)
+        return {"ok": True}
+
     # --- Gebruikersbeheer (alleen voor beheerders met toegang tot alle panden) ---
 
     def _panden_uit_form(form) -> tuple[bool, list[str]]:
@@ -1189,6 +1202,7 @@ def create_app(config: Config | None = None) -> Flask:
             "dashboard.html", cache=state.load(pand_slug, config.state_dir),
             samenvatting=_dashboard_samenvatting(pand_slug),
             signalen=_pand_signalen([g.pand]).get(pand_slug, {}),
+            tegel_volgorde=state.laad_tegel_volgorde(current_user.id, config.state_dir),
         )
 
     def _dashboard_samenvatting(pand_slug: str) -> dict:

@@ -1118,3 +1118,9 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 .vgrid tbody th, .vgrid thead th { text-transform: none; letter-spacing: 0; }
 .vgrid tbody th { white-space: normal; min-width: 6.5rem; max-width: 7.5rem; line-height: 1.2; }
 .vgrid td input[type="text"] { width: 9.5rem; }
+
+/* Tegels herschikken (tegel-slepen.js): ingedrukt houden en slepen. */
+[data-volgorde-url] > [data-sleutel] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tegel-sleept { position: fixed !important; z-index: 1000; pointer-events: none; margin: 0 !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,.22); transform: scale(1.03); opacity: .95; }
+.tegel-plek { border: 2px dashed var(--border); border-radius: 12px; background: transparent; }

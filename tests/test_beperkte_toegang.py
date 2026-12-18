@@ -129,3 +129,20 @@ def test_beperkte_gebruiker_wordt_gelogd_maar_kan_logboek_niet_lezen(opzet):
     _login(client, "beheerder")
     client.get("/pand/mahoniestraat/kamers")
     assert all(r["gebruiker"] != "beheerder" for r in state.laad_testaccount_logboek(config.state_dir))
+
+
+def test_dashboardtegels_in_eigen_volgorde(opzet):
+    client, _config = opzet
+    _login(client, "beheerder")
+    body = client.get("/pand/mahoniestraat/").get_data(as_text=True)
+    assert body.index('data-sleutel="betalingen"') < body.index('data-sleutel="verwarming"')
+    assert client.post("/tegel-volgorde", json={"volgorde": ["verwarming", "onzin", "kamers"]}).status_code == 200
+    body = client.get("/pand/mahoniestraat/").get_data(as_text=True)
+    assert body.index('data-sleutel="verwarming"') < body.index('data-sleutel="kamers"') \
+        < body.index('data-sleutel="betalingen"') < body.index('data-sleutel="aanmeldingen"')
+    assert "onzin" not in body
+    client.get("/logout")
+    _login(client, "bram")
+    assert client.post("/tegel-volgorde", json={"volgorde": ["winst", "kamers"]}).status_code == 200
+    body = client.get("/pand/mahoniestraat/").get_data(as_text=True)
+    assert body.index('data-sleutel="winst"') < body.index('data-sleutel="kamers"') < body.index('data-sleutel="huurders"')

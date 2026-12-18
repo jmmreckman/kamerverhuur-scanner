@@ -251,6 +251,9 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   `_BEPERKT_TOEGESTAAN`; openbare pagina's zonder `@login_required` blijven bereikbaar). Mails ongewijzigd.
   Paginaweergaven van beperkte accounts komen in het logboek (alleen leesbaar voor HOOFDGEBRUIKER).
   Todo's zijn per gebruiker (`eigenaar`; oude taken zonder eigenaar = van de beheerder met volledige toegang).
+- **Tegels herschikken** (dec 2026): `webapp/static/tegel-slepen.js` = ingedrukt houden + slepen (touch en muis) voor
+  een container met `data-volgorde-url` en tegels met `data-sleutel`. Pandkiezer -> `pand_volgorde_opslaan`; grote tegels
+  op het pand-dashboard -> `tegel_volgorde_opslaan` (`state.*_tegel_volgorde`, per gebruiker, voor alle panden gelijk).
 - **Signalen op tegels** (dec 2026; vervangt de vroegere pagina "Wat vraagt aandacht"): `_pand_signalen()` in
   app.py verzamelt per pand wat aandacht vraagt (achterstand, bankkoppeling, aanzeggen, lege kamer, contract
   loopt af, verwarming hoog/vochtig) uit lokale data. Pand-dashboard: oranje stip + korte tekst op de passende

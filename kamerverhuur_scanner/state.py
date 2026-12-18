@@ -441,6 +441,29 @@ def bewaar_pand_volgorde(username: str, slugs: list[str], state_dir: str = ".") 
     _schrijf_json(p, data, ensure_ascii=False)
 
 
+def laad_tegel_volgorde(username: str, state_dir: str = ".") -> list[str]:
+    """Zelfgekozen volgorde van de grote tegels op het pand-dashboard (voor alle panden gelijk)."""
+    p = Path(state_dir) / "tegel_volgorde.json"
+    try:
+        volgorde = json.loads(p.read_text()).get(username, []) if p.exists() else []
+    except (json.JSONDecodeError, AttributeError):
+        return []
+    return [str(s) for s in volgorde] if isinstance(volgorde, list) else []
+
+
+def bewaar_tegel_volgorde(username: str, sleutels: list[str], state_dir: str = ".") -> None:
+    p = Path(state_dir) / "tegel_volgorde.json"
+    try:
+        data = json.loads(p.read_text()) if p.exists() else {}
+    except json.JSONDecodeError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data[username] = [str(s) for s in sleutels]
+    p.parent.mkdir(parents=True, exist_ok=True)
+    _schrijf_json(p, data, ensure_ascii=False)
+
+
 def sorteer_op_volgorde(panden: list, volgorde: list[str], sleutel=lambda p: p.slug) -> list:
     """Sorteert `panden` volgens de opgeslagen `volgorde` van slugs. Panden die
     (nog) niet in de volgorde staan - bv. een net toegevoegd pand - komen achteraan,

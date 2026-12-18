@@ -3,13 +3,13 @@
 {% block title %}Kies een woning{% endblock %}
 {% block content %}
 {% if panden %}
-<div class="grid tegel-lijst" id="pand-grid">
+<div class="grid tegel-lijst" id="pand-grid" data-volgorde-url="{{ url_for('pand_volgorde_opslaan') }}">
   {% for pand in panden %}
   {% set tegelkleur = (pand.kleur|hexkleur) if current_user.kleurenherkenning else '' %}
   {% set sig = signalen.get(pand.slug, {}) %}
   {% set regels = sig.kort or [] %}
-  <a class="card kamer-tile tegel-rij onderwerp-tegel pand-sleepbaar {{ 'pand-getint' if tegelkleur }} {{ 'tegel-warn' if regels }}"
-     href="{{ url_for('dashboard', pand_slug=pand.slug) }}" draggable="true" data-slug="{{ pand.slug }}"
+  <a class="card kamer-tile tegel-rij onderwerp-tegel {{ 'pand-getint' if tegelkleur }} {{ 'tegel-warn' if regels }}"
+     href="{{ url_for('dashboard', pand_slug=pand.slug) }}" draggable="false" data-sleutel="{{ pand.slug }}"
      {% if tegelkleur %}style="--tegel-kleur: {{ tegelkleur }}"{% endif %}>
     <div class="tegel-tekst"><h2>{{ pand.naam }}</h2>
       {% if regels %}<p class="tegel-status">{{ regels|join(" · ") }}</p>{% endif %}</div>
@@ -19,65 +19,14 @@
 </div>
 
 <style>
-  /* Alleen een subtiele hint + feedback tijdens het slepen - verder blijft het
-     uiterlijk van de tegels ongewijzigd. */
-  .pand-sleepbaar { cursor: grab; }
   /* Pandtegel: gekleurd huisje links, naam (en meldingen) ernaast, geen streep. */
   #pand-grid .kamer-tile.pand-getint { border-left: 1px solid var(--border); }
   #pand-grid .tegel-rij { grid-template-columns: 60px 1fr; }
   #pand-grid .stat-icon { grid-column: 1; grid-row: 1; }
   #pand-grid .tegel-tekst { grid-column: 2; grid-row: 1; text-align: left; }
   #pand-grid .tegel-warn.onderwerp-tegel::after { left: auto; right: 1rem; top: 1rem; }
-  .pand-sleepbaar.pand-sleept { opacity: 0.5; cursor: grabbing; }
 </style>
-<script>
-  (function () {
-    const grid = document.getElementById("pand-grid");
-    if (!grid) return;
-    let gesleept = null;
-    let verplaatst = false;
-
-    grid.querySelectorAll(".pand-sleepbaar").forEach(function (kaart) {
-      kaart.addEventListener("dragstart", function (e) {
-        gesleept = kaart;
-        verplaatst = false;
-        e.dataTransfer.effectAllowed = "move";
-        // setData is nodig in sommige browsers om slepen te starten.
-        try { e.dataTransfer.setData("text/plain", kaart.dataset.slug || ""); } catch (_) {}
-        requestAnimationFrame(function () { kaart.classList.add("pand-sleept"); });
-      });
-
-      kaart.addEventListener("dragover", function (e) {
-        e.preventDefault();  // nodig om drop toe te staan
-        e.dataTransfer.dropEffect = "move";
-        if (!gesleept || kaart === gesleept) return;
-        const rect = kaart.getBoundingClientRect();
-        const voor = e.clientX < rect.left + rect.width / 2;
-        grid.insertBefore(gesleept, voor ? kaart : kaart.nextSibling);
-        verplaatst = true;
-      });
-
-      // Na een echte versleep-actie de klik (navigeren naar het pand) eenmalig
-      // onderdrukken, zodat loslaten na slepen niet meteen het pand opent.
-      kaart.addEventListener("click", function (e) {
-        if (verplaatst) { e.preventDefault(); verplaatst = false; }
-      });
-    });
-
-    grid.addEventListener("dragend", function () {
-      if (gesleept) gesleept.classList.remove("pand-sleept");
-      gesleept = null;
-      if (!verplaatst) return;
-      const volgorde = Array.from(grid.querySelectorAll(".pand-sleepbaar"))
-        .map(function (k) { return k.dataset.slug; });
-      fetch("{{ url_for('pand_volgorde_opslaan') }}", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ volgorde: volgorde }),
-      }).catch(function () { /* stil: de volgorde staat lokaal al goed */ });
-    });
-  })();
-</script>
+<script src="{{ url_for('static', filename='tegel-slepen.js') }}"></script>
 
 {% elif not current_user.beperkt %}
 <div class="card">
