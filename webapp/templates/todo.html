@@ -81,7 +81,10 @@
 
 <form class="todo-invoer" method="post" action="{{ url_for('todo_nieuw') }}">
   <div class="todo-chips" hidden>{{ chips("" if algemeen_mag else (panden[0].slug if panden else "")) }}</div>
-  <input type="text" name="tekst" maxlength="500" required placeholder="Ik wil..." autocomplete="off" enterkeyhint="done">
+  <div class="todo-invoer-rij">
+    <input type="text" name="tekst" maxlength="500" required placeholder="Ik wil..." autocomplete="off" enterkeyhint="done">
+    <button type="submit" class="todo-verstuur" aria-label="Toevoegen" title="Toevoegen"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
 </form>
 
 <style>
@@ -152,6 +155,12 @@
     border: 1px solid var(--border); padding: .35rem .5rem; display: flex; flex-direction: column; gap: .5rem;
   }
   .todo-invoer .todo-chips { padding: .5rem .6rem 0; }
+  .todo-invoer-rij { display: flex; align-items: center; gap: .3rem; }
+  .todo-verstuur {
+    flex: none; width: 2.35rem; height: 2.35rem; margin: 0 .2rem .2rem 0; border-radius: 50%; border: 0; cursor: pointer;
+    background: var(--primary); display: grid; place-items: center; padding: 0;
+  }
+  .todo-verstuur svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .todo-invoer input[type=text] { border: 0; background: transparent; font-size: 1.05rem; padding: .7rem .9rem; outline: none; width: 100%; color: var(--text); box-shadow: none; }
 </style>
 
