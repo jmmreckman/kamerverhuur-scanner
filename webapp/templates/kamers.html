@@ -1,35 +1,36 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon_kamers %}
+{% from "_icons.html" import icon_kamers, icon_instellingen %}
 {% block title %}Kamers - {{ huidig_pand.naam }}{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1>Kamers</h1>
-  <p class="muted">Klik op een kamer voor huurder, contract en betaalgeschiedenis</p>
+  <p class="muted">De kamers en het aanbod. Klik op een kamer om te adverteren (foto's, omschrijving, Kamernet).</p>
 </div>
-<div class="grid tegel-lijst onderwerp-kleuren">
+{% if not current_user.beperkt %}
+<div class="pand-acties">
+  <a href="{{ url_for('kamers_grid', pand_slug=huidig_pand.slug) }}">{{ icon_instellingen() }} Bewerken</a>
+</div>
+{% endif %}
+<div class="grid tegel-lijst info-tegels onderwerp-kleuren">
   {% for k in kamers %}
-  {% set cache_regel = (cache["resultaten"]|selectattr("kamer", "equalto", k.kamer)|first) if cache else none %}
-  <{{ 'div' if current_user.beperkt else 'a' }} class="card kamer-tile pand-getint onderwerp-tegel tegel-rij" style="--tegel-kleur: var(--c-kamers)"
-     {% if not current_user.beperkt %}href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}"{% endif %}>
-    <div class="tegel-tekst">
-      <h2>{{ k.kamer }}</h2>
-      {% if k.aanbod_verhuurd %}{# op de aanbodpagina als VERHUURD: niet te huur #}
-      {% elif k.aanbod_optie %}<span class="pil" style="background:var(--warn-soft);color:var(--warn);margin:0.35rem 0 0.15rem">Onder optie</span>
-      {% elif k.beschikbaar %}<span class="pil" style="background:var(--primary-soft);color:var(--primary);margin:0.35rem 0 0.15rem">Te huur</span>{% endif %}
-      {% if k.naam %}
-        <p class="tegel-status">{{ k.naam }}</p>
-        <p class="tegel-status">{{ k.verwacht_bedrag|eur }} / maand</p>
-        {% if cache_regel %}
-          <span class="pil {{ cache_regel['status']|status_klasse }}" style="margin-top:0.4rem">{{ cache_regel["status"] }}</span>
-        {% else %}
-          <p class="tegel-status">Nog niet gecontroleerd</p>
-        {% endif %}
-      {% else %}
-        <p class="tegel-status">Leegstaand</p>
-      {% endif %}
-    </div>
-    <div class="stat-icon">{{ icon_kamers() }}</div>
-  </{{ 'div' if current_user.beperkt else 'a' }}>
+  <div class="card kamer-tile pand-getint onderwerp-tegel info-tegel" style="--tegel-kleur: var(--c-kamers)">
+    <{{ 'div' if current_user.beperkt else 'a' }} class="tegel-rij"
+      {% if not current_user.beperkt %}href="{{ url_for('kamer_aanbod', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}"{% endif %}>
+      <div class="tegel-tekst">
+        <h2>{{ k.kamer }}</h2>
+        {% if k.aanbod_verhuurd %}<span class="pil" style="background:var(--bad-soft, #fbe3e1);color:var(--bad, #b3261e);margin:0.35rem 0 0.15rem">Verhuurd (aanbod)</span>
+        {% elif k.aanbod_optie %}<span class="pil" style="background:var(--warn-soft);color:var(--warn);margin:0.35rem 0 0.15rem">Onder optie</span>
+        {% elif k.beschikbaar %}<span class="pil" style="background:var(--primary-soft);color:var(--primary);margin:0.35rem 0 0.15rem">Te huur</span>{% endif %}
+      </div>
+      <div class="stat-icon">{{ icon_kamers() }}</div>
+    </{{ 'div' if current_user.beperkt else 'a' }}>
+    <dl class="tegel-feiten">
+      <div><dt>Huurder</dt><dd>{% if k.naam %}{% if current_user.beperkt %}{{ k.naam }}{% else %}<a href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">{{ k.naam }}</a>{% endif %}{% else %}Leeg{% endif %}</dd></div>
+      <div><dt>Prijs</dt><dd>{{ k.advertentie_prijs|eur if k.advertentie_prijs is not none else "-" }}</dd></div>
+      <div><dt>Oppervlakte</dt><dd>{{ k.advertentie_oppervlakte or "-" }}</dd></div>
+      <div><dt>Beschikbaar per</dt><dd>{{ k.advertentie_beschikbaar_per or "-" }}</dd></div>
+    </dl>
+  </div>
   {% endfor %}
 </div>
 {% endblock %}

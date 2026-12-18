@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon_plus, icon_foto %}
-{% block title %}Kamer {{ kamer.kamer }} - {{ huidig_pand.naam }}{% endblock %}
+{% block title %}{{ kamer.naam or "Leegstaand" }} - {{ kamer.kamer }} - {{ huidig_pand.naam }}{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>Kamer {{ kamer.kamer }}</h1>
+  <h1>{{ kamer.naam or "Leegstaand" }}</h1>
+  <p class="muted">Kamer <a href="{{ url_for('kamer_aanbod', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">{{ kamer.kamer }}</a>
+    {% if kamer.beschikbaar %}<span class="pil status-betaald" style="margin-left:0.3rem">Te huur</span>{% endif %}</p>
 </div>
 
 {% if aanzeg_status and (aanzeg_status.moet_nu_aanzeggen or aanzeg_status.venster_verstreken) and not aanzeg_afgehandeld %}
@@ -48,10 +50,7 @@
   {% else %}
     <p class="muted">Deze kamer staat op dit moment leeg.</p>
   {% endif %}
-  <a class="btn" href="{{ url_for('kamer_aanbod', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">
-    {{ icon_foto() }} Kamer adverteren
-    {% if kamer.beschikbaar %}<span class="pil status-betaald" style="margin-left:0.4rem">Te huur</span>{% endif %}
-  </a>
+  <a class="btn btn-secondary" href="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}#k-{{ kamer.row_index }}">Bewerken</a>
 </div>
 
 <div class="card">

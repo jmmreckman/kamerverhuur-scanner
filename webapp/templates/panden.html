@@ -25,7 +25,8 @@
       <td><code>{{ pand.slug }}</code></td>
       <td>{{ pand.bunq_rekening_iban }}</td>
       <td>
-        <a href="{{ url_for('huurders_grid', pand_slug=pand.slug) }}">Huurders (grid)</a>
+        <a href="{{ url_for('huurders_grid', pand_slug=pand.slug) }}">Huurders bewerken</a>
+        <a href="{{ url_for('kamers_grid', pand_slug=pand.slug) }}">Kamers bewerken</a>
         &middot; <a href="{{ url_for('pand_bewerken', slug=pand.slug) }}">Bewerken</a>
         <form method="post" action="{{ url_for('pand_verwijderen', slug=pand.slug) }}" style="display:inline"
               onsubmit="return confirm('Pand \'{{ pand.naam }}\' verwijderen? Dit verwijdert het pand en al zijn kamers/huurders uit de database. De Drive-documenten blijven staan.')">

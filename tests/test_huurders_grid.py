@@ -60,52 +60,72 @@ def test_grid_toont_pagina(ctx):
     assert b"Kamer 1" in resp.data
 
 
-def test_grid_voegt_rij_toe(ctx):
-    c, config = ctx
-    _login(c)
-    resp = c.post("/pand/mahoniestraat/huurders/grid", data={
-        "rij_indices": "new0",
-        "r_new0_kamer": "Kamer 1", "r_new0_naam": "Jan",
-        "r_new0_verwacht_bedrag": "550,00", "r_new0_iban": "nl55 bunq 2000 0000 01",
-    }, follow_redirects=True)
-    assert resp.status_code == 200
-    kamers = DbClient(config, _pand()).get_kamers()
-    assert [(k.kamer, k.naam) for k in kamers] == [("Kamer 1", "Jan")]
-    assert kamers[0].verwacht_bedrag == Decimal("550.00")
-    assert kamers[0].iban == "NL55BUNQ2000000001"  # genormaliseerd (hoofdletters, geen spaties)
-
-
-def test_grid_bewerkt_bestaande_rij_en_behoudt_diepe_velden(ctx):
+def test_huurders_grid_bewerkt_en_behoudt_overige_velden(ctx):
     c, config = ctx
     client = DbClient(config, _pand())
     rid = client.voeg_kamer_toe("Kamer 1", "Jan")
-    # Zet een diep contractveld dat NIET in het grid staat; dat moet bewaard blijven.
     client.update_kamer(row_index=rid, naam="Jan", kamer="Kamer 1",
                         verwacht_bedrag=Decimal("500"), iban=None, zoekwoord=None,
-                        studentnummer="s123456")
+                        studentnummer="s123456", email="jan@example.com")
     _login(c)
     c.post("/pand/mahoniestraat/huurders/grid", data={
-        "rij_indices": str(rid),
-        f"r_{rid}_id": str(rid), f"r_{rid}_kamer": "Kamer 1",
-        f"r_{rid}_naam": "Jan de Vries", f"r_{rid}_verwacht_bedrag": "600",
+        f"r_{rid}_naam": "Jan", f"r_{rid}_verwacht_bedrag": "600",
+        f"r_{rid}_iban": "nl55 bunq 2000 0000 01", f"r_{rid}_geboorteplaats": "Rotterdam",
     }, follow_redirects=True)
     k = DbClient(config, _pand()).get_kamers()[0]
-    assert k.naam == "Jan de Vries"
     assert k.verwacht_bedrag == Decimal("600.00")
-    assert k.studentnummer == "s123456"  # diep veld bewaard
+    assert k.iban == "NL55BUNQ2000000001"
+    assert k.geboorteplaats == "Rotterdam"  # contractveld nu ook in het grid
+    assert k.studentnummer == "s123456" and k.email == "jan@example.com"  # niet meegestuurd = bewaard
 
 
-def test_grid_verwijdert_rij(ctx):
+def test_huurders_grid_toont_contractvelden_per_kolom(ctx):
+    c, config = ctx
+    rid = DbClient(config, _pand()).voeg_kamer_toe("Kamer 1", "Jan")
+    _login(c)
+    body = c.get("/pand/mahoniestraat/huurders/grid").get_data(as_text=True)
+    assert f'id="k-{rid}"' in body and f'name="r_{rid}_studentnummer"' in body
+    assert "Gegevens voor het contract" in body
+
+
+def test_huurders_grid_naamwijziging_is_huurderwissel(ctx, monkeypatch):
+    import webapp.app as appmodule
+    verhuisd = []
+    monkeypatch.setattr(appmodule.drive_sync, "verhuis_naar_oude_huurders", lambda cfg, p, n: verhuisd.append(n))
+    monkeypatch.setattr(appmodule.drive_sync, "maak_huurder_map", lambda cfg, p, n: True)
+    c, config = ctx
+    rid = DbClient(config, _pand()).voeg_kamer_toe("Kamer 1", "Jan")
+    _login(c)
+    c.post("/pand/mahoniestraat/huurders/grid", data={f"r_{rid}_naam": "Piet", f"r_{rid}_verwacht_bedrag": "600"})
+    db_client = DbClient(config, _pand())
+    assert db_client.get_kamers()[0].naam == "Piet"
+    assert verhuisd == ["Jan"]
+    assert [v.naam for v in db_client.get_alle_vertrokken_huurders()] == ["Jan"]
+
+
+def test_kamers_grid_toevoegen_hernoemen_aanbod_en_verwijderen(ctx, monkeypatch):
+    import webapp.app as appmodule
+    hernoemd = []
+    monkeypatch.setattr(appmodule.kamer_hernoemen, "hernoem_kamer",
+                        lambda cfg, slug, naam, oud, nieuw: hernoemd.append((oud, nieuw)))
     c, config = ctx
     client = DbClient(config, _pand())
-    rid1 = client.voeg_kamer_toe("Kamer 1", "Jan")
-    rid2 = client.voeg_kamer_toe("Kamer 2", "Piet")
+    bewoond = client.voeg_kamer_toe("Kamer 1", "Jan")
+    leeg = client.voeg_kamer_toe("Kamer 2")
     _login(c)
-    c.post("/pand/mahoniestraat/huurders/grid", data={
-        "rij_indices": f"{rid1},{rid2}",
-        f"r_{rid1}_id": str(rid1), f"r_{rid1}_kamer": "Kamer 1", f"r_{rid1}_naam": "Jan",
-        f"r_{rid1}_verwacht_bedrag": "500",
-        f"r_{rid2}_id": str(rid2), f"r_{rid2}_kamer": "Kamer 2", f"r_{rid2}_verwijder": "on",
-    }, follow_redirects=True)
-    kamers = DbClient(config, _pand()).get_kamers()
-    assert [k.kamer for k in kamers] == ["Kamer 1"]
+    body = c.get("/pand/mahoniestraat/kamers/grid").get_data(as_text=True)
+    assert f'name="k_{bewoond}_status"' in body and "+ Kamer toevoegen" in body
+    c.post("/pand/mahoniestraat/kamers/grid", data={
+        "kolommen": f"{bewoond},{leeg},new0",
+        f"k_{bewoond}_kamer": "Attic", f"k_{bewoond}_status": "optie", f"k_{bewoond}_prijs": "725",
+        f"k_{bewoond}_oppervlakte": "18 m²",
+        f"k_{leeg}_kamer": "Kamer 2", f"k_{leeg}_verwijder": "on",
+        "k_new0_kamer": "Kamer 3", "k_new0_status": "beschikbaar", "k_new0_studenten": "on",
+    })
+    kamers = {k.kamer: k for k in DbClient(config, _pand()).get_kamers()}
+    assert set(kamers) == {"Attic", "Kamer 3"}  # lege kamer verwijderd
+    assert hernoemd == [("Kamer 1", "Attic")]
+    a = kamers["Attic"]
+    assert a.naam == "Jan" and a.aanbod_optie and a.beschikbaar and a.advertentie_prijs == Decimal("725.00")
+    assert a.advertentie_oppervlakte == "18 m²"
+    assert kamers["Kamer 3"].beschikbaar and kamers["Kamer 3"].studenten_verplicht

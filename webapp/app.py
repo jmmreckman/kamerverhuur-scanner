@@ -1628,82 +1628,169 @@ def create_app(config: Config | None = None) -> Flask:
         return render_template(
             "huurders.html", kamers=kamers,
             vertrokken_huurders=sheet.get_recent_vertrokken_huurders(),
+            cache=state.load(pand_slug, config.state_dir),
         )
 
     def _grid_bedrag(waarde: str):
         waarde = (waarde or "").strip()
         return parse_bedrag(waarde) if waarde else None
 
+    # Verticale grids: per kamer een kolom, per veld een rij (past op een telefoon
+    # en houdt alle velden op één plek). Huurders = alles van de huidige huurder;
+    # Kamers = de kamer zelf en het aanbod (kamers toevoegen/hernoemen/verwijderen).
+    HUURDER_GRID_VELDEN = [
+        ("naam", "Huurder", "tekst"), ("kale_huurprijs", "Kale huur", "bedrag"),
+        ("servicekosten", "Servicekosten", "bedrag"), ("verwacht_bedrag", "Totale huur", "bedrag"),
+        ("borg_bedrag", "Borg", "bedrag"), ("contract_startdatum", "Start contract", "tekst"),
+        ("contract_einddatum", "Einde contract", "tekst"), ("email", "E-mail", "tekst"),
+        ("telefoonnummer", "Telefoon", "tekst"), ("iban", "IBAN", "tekst"), ("zoekwoord", "Zoekwoord", "tekst"),
+        ("opmerking", "Opmerking", "tekst"),
+        ("geboortedatum", "Geboortedatum", "tekst"), ("geboorteplaats", "Geboorteplaats", "tekst"),
+        ("studentnummer", "Studentnummer", "tekst"), ("studierichting", "Studierichting", "tekst"),
+        ("borgsteller_naam", "Borgsteller", "tekst"), ("borgsteller_relatie", "Relatie borgsteller", "tekst"),
+    ]
+    HUURDER_GRID_CONTRACT_VANAF = "geboortedatum"  # vanaf hier: kopje "Gegevens voor het contract"
+
+    def _wissel_huurder_indien_nodig(sheet, kamer: Tenant, nieuwe_naam: str) -> None:
+        """Andere (of geen) huurder op deze kamer: vertrekkende huurder archiveren
+        en zijn Drive-map naar Oude huurders; nieuwe huurder krijgt een map."""
+        if kamer.naam and kamer.naam != nieuwe_naam:
+            sheet.archiveer_vertrokken_huurder(kamer)
+            drive_sync.verhuis_naar_oude_huurders(config, g.pand, kamer.naam)
+        if nieuwe_naam and nieuwe_naam != kamer.naam:
+            drive_sync.maak_huurder_map(config, g.pand, nieuwe_naam)
+
     @app.route("/pand/<pand_slug>/huurders/grid", methods=["GET", "POST"])
     @login_required
     def huurders_grid(pand_slug: str):
-        """Spreadsheet-achtig bewerkbaar overzicht van alle kamers van dit pand -
-        vervangt het met de hand bewerken van de (nu verdwenen) Google Sheet.
-        Inline bewerken + in één keer opslaan, plus rijen toevoegen/verwijderen.
-
-        Bewust voor snelle correcties: een huurderwissel (met archivering van de
-        vertrekkende huurder en de Drive-mappen) doe je via 'Huurders → bewerken'
-        of een nieuw huurcontract - niet hier. De diepe contractvelden
-        (geboortedatum, studentnummer, borgsteller, ...) blijven bij een
-        gridwijziging ongemoeid; die bewerk je op de huurder-detailpagina."""
+        """Alle gegevens van de huidige huurders, per kamer een kolom. Een andere
+        naam invullen = huurderwissel (de vertrekkende wordt gearchiveerd)."""
         sheet = SheetClient(config, g.pand)
         if request.method == "POST":
-            huidig = {k.row_index: k for k in sheet.get_kamers()}
-            indices = [i for i in request.form.get("rij_indices", "").split(",") if i]
-            toegevoegd = verwijderd = bijgewerkt = 0
-            hernoemd: list[str] = []
-            for idx in indices:
-                rid = request.form.get(f"r_{idx}_id", "").strip()
-                verwijder = request.form.get(f"r_{idx}_verwijder") == "on"
-                kamer = request.form.get(f"r_{idx}_kamer", "").strip()
-                grid = {
-                    "naam": request.form.get(f"r_{idx}_naam", "").strip(),
-                    "kamer": kamer,
-                    "verwacht_bedrag": parse_bedrag(request.form.get(f"r_{idx}_verwacht_bedrag", "0") or "0"),
-                    "iban": request.form.get(f"r_{idx}_iban", "").strip().replace(" ", "").upper() or None,
-                    "zoekwoord": request.form.get(f"r_{idx}_zoekwoord", "").strip() or None,
-                    "kale_huurprijs": _grid_bedrag(request.form.get(f"r_{idx}_kale_huurprijs")),
-                    "servicekosten": _grid_bedrag(request.form.get(f"r_{idx}_servicekosten")),
-                    "contract_startdatum": request.form.get(f"r_{idx}_contract_startdatum", "").strip() or None,
-                    "contract_einddatum": request.form.get(f"r_{idx}_contract_einddatum", "").strip() or None,
-                    "email": request.form.get(f"r_{idx}_email", "").strip() or None,
-                    "telefoonnummer": request.form.get(f"r_{idx}_telefoonnummer", "").strip() or None,
-                    "borg_bedrag": _grid_bedrag(request.form.get(f"r_{idx}_borg_bedrag")),
-                    "opmerking": request.form.get(f"r_{idx}_opmerking", "").strip() or None,
-                }
-                if rid:
-                    bestaande = huidig.get(int(rid))
-                    if bestaande is None:
+            bijgewerkt, gewisseld = 0, []
+            try:
+                for kamer in sheet.get_kamers():
+                    sleutel = f"r_{kamer.row_index}_"
+                    if not any(k.startswith(sleutel) for k in request.form):
                         continue
-                    if verwijder:
-                        sheet.verwijder_kamer(bestaande.row_index)
+                    velden = _kamer_snapshot_velden(kamer)
+                    for veld, _label, soort in HUURDER_GRID_VELDEN:
+                        if sleutel + veld not in request.form:
+                            continue
+                        waarde = request.form.get(sleutel + veld, "").strip()
+                        if veld == "verwacht_bedrag":
+                            velden[veld] = parse_bedrag(waarde or "0")
+                        elif soort == "bedrag":
+                            velden[veld] = parse_bedrag(waarde) if waarde else None
+                        elif veld == "iban":
+                            velden[veld] = waarde.replace(" ", "").upper() or None
+                        elif veld == "naam":
+                            velden[veld] = waarde
+                        else:
+                            velden[veld] = waarde or None
+                    if velden["naam"] != kamer.naam:
+                        _wissel_huurder_indien_nodig(sheet, kamer, velden["naam"])
+                        gewisseld.append(f"{kamer.kamer}: {kamer.naam or 'leeg'} → {velden['naam'] or 'leeg'}")
+                    if velden != _kamer_snapshot_velden(kamer):
+                        sheet.update_kamer(row_index=kamer.row_index, **velden)
+                        bijgewerkt += 1
+            except ValueError:
+                flash("Een bedrag kon niet gelezen worden - vul bv. 725,00 of 725 in. Niet alles is opgeslagen.")
+                return redirect(url_for("huurders_grid", pand_slug=pand_slug))
+            flash(f"Opgeslagen: {bijgewerkt} kamer(s) bijgewerkt.")
+            if gewisseld:
+                flash("Huurderwissel (vorige huurder gearchiveerd): " + "; ".join(gewisseld))
+            return redirect(url_for("huurders", pand_slug=pand_slug))
+        return render_template(
+            "huurders_grid.html", kamers=sheet.get_kamers(), velden=HUURDER_GRID_VELDEN,
+            contract_vanaf=HUURDER_GRID_CONTRACT_VANAF,
+        )
+
+    AANBOD_STATUSSEN = [("verborgen", "Niet tonen"), ("beschikbaar", "Te huur"),
+                        ("optie", "Onder optie"), ("verhuurd", "Verhuurd")]
+
+    def _aanbod_status(k: Tenant) -> str:
+        if k.aanbod_verhuurd:
+            return "verhuurd"
+        if k.aanbod_optie:
+            return "optie"
+        return "beschikbaar" if k.beschikbaar else "verborgen"
+
+    @app.route("/pand/<pand_slug>/kamers/grid", methods=["GET", "POST"])
+    @login_required
+    def kamers_grid(pand_slug: str):
+        """De kamers zelf en hun aanbod, per kamer een kolom: naam, aanbodstatus,
+        prijs, oppervlakte, beschikbaar per/tot, borg, alleen studenten. Hier
+        voeg je kamers toe, hernoem je ze (overal mee) en verwijder je ze."""
+        sheet = SheetClient(config, g.pand)
+        if request.method != "POST":
+            return render_template("kamers_grid.html", kamers=sheet.get_kamers(),
+                                   statussen=AANBOD_STATUSSEN, aanbod_status=_aanbod_status)
+
+        def bedrag(waarde):
+            waarde = (waarde or "").strip()
+            return parse_bedrag(waarde) if waarde else None
+
+        kamers = sheet.get_kamers()
+        bijgewerkt = toegevoegd = verwijderd = 0
+        hernoemd, niet_weg = [], []
+        idxs = [i for i in request.form.get("kolommen", "").split(",") if i]
+        try:
+            for idx in idxs:
+                f = lambda veld: request.form.get(f"k_{idx}_{veld}", "").strip()  # noqa: E731
+                status = f("status") if f("status") in dict(AANBOD_STATUSSEN) else "verborgen"
+                aanbod = dict(
+                    prijs=bedrag(f("prijs")), oppervlakte=f("oppervlakte") or None,
+                    beschikbaar_per=f("beschikbaar_per") or None, beschikbaar_tot=f("beschikbaar_tot") or None,
+                    borg=bedrag(f("borg")), aanbod_verhuurd=status == "verhuurd",
+                    studenten_verplicht=f("studenten") == "on", aanbod_optie=status == "optie",
+                )
+                beschikbaar = status in ("beschikbaar", "optie")
+                naam = f("kamer")
+                if idx.startswith("new"):
+                    if naam and f("verwijder") != "on":
+                        rid = sheet.voeg_kamer_toe(naam)
+                        sheet.update_aanbod(rid, beschikbaar, None, None, **aanbod)
+                        toegevoegd += 1
+                    continue
+                kamer = next((k for k in kamers if str(k.row_index) == idx), None)
+                if kamer is None:
+                    continue
+                if f("verwijder") == "on":
+                    if kamer.naam:
+                        niet_weg.append(kamer.kamer)
+                    else:
+                        sheet.verwijder_kamer(kamer.row_index)
                         verwijderd += 1
-                        continue
-                    # Begin bij alle huidige velden (zodat de diepe contractvelden
-                    # behouden blijven) en leg de grid-kolommen eroverheen.
-                    velden = _kamer_snapshot_velden(bestaande)
-                    velden.update(grid)
-                    # Kamernaam gewijzigd: overal meehernoemen (historie,
-                    # aanmeldingen, media, WWSO in de Drive, ...), niet alleen
-                    # in deze rij - tenzij een andere rij de oude naam nog draagt.
-                    if kamer and kamer != bestaande.kamer and not any(
-                        k.kamer == bestaande.kamer for rid2, k in huidig.items() if rid2 != bestaande.row_index
-                    ):
-                        kamer_hernoemen.hernoem_kamer(
-                            config, g.pand.slug, g.pand.naam, bestaande.kamer, kamer,
-                        )
-                        hernoemd.append(f"{bestaande.kamer} → {kamer}")
-                    sheet.update_kamer(row_index=bestaande.row_index, **velden)
+                    continue
+                if naam and naam != kamer.kamer and not any(
+                    k.kamer == kamer.kamer for k in kamers if k.row_index != kamer.row_index
+                ):
+                    kamer_hernoemen.hernoem_kamer(config, g.pand.slug, g.pand.naam, kamer.kamer, naam)
+                    velden = _kamer_snapshot_velden(kamer)
+                    velden["kamer"] = naam
+                    sheet.update_kamer(row_index=kamer.row_index, **velden)
+                    hernoemd.append(f"{kamer.kamer} → {naam}")
+                oud = (kamer.beschikbaar, kamer.advertentie_prijs, kamer.advertentie_oppervlakte,
+                       kamer.advertentie_beschikbaar_per, kamer.advertentie_beschikbaar_tot,
+                       kamer.advertentie_borg, kamer.aanbod_verhuurd, kamer.studenten_verplicht,
+                       kamer.aanbod_optie)
+                nieuw = (beschikbaar, aanbod["prijs"], aanbod["oppervlakte"], aanbod["beschikbaar_per"],
+                         aanbod["beschikbaar_tot"], aanbod["borg"], aanbod["aanbod_verhuurd"],
+                         aanbod["studenten_verplicht"], aanbod["aanbod_optie"])
+                if oud != nieuw:
+                    sheet.update_aanbod(kamer.row_index, beschikbaar, kamer.advertentie_omschrijving,
+                                        kamer.advertentie_map_id, **aanbod)
                     bijgewerkt += 1
-                elif not verwijder and kamer:
-                    nieuw_id = sheet.voeg_kamer_toe(kamer)
-                    sheet.update_kamer(row_index=nieuw_id, **grid)
-                    toegevoegd += 1
-            flash(f"Huurders-grid opgeslagen: {bijgewerkt} bijgewerkt, {toegevoegd} toegevoegd, {verwijderd} verwijderd.")
-            if hernoemd:
-                flash("Kamer hernoemd (ook in historie, aanmeldingen, foto's en WWSO-rapporten): " + ", ".join(hernoemd))
-            return redirect(url_for("huurders_grid", pand_slug=pand_slug))
-        return render_template("huurders_grid.html", kamers=sheet.get_kamers())
+        except ValueError:
+            flash("Een bedrag kon niet gelezen worden - vul bv. 725,00 of 725 in. Niet alles is opgeslagen.")
+            return redirect(url_for("kamers_grid", pand_slug=pand_slug))
+        flash(f"Opgeslagen: {bijgewerkt} bijgewerkt, {toegevoegd} toegevoegd, {verwijderd} verwijderd.")
+        if hernoemd:
+            flash("Kamer hernoemd (ook in historie, aanmeldingen, foto's en WWSO-rapporten): " + ", ".join(hernoemd))
+        if niet_weg:
+            flash("Niet verwijderd (er woont nog iemand - maak de kamer eerst leeg bij Huurders): " + ", ".join(niet_weg))
+        return redirect(url_for("kamers_overzicht", pand_slug=pand_slug))
 
     @app.route("/pand/<pand_slug>/huurders/oud")
     @login_required
@@ -1764,13 +1851,7 @@ def create_app(config: Config | None = None) -> Flask:
         kamer = _kamer_of_404(sheet, kamer_naam)
         if request.method == "POST":
             velden = _kamer_form_naar_velden(request.form)
-            if kamer.naam and kamer.naam != velden["naam"]:
-                # een andere (of geen) huurder komt voor deze kamer in de plaats -
-                # bewaar de vertrekkende huurder nog even (zie Huurders-pagina).
-                sheet.archiveer_vertrokken_huurder(kamer)
-                drive_sync.verhuis_naar_oude_huurders(config, g.pand, kamer.naam)
-            if velden["naam"] and velden["naam"] != kamer.naam:
-                drive_sync.maak_huurder_map(config, g.pand, velden["naam"])
+            _wissel_huurder_indien_nodig(sheet, kamer, velden["naam"])
             if velden["kamer"] and velden["kamer"] != kamer.kamer and not any(
                 k.kamer == kamer.kamer for k in sheet.get_kamers() if k.row_index != kamer.row_index
             ):
@@ -1779,7 +1860,8 @@ def create_app(config: Config | None = None) -> Flask:
             sheet.update_kamer(row_index=kamer.row_index, **velden)
             flash(f"Kamer {velden['kamer'] or kamer_naam} bijgewerkt.")
             return redirect(url_for("huurders", pand_slug=pand_slug))
-        return render_template("huurder_bewerken.html", kamer=kamer)
+        # Het losse formulier is vervangen door het verticale huurders-grid.
+        return redirect(url_for("huurders_grid", pand_slug=pand_slug) + f"#k-{kamer.row_index}")
 
     @app.route("/pand/<pand_slug>/huurders/mailen", methods=["GET", "POST"])
     @login_required

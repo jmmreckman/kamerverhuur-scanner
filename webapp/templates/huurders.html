@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-header">
   <h1>Huurders</h1>
-  <p class="muted">Wijzigingen worden direct in de database opgeslagen</p>
+  <p class="muted">De huidige huurders. Klik op een huurder voor contract, betalingen en aanzeggen.</p>
 </div>
 {% if not current_user.beperkt %}
 <div class="pand-acties">
@@ -29,10 +29,12 @@
       <div><dt>Telefoon</dt><dd>{% if k.telefoonnummer %}<a href="tel:{{ k.telefoonnummer }}">{{ k.telefoonnummer }}</a>{% else %}-{% endif %}</dd></div>
       <div><dt>Totale huur</dt><dd>{{ k.verwacht_bedrag|eur }}</dd></div>
       <div><dt>Contract tot</dt><dd>{{ k.contract_einddatum or "-" }}</dd></div>
+      {% set cache_regel = (cache["resultaten"]|selectattr("kamer", "equalto", k.kamer)|first) if cache else none %}
+      {% if k.naam and cache_regel %}<div><dt>Betaling</dt><dd><span class="pil {{ cache_regel['status']|status_klasse }}">{{ cache_regel["status"] }}</span></dd></div>{% endif %}
     </dl>
     {% if not current_user.beperkt %}
     <div class="tegel-knoppen">
-      <a href="{{ url_for('huurder_bewerken', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">Bewerken</a>
+      <a href="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}#k-{{ k.row_index }}">Bewerken</a>
     </div>
     {% endif %}
   </div>

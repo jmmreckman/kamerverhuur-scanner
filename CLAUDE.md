@@ -201,6 +201,13 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   (`<state_dir>/kamer_aliassen.json`): oude links sturen door, oude contracten (bewust ongewijzigd)
   blijven bij de kamer zichtbaar, WWSO vindt ook een rapport onder een oude naam. Tado/evohome-
   zonenamen (de knoppen zelf) houden hun oude naam; de koppeling in Steenhub is wat telt.
+- **Kamers vs Huurders** (dec 2026): één DB-rij per kamer (kamer + huidige huurder), maar twee gescheiden
+  pagina's. **Kamers** = de kamer + aanbod (tegel -> Kamer adverteren; Bewerken = verticale grid `kamers_grid`:
+  naam/status/prijs/m²/beschikbaar/borg/studenten; kamers toevoegen/hernoemen/verwijderen, bewoonde kamer niet).
+  **Huurders** = de huurder (tegel -> `kamer_detail` = huurderpagina; Bewerken = verticale grid `huurders_grid`
+  met álle velden incl. contractgegevens, `#k-<row_index>` springt naar de kolom). Naam wijzigen in de grid =
+  huurderwissel (`_wissel_huurder_indien_nodig`: archiveren + Drive-map). Het losse formulier `huurder_bewerken`
+  is weg (GET stuurt door naar de grid; POST bestaat nog).
 - **Bezichtiging-bevestiging (groene/rode knop)** (nov 2026): de Engelstalige
   bevestigingsmail (`webapp/bezichtiging.py: bouw_bevestigingsmail`) bevat nu een
   groene knop "Yes, I confirm and will attend" en rode knop "No longer interested"

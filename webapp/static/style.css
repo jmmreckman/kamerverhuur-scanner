@@ -1103,3 +1103,18 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 }
 .tegel-knoppen a:hover { border-color: var(--muted); }
 .tegel-voormalig { opacity: 0.7; }
+
+/* Verticale grids (Huurders/Kamers bewerken): veldnamen links vast, per kamer een kolom. */
+.vgrid tbody th, .vgrid thead th:first-child {
+  position: sticky; left: 0; z-index: 1; background: var(--surface, #fff);
+  text-align: left; font-weight: 600; font-size: .85rem; padding-right: .6rem;
+}
+.vgrid thead th:first-child { z-index: 2; }
+.vgrid thead th { font-size: .85rem; }
+.vgrid select { margin: 0; padding: 3px 5px; font-size: .9rem; }
+.vgrid .vgrid-kop th { background: var(--bg, #f3f4f6); color: var(--muted); font-size: .8rem;
+  text-transform: uppercase; letter-spacing: .03em; padding-top: .6rem; }
+.vgrid th.vgrid-doel { color: var(--primary); }
+.vgrid tbody th, .vgrid thead th { text-transform: none; letter-spacing: 0; }
+.vgrid tbody th { white-space: normal; min-width: 6.5rem; max-width: 7.5rem; line-height: 1.2; }
+.vgrid td input[type="text"] { width: 9.5rem; }
