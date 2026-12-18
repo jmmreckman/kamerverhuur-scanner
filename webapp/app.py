@@ -2293,6 +2293,7 @@ def create_app(config: Config | None = None) -> Flask:
             "bezichtigingen_overzicht.html", actief=actief, afgezegd=afgezegd,
             actieve_datums=actieve_datums,
             REACTIE_BEVESTIGD=bezichtiging.REACTIE_BEVESTIGD,
+            vandaag=date.today().isoformat(),
         )
 
     @app.route("/pand/<pand_slug>/bezichtiging/<token>/<actie>")
@@ -2463,6 +2464,109 @@ def create_app(config: Config | None = None) -> Flask:
             app.logger.exception("Afwijsmail bezichtiging mislukt (id %s).", bez["id"])
             flash(f"{bez['naam']} staat op Afgezegd, maar de mail is niet verstuurd - controleer het e-mailadres.")
         return terug
+
+    # --- Na de bezichtiging: "wil je huren?" (groene/rode knop + opmerking) ---
+
+    @app.route("/pand/<pand_slug>/aanmeldingen/bezichtigingen/interesse", methods=["POST"])
+    @login_required
+    def interesse_voorbeeld(pand_slug: str):
+        """Voorbeeldscherm: bewerkbare mail aan één bezichtiger met de vraag of
+        hij/zij wil huren. Er gaat pas iets weg na "Versturen"."""
+        sheet = SheetClient(config, g.pand)
+        bez = _bezichtiging_uit_form(sheet)
+        if bez is None:
+            return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        if not bez["email"] or not bez["token"]:
+            flash(f"Geen e-mailadres of link bekend voor {bez['naam']} - kan de vraag niet versturen.")
+            return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        try:
+            datum = date.fromisoformat(bez["datum"])
+        except ValueError:
+            datum = date.today()
+        concept = bezichtiging.bouw_interessemail_concept(g.pand, datum)
+        concept = {k: bezichtiging._vul_in(v, bez) for k, v in concept.items()}
+        return render_template(
+            "interesse_voorbeeld.html", bez=bez, onderwerp=concept["onderwerp"], tekst=concept["tekst"],
+        )
+
+    @app.route("/pand/<pand_slug>/aanmeldingen/bezichtigingen/interesse/versturen", methods=["POST"])
+    @login_required
+    def interesse_versturen(pand_slug: str):
+        sheet = SheetClient(config, g.pand)
+        terug = redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+        onderwerp = request.form.get("onderwerp", "").strip()
+        tekst = request.form.get("tekst", "").strip()
+        bez = _bezichtiging_uit_form(sheet)
+        if bez is None:
+            return terug
+        if not onderwerp or not tekst or not bez["token"] or not bez["email"]:
+            flash("Onderwerp en tekst zijn nodig - er is niets verstuurd.")
+            return terug
+
+        def link(keuze):
+            return url_for("interesse_reactie", pand_slug=pand_slug, token=bez["token"],
+                           keuze=keuze, _external=True)
+
+        mail = bezichtiging.interessemail_per_ontvanger(onderwerp, tekst, bez, link("ja"), link("nee"))
+        kopie = _ontvangers(g.pand.slug, "bezichtigingen", config.email_bcc_beheerder or config.email_bcc)
+        try:
+            verstuur_email(config, bez["email"], mail["onderwerp"], mail["tekst"], bcc=kopie, html=mail["html"])
+        except MailError:
+            app.logger.exception("Interessemail bezichtiging mislukt (id %s).", bez["id"])
+            flash(f"Versturen naar {bez['naam']} mislukt - controleer het e-mailadres.")
+            return terug
+        sheet.zet_interesse_gevraagd(bez["id"])
+        flash(f"Vraag \"wil je huren?\" verstuurd naar {bez['naam']}.")
+        return terug
+
+    @app.route("/pand/<pand_slug>/interesse/<token>/<keuze>", methods=["GET", "POST"])
+    def interesse_reactie(pand_slug: str, token: str, keuze: str):
+        """Publieke landingspagina (geen login) van de groene/rode knop uit de
+        "wil je huren?"-mail. Rood: direct vastgelegd. Groen: eerst een formulier
+        met opmerkingenveld en een knop om het definitief door te geven; daarna
+        gaat automatisch het documentverzoek (upload-link) naar de kandidaat en
+        krijgt de beheerder een seintje met de opmerking."""
+        if keuze not in (bezichtiging.INTERESSE_JA, bezichtiging.INTERESSE_NEE):
+            abort(404)
+        sheet = SheetClient(config, g.pand)
+        bez = sheet.get_bezichtiging_via_token(token)
+        if bez is None:
+            return render_template("interesse_reactie.html", pand=g.pand, onbekend=True), 404
+        if keuze == bezichtiging.INTERESSE_NEE:
+            bez = sheet.zet_interesse_via_token(token, bezichtiging.INTERESSE_NEE)
+            return render_template("interesse_reactie.html", pand=g.pand, bez=bez, token=token, nee=True)
+        if request.method == "GET":
+            return render_template("interesse_reactie.html", pand=g.pand, bez=bez, token=token, formulier=True)
+
+        al_ja = bez["interesse"] == bezichtiging.INTERESSE_JA
+        bez = sheet.zet_interesse_via_token(token, bezichtiging.INTERESSE_JA, request.form.get("opmerking", ""))
+        if not al_ja:
+            _stuur_documentverzoek_na_interesse(g.pand, bez)
+        return render_template("interesse_reactie.html", pand=g.pand, bez=bez, token=token, ja=True)
+
+    def _stuur_documentverzoek_na_interesse(pand, bez: dict) -> None:
+        """Best-effort: documentverzoek (upload-link) naar de kandidaat en een
+        seintje aan de beheerder. Een mislukte mail mag de pagina niet breken."""
+        try:
+            verzoek = documentverzoek.start_documentverzoek(
+                pand.slug, bez["kamer"], bez["naam"], bez["email"], bez["telefoon"], config.state_dir,
+            )
+            if not verzoek.get("verzonden_op"):
+                mail = documentverzoek.bouw_documentverzoek_mail(
+                    pand, bez["kamer"], bez["naam"], _upload_url(verzoek["token"]), na_interesse=True,
+                )
+                verstuur_email(config, bez["email"], mail["onderwerp"], mail["tekst"],
+                               bcc=_ontvangers(pand.slug, "contracten", config.email_bcc))
+                documentverzoek.markeer_verzonden(pand.slug, verzoek["sleutel"], config.state_dir)
+        except MailError:
+            app.logger.exception("Documentverzoek na interesse mislukt (bezichtiging %s).", bez["id"])
+        ontvangers = _ontvangers(pand.slug, "bezichtigingen", config.email_bcc_beheerder or config.email_bcc)
+        if ontvangers:
+            melding = bezichtiging.bouw_interesse_melding(pand, bez)
+            try:
+                verstuur_email(config, ontvangers[0], melding["onderwerp"], melding["tekst"], bcc=ontvangers[1:])
+            except MailError:
+                app.logger.exception("Melding 'wil huren' aan de beheerder mislukt.")
 
     # --- Documenten opvragen bij de gekozen kandidaat (na de bezichtiging) ---
 

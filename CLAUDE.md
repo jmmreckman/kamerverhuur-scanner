@@ -216,6 +216,12 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   en wie afzegt zakt naar een aparte **Afgezegd**-sectie (blijft wél in de lijst,
   tijdslot weer vrij). `DbClient.get_bezichtigingen_rijk()` + `zet_reactie_via_token()`;
   `get_bezichtigingen()`/`groepeer_per_datum()` bleven 10-koloms (ongewijzigd).
+- **"Wil je huren?" na de bezichtiging** (dec 2026): per bezichtiger een groene knop op het bezichtigingen-
+  overzicht -> bewerkbare voorbeeldmail (`interesse_voorbeeld`) -> mail met groene/rode knop (zelfde `token` als de
+  bevestigingsmail). Publieke route `/pand/<slug>/interesse/<token>/<ja|nee>`: rood = direct vastgelegd; groen =
+  formulier met opmerking (startdatum/voorkeur kamer) + definitief-knop, daarna automatisch het documentverzoek
+  (`bouw_documentverzoek_mail(..., na_interesse=True)`, zonder toezegging) en een seintje aan de beheerder. Kolommen
+  `interesse`/`interesse_op`/`interesse_opmerking`/`interesse_gevraagd_op` op `bezichtigingen`.
 - **Postvak info@ - alleen nog de basislaag** (UI weggehaald dec 2026; de gebruiker leest info@ in de
   Gmail-app). `webapp/postvak.py` blijft bewaard (los getest in `tests/test_postvak.py`): live IMAP op
   info@ (`SMTP_USERNAME`/`SMTP_PASSWORD`, `STEENHUB_IMAP_HOST`), geen eigen opslag - `verbind`,

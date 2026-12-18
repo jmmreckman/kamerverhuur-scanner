@@ -511,3 +511,76 @@ def bouw_overzichtsmail_beheerders(pand: Pand, afspraken: list[dict], datum: dat
         + "\n\n- Steenhub (automatisch bericht)"
     )
     return {"onderwerp": onderwerp, "tekst": tekst}
+
+
+# --- Na de bezichtiging: "wil je de kamer huren?" (groene/rode knop) ---
+
+INTERESSE_JA = "ja"
+INTERESSE_NEE = "nee"
+
+
+def bouw_interessemail_concept(pand: Pand, datum: date) -> dict[str, str]:
+    """Bewerkbaar concept (Engels) van de mail aan de bezichtigers van `datum`.
+    {naam} en {kamer} worden per ontvanger ingevuld; de groene en rode knop komen
+    er bij het versturen automatisch onder (zie interessemail_per_ontvanger)."""
+    onderwerp = f"Would you like to rent the room at {pand.naam}?"
+    tekst = (
+        "Dear {naam},\n\n"
+        f"Thank you for coming to the viewing of the room at {pand.naam} ({{kamer}}) "
+        f"on {datum.strftime('%d-%m-%Y')}.\n\n"
+        "Are you interested in renting this room? Please let us know with one of the buttons below. "
+        "If you are, you can add any remarks, such as your preferred start date or a preference for a "
+        "particular room. You will then directly receive an email to upload your documents, so we can "
+        "prepare the draft rental agreement.\n\n"
+        "Kind regards,\nSteenhub"
+    )
+    return {"onderwerp": onderwerp, "tekst": tekst}
+
+
+def _vul_in(tekst: str, bez: dict) -> str:
+    return tekst.replace("{naam}", bez.get("naam") or "there").replace("{kamer}", bez.get("kamer") or "")
+
+
+def interessemail_per_ontvanger(onderwerp: str, tekst: str, bez: dict, ja_url: str, nee_url: str) -> dict[str, str]:
+    """Maakt van het (bewerkte) concept de mail voor één bezichtiger: platte
+    tekst met beide links als terugval, plus een HTML-variant met knoppen."""
+    from markupsafe import escape
+
+    ingevuld = _vul_in(tekst, bez)
+    plat = (
+        f"{ingevuld}\n\n"
+        f"  YES, I would like to rent the room: {ja_url}\n"
+        f"  NO, I'm no longer interested: {nee_url}\n"
+    )
+    alineas = "".join(
+        f"<p>{str(escape(a)).replace(chr(10), '<br>')}</p>" for a in ingevuld.split("\n\n") if a.strip()
+    )
+    knop = (
+        "display:inline-block;padding:14px 26px;margin:6px 0;border-radius:8px;"
+        "font-weight:700;font-size:16px;text-decoration:none;color:#ffffff;"
+    )
+    html = (
+        '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1a1a1a;'
+        'max-width:520px;margin:0 auto;line-height:1.5">'
+        f"{alineas}"
+        f'<p style="margin:14px 0 6px"><a href="{ja_url}" '
+        f'style="{knop}background:#1a9850">&#10003;&nbsp; Yes, I would like to rent the room</a></p>'
+        f'<p style="margin:0 0 18px"><a href="{nee_url}" '
+        f'style="{knop}background:#d73027">&#10007;&nbsp; No, I\'m no longer interested</a></p>'
+        "</div>"
+    )
+    return {"onderwerp": _vul_in(onderwerp, bez), "tekst": plat, "html": html}
+
+
+def bouw_interesse_melding(pand: Pand, bez: dict) -> dict[str, str]:
+    """Korte (NL) melding aan de beheerder: iemand wil huren, met de opmerking."""
+    opm = bez.get("interesse_opmerking") or "(geen opmerking)"
+    return {
+        "onderwerp": f"{bez['naam']} wil huren - {pand.naam}, {bez['kamer']}",
+        "tekst": (
+            f"{bez['naam']} ({bez['email']}) heeft na de bezichtiging van {bez['datum']} doorgegeven de kamer "
+            f"{bez['kamer']} in {pand.naam} te willen huren.\n\nOpmerking:\n{opm}\n\n"
+            "Het documentverzoek is automatisch verstuurd. Zodra de documenten binnen zijn, "
+            "staat het concept-huurcontract klaar om na te kijken en zelf te versturen."
+        ),
+    }

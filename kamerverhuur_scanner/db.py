@@ -172,7 +172,11 @@ CREATE TABLE IF NOT EXISTS bezichtigingen (
     reactie TEXT NOT NULL DEFAULT '',
     reactie_op TEXT NOT NULL DEFAULT '',
     reminder_op TEXT NOT NULL DEFAULT '',
-    afgewezen_op TEXT NOT NULL DEFAULT ''
+    afgewezen_op TEXT NOT NULL DEFAULT '',
+    interesse TEXT NOT NULL DEFAULT '',
+    interesse_op TEXT NOT NULL DEFAULT '',
+    interesse_opmerking TEXT NOT NULL DEFAULT '',
+    interesse_gevraagd_op TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_bezichtigingen_pand ON bezichtigingen(pand_slug, id);
 
@@ -229,6 +233,11 @@ _EXTRA_KOLOMMEN = {
         ("reactie_op", "TEXT NOT NULL DEFAULT ''"),
         ("reminder_op", "TEXT NOT NULL DEFAULT ''"),
         ("afgewezen_op", "TEXT NOT NULL DEFAULT ''"),
+        # Na de bezichtiging: "wil je huren?" (groene/rode knop + opmerking).
+        ("interesse", "TEXT NOT NULL DEFAULT ''"),
+        ("interesse_op", "TEXT NOT NULL DEFAULT ''"),
+        ("interesse_opmerking", "TEXT NOT NULL DEFAULT ''"),
+        ("interesse_gevraagd_op", "TEXT NOT NULL DEFAULT ''"),
     ],
     "vertrokken": [("iban", "TEXT"), ("zoekwoord", "TEXT"), ("verwacht_bedrag", "TEXT")],
 }

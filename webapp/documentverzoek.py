@@ -250,6 +250,7 @@ def zet_ai_resultaat(
 
 def bouw_documentverzoek_mail(
     pand: Pand, kamer: str, naam: str, upload_url: str, vraag_inschrijving: bool = False,
+    na_interesse: bool = False,
 ) -> dict[str, str]:
     """Stelt de (Engelstalige) mail op waarmee, na de bezichtiging, om
     documenten wordt gevraagd bij de gekozen kandidaat-huurder - de beheerder
@@ -262,10 +263,17 @@ def bouw_documentverzoek_mail(
         if vraag_inschrijving else ""
     )
     onderwerp = f"Documents needed - {pand.naam}, {kamer}".strip()
+    # na_interesse: automatisch verstuurd zodra iemand na de bezichtiging "ik wil
+    # huren" aanklikt - dan nog géén toezegging (er kunnen meer gegadigden zijn).
+    opening = (
+        f"Thank you for letting us know you would like to rent the room at {pand.naam} ({kamer})!"
+        if na_interesse else
+        f"Great news - following our viewing, we would love to welcome you as the new tenant for "
+        f"the room at {pand.naam} ({kamer})!"
+    )
     tekst = (
         f"Dear {naam_of_daar},\n\n"
-        f"Great news - following our viewing, we would love to welcome you as the new tenant for "
-        f"the room at {pand.naam} ({kamer})!\n\n"
+        f"{opening}\n\n"
         f"To draw up the draft rental agreement, could you please upload the following documents "
         f"via the secure link below:\n\n"
         f"   - A copy of your ID card or passport\n"

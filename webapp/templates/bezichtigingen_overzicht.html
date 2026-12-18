@@ -26,15 +26,28 @@
           {% else %}
           <span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#eef0f3;color:#667;font-weight:600;font-size:.82rem;white-space:nowrap">Wacht op reactie</span>
           {% endif %}
+          {% if b.interesse == 'ja' %}
+          <div style="margin-top:.3rem"><span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#1a9850;color:#fff;font-weight:600;font-size:.82rem;white-space:nowrap">&#10003; Wil huren</span></div>
+          {% elif b.interesse == 'nee' %}
+          <div style="margin-top:.3rem"><span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#fbe3e1;color:#b3261e;font-weight:600;font-size:.82rem;white-space:nowrap">Geen interesse</span></div>
+          {% elif b.interesse_gevraagd_op %}
+          <div class="muted" style="font-size:.8rem;margin-top:.3rem;white-space:nowrap">Huurvraag gestuurd {{ b.interesse_gevraagd_op }}</div>
+          {% endif %}
         </td>
         <td>{{ b.datum }}</td>
         <td>{{ b.tijd_start }} - {{ b.tijd_eind }}</td>
-        <td>{{ b.naam }}</td>
+        <td>{{ b.naam }}{% if b.interesse_opmerking %}<div class="muted" style="font-size:.82rem;max-width:22rem;white-space:pre-line">&ldquo;{{ b.interesse_opmerking }}&rdquo;</div>{% endif %}</td>
         <td>{{ b.kamer }}</td>
         <td>{{ b.manier }}</td>
         <td>{{ b.bel_nummer }}</td>
         <td>{{ b.email }}</td>
         <td style="white-space:nowrap">
+          {% if b.token and b.email and b.datum <= vandaag and b.interesse != 'ja' %}
+          <button class="btn btn-xs" type="submit" name="bezichtiging_id" value="{{ b.id }}"
+                  style="background:#1a9850;border-color:#1a9850;margin-bottom:.25rem"
+                  formaction="{{ url_for('interesse_voorbeeld', pand_slug=huidig_pand.slug) }}">
+            {% if b.interesse_gevraagd_op %}Opnieuw vragen: wil je huren?{% else %}Vragen: wil je huren?{% endif %}</button><br>
+          {% endif %}
           {% if not b.reactie and b.token %}
           <button class="btn btn-secondary btn-xs js-busy" type="submit" name="bezichtiging_id" value="{{ b.id }}"
                   formaction="{{ url_for('bezichtiging_bevestig_reminder', pand_slug=huidig_pand.slug) }}"

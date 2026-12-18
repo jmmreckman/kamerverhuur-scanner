@@ -493,6 +493,8 @@ class DbClient:
         d["reactie_op"] = str(row["reactie_op"] or "")
         d["reminder_op"] = str(row["reminder_op"] or "")
         d["afgewezen_op"] = str(row["afgewezen_op"] or "")
+        for k in ("interesse", "interesse_op", "interesse_opmerking", "interesse_gevraagd_op"):
+            d[k] = str(row[k] or "")
         return d
 
     def get_bezichtiging(self, rijnummer: int) -> dict | None:
@@ -533,6 +535,48 @@ class DbClient:
             conn.commit()
         finally:
             conn.close()
+
+    def zet_interesse_gevraagd(self, rijnummer: int) -> None:
+        """Onthoudt wanneer de "wil je huren?"-mail naar deze bezichtiger ging."""
+        conn = self._verbind()
+        try:
+            conn.execute(
+                "UPDATE bezichtigingen SET interesse_gevraagd_op = ? WHERE id = ? AND pand_slug = ?",
+                (nu_amsterdam().strftime("%d-%m-%Y %H:%M"), rijnummer, self._slug),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def get_bezichtiging_via_token(self, token: str) -> dict | None:
+        if not token:
+            return None
+        conn = self._verbind()
+        try:
+            row = conn.execute(
+                "SELECT * FROM bezichtigingen WHERE pand_slug = ? AND token = ?", (self._slug, token)
+            ).fetchone()
+        finally:
+            conn.close()
+        return self._bezichtiging_dict(row) if row else None
+
+    def zet_interesse_via_token(self, token: str, interesse: str, opmerking: str = "") -> dict | None:
+        """Zet de reactie op de "wil je huren?"-mail ('ja'/'nee', plus een vrije
+        opmerking). Laatste klik wint. None bij een onbekende token."""
+        if not token:
+            return None
+        conn = self._verbind()
+        try:
+            conn.execute(
+                "UPDATE bezichtigingen SET interesse = ?, interesse_op = ?, interesse_opmerking = ? "
+                "WHERE pand_slug = ? AND token = ?",
+                (interesse, nu_amsterdam().strftime("%d-%m-%Y %H:%M"), (opmerking or "").strip()[:2000],
+                 self._slug, token),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return self.get_bezichtiging_via_token(token)
 
     def zet_reactie_via_token(self, token: str, reactie: str) -> dict | None:
         """Zet de reactie ('bevestigd'/'afgezegd') van een aanmelder op basis van
