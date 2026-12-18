@@ -117,7 +117,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 - **Geen `--no-cache`** en **niet álle services tegelijk** herbouwen. Per push alleen
   de services van de app die je uitrolt, mét laag-cache:
   - **steenhub-deploy:** git pull op VPS, dan `docker compose build app
-    dagelijkse-check winst-snapshot mail-inname verwarming-check` + `up -d` van diezelfde
+    dagelijkse-check winst-snapshot verwarming-check` + `up -d` van diezelfde
     services (ze delen één image).
   - **kansen-deploy:** bouwt `fundazoeker kansen beschikbaarheid-check
     vergunningen-index` vanaf een remote git-context (kortlevende `GITHUB_TOKEN` via
@@ -255,37 +255,10 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   bedrag + jaarrente% → maandrente, meegeteld in een **totale rentedekking** (alle
   kale huur ÷ álle rentelasten incl. lening) — bewust los van en náást de Domivest-
   ICR getoond (zie §10: een familielening is voor Domivest eigen middelen, niet ICR).
-- **Communicatie-/onderhoudsmodule** (okt 2026): `webapp/communicatie_db.py`
-  (SQLite-opslag in `state_dir/communicatie.db`: contacten, berichten, klussen,
-  vakmannen, acties — pure laag, los getest), `webapp/communicatie_ai.py`
-  (AI-concept/samenvatting + stijl-nacheck tegen `;`/`—`/AI-stopwoorden + de
-  vaste vakman-mail; óók `beantwoord_vraag` = interne vraag over het dossier
-  zonder mail, en `werk_samenvatting_bij` = incrementeel samenvatten), `webapp/
-  mail_import.py` + `scripts/gmail_backfill.py` (eenmalige, **hervatbare**
-  Gmail-IMAP-backfill; slaat al-samengevatte huurders over), `webapp/whatsapp_import.py`
-  (parset een geëxporteerde WhatsApp-chat `.txt` → tijdlijn; per huurder zelf
-  uploaden/plakken, géén WhatsApp-API; dedup via gesynthetiseerd message_id).
-  **Fase 2 — dagelijkse mail-inname** (okt 2026, slapend tot creds): `webapp/
-  mail_inname.py` + `scripts/mail_inname.py` (compose-service `mail-inname`, 1x/dag
-  ~07:00). Leest twee eigen Strato-mailboxen: `onderhoud@` opent een
-  onderhoudsticket bij de huurder + logt de mail; `communicatie@` logt bij de
-  huurder (kanaal communicatie) + AI beoordeelt of een antwoord nodig is -> concept
-  in de goedkeuringswachtrij. **Koppeling: de mail wordt doorzocht op een bekend
-  huurder-adres** (werkt dus ook bij doorsturen, waar jij de afzender bent); geen
-  match -> "nog koppelen"-actie (`type inkomend-ongekoppeld`, pand_slug NULL, alleen
-  zichtbaar voor volledige-toegang). Idempotent op Message-ID + \Seen-na-verwerking.
-  Samenvatting-bijwerken is incrementeel (alleen nieuwe berichten invouwen) met een
-  knop "Volledig opnieuw". AI-calls hebben een 45s-timeout (gunicorn-worker 120s).
-  Schermen: communicatie per huurder (Huurders →
-  Communicatie), centrale **Onderhoud**-tickets, **Openstaande acties**
-  (goedkeuringswachtrij → versturen via de bestaande mailer), klusjesmannen-beheer,
-  en "Wat vraagt aandacht" op de pandkiezer-startpagina. Alles respecteert de
-  pand-toegang per gebruiker. Nog aan te zetten: de mailboxen `onderhoud@`/
-  `communicatie@` aanmaken (Strato) + hun IMAP-creds als env. Backfill was eenmalig
-  (Gmail app-wachtwoord mag ingetrokken). Nieuwe env: `BEHEERDER_TELEFOON`
-  (vakman-mail), `GMAIL_IMAP_USER/GMAIL_IMAP_PASSWORD/GMAIL_EIGEN_ADRES` (backfill),
-  `STEENHUB_IMAP_HOST` (default imap.strato.com), `ONDERHOUD_IMAP_USER/PASSWORD`,
-  `COMMUNICATIE_IMAP_USER/PASSWORD` (Fase 2). Plan: `docs/communicatie-onderhoud-plan.md`.
+- **Communicatie-/onderhoudsmodule: verwijderd (dec 2026)** - huurderscommunicatie, AI-concepten,
+  onderhoudstickets, klusjesmannen, goedkeuringswachtrij, WhatsApp-/Gmail-import en de service
+  `mail-inname` werden niet gebruikt en zijn helemaal weggehaald (zie git-historie). Niet terugbouwen
+  zonder dat de gebruiker erom vraagt; de site moet simpel en snel blijven.
 - **Verwarmingsmodule (Tado)** (nov 2026): monitoring + vriendelijke terugschakeling
   per kamer. Pure lagen los getest: `kamerverhuur_scanner/verwarming_db.py` (SQLite
   `verwarming.db` in state_dir: `zone_config` = ontdekte Tado-zones + door de gebruiker

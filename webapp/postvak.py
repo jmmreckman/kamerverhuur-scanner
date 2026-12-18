@@ -13,7 +13,7 @@ dat IMAP voor dat postvak aanstaat bij Strato.
 
 De pure parse-functies (`parse_headers`, `parse_bericht`, `antwoord_velden`)
 werken op rauwe bytes en zijn los testbaar; de IMAP-functies zijn dunne I/O
-eromheen. Hergebruikt `webapp/mail_inname.py` voor de verbinding.
+eromheen.
 """
 from __future__ import annotations
 
@@ -26,9 +26,10 @@ from email.utils import parseaddr, parsedate_to_datetime
 
 from kamerverhuur_scanner.config import Config
 
-from . import mail_inname
 
-MailFout = mail_inname.MailInnameError
+
+class MailFout(RuntimeError):
+    pass
 
 _UID_RE = re.compile(rb"UID (\d+)")
 _FLAGS_RE = re.compile(rb"FLAGS \(([^)]*)\)")
@@ -48,7 +49,17 @@ def verbind(config: Config):
     (met `imap.logout()`), bij voorkeur in een try/finally."""
     if not creds_aanwezig(config):
         raise MailFout("Het info@-postvak is nog niet ingesteld (SMTP_USERNAME/SMTP_PASSWORD ontbreekt).")
-    return mail_inname.verbind(config.steenhub_imap_host, config.smtp_username, config.smtp_password)
+    host, gebruiker = config.steenhub_imap_host, config.smtp_username
+    try:
+        imap = imaplib.IMAP4_SSL(host)
+        imap.login(gebruiker, config.smtp_password)
+    except (imaplib.IMAP4.error, OSError) as exc:
+        raise MailFout(f"Kon niet inloggen op {host} als {gebruiker}: {exc}") from exc
+    try:
+        imap.sock.settimeout(120)
+    except OSError:
+        pass
+    return imap
 
 
 # --- Pure parse-helpers (los testbaar) ------------------------------------

@@ -50,7 +50,6 @@ def _opzet(tmp_path):
         )
 
     _maak_db(tmp_path / "steenhub.db", ["huurders", "historie", "aanmeldingen", "bezichtigingen", "vertrokken"], _panden)
-    _maak_db(tmp_path / "communicatie.db", ["contacten", "klussen"])
     _maak_db(tmp_path / "verwarming.db", ["zone_config"])
     (tmp_path / "verzonden_mails_mahoniestraat.json").write_text(json.dumps({
         "BG straatkant|herinnering|2026-07": "x", "BG tuinkant|herinnering|2026-07": "y",
@@ -78,7 +77,6 @@ def test_hernoem_kamer_overal(tmp_path):
         assert _kamers(tmp_path / "steenhub.db", t) == [
             ("ander", "BG straatkant"), ("mahoniestraat", "BG tuinkant"), ("mahoniestraat", "Ground floor street side"),
         ]
-    assert ("mahoniestraat", "Ground floor street side") in _kamers(tmp_path / "communicatie.db", "klussen")
     assert ("mahoniestraat", "Ground floor street side") in _kamers(tmp_path / "verwarming.db", "zone_config")
 
     conn = sqlite3.connect(tmp_path / "steenhub.db")

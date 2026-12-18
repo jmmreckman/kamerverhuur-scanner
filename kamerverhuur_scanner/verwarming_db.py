@@ -1,6 +1,6 @@
 """SQLite-opslag voor de verwarmingsmodule (Tado-monitoring + terugschakeling).
 
-Waarom een eigen SQLite-bestand (los van `communicatie.db`)? De verwarmingsdata
+Waarom een eigen SQLite-bestand? De verwarmingsdata
 is een tijdreeks: per zone (= radiatorknop/thermostaat) elke ~15 minuten een
 meting (binnentemperatuur, setpoint, stookvermogen). Daar wil je op kunnen
 filteren/aggregeren ("laatste stand per kamer", "gemiddelde van deze week",

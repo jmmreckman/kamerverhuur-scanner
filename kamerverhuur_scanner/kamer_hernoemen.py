@@ -2,7 +2,7 @@
 
 De kamernaam is in Steenhub geen los label maar een sleutel: hij staat in de
 hoofddatabase (huurders, betaalhistorie, aanmeldingen, bezichtigingen,
-vertrokken), in de communicatie- en verwarmingsdatabase, in de kleine
+vertrokken), in de verwarmings- en Kamernet-database, in de kleine
 JSON-state (handmatig betaald, verzonden herinneringen, afgehandelde
 aanzeggingen, betaalcache), in de mapnamen van de lokale media (aanbodfoto's,
 inschrijvingsbewijzen), in de documentverzoeken, in de sleutellijst van het
@@ -36,7 +36,6 @@ ALIAS_BESTAND = "kamer_aliassen.json"
 # Tabellen (met kolommen pand_slug + kamer) per database-bestand in state_dir.
 _DB_TABELLEN = {
     "steenhub.db": ["huurders", "historie", "aanmeldingen", "bezichtigingen", "vertrokken"],
-    "communicatie.db": ["contacten", "klussen"],
     "verwarming.db": ["zone_config"],
     "kamernet.db": ["advertentie", "auto_reactie"],
 }

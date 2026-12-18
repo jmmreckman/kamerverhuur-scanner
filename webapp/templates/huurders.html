@@ -30,7 +30,6 @@
       <div><dt>Contract tot</dt><dd>{{ k.contract_einddatum or "-" }}</dd></div>
     </dl>
     <div class="tegel-knoppen">
-      {% if k.naam %}<a href="{{ url_for('huurder_communicatie', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">Communicatie</a>{% endif %}
       <a href="{{ url_for('huurder_bewerken', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">Bewerken</a>
     </div>
   </div>

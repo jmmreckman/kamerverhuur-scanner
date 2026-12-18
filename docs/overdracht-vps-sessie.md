@@ -47,7 +47,7 @@ git fetch origin <branch>
 git checkout <branch>
 git reset --hard origin/<branch>          # <-- LET OP
 cd deploy
-docker compose build app dagelijkse-check winst-snapshot mail-inname verwarming-check
+docker compose build app dagelijkse-check winst-snapshot verwarming-check
 docker compose up -d   <dezelfde services>
 ```
 

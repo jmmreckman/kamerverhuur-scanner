@@ -14,7 +14,7 @@ aanmeldingen/bezichtigingen/vertrokken lopen via kamerverhuur_scanner/db_client.
 methodes en retourtypes.
 
 Concurrency: meerdere gunicorn-workers én de achtergrondscripts (dagelijkse
-controle, winst-snapshot, mail-inname, verwarming-check) openen hetzelfde
+controle, winst-snapshot, verwarming-check) openen hetzelfde
 bestand. WAL-modus + een ruime busy_timeout laten gelijktijdige lezers en één
 schrijver netjes samenwerken; de schrijfacties zijn allemaal kort.
 """
