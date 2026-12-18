@@ -51,18 +51,22 @@
   </section>
   {% endfor %}
 {% else %}
+  {% for b in blokken %}
   <section class="todo-groep">
-    <h2>Alle taken <button type="button" class="todo-plus" data-pand="" aria-label="Taak toevoegen">+</button></h2>
-    <ul class="todo-lijst">
-      {% for t in taken %}{{ taak_item(t) }}{% endfor %}
+    <h2>{{ b.titel }} <button type="button" class="todo-plus" data-wanneer="{{ b.wanneer }}" aria-label="Taak toevoegen aan {{ b.titel }}">+</button></h2>
+    <ul class="todo-lijst" data-wanneer="{{ b.wanneer }}">
+      {% for t in b.taken %}{{ taak_item(t) }}{% endfor %}
     </ul>
-    {% if not taken %}<p class="muted todo-leeg">Niets te doen.</p>{% endif %}
   </section>
+  {% endfor %}
 {% endif %}
 
 {% if afgerond %}
+<form id="todo-leegmaken" method="post" action="{{ url_for('todo_afgerond_leegmaken') }}"></form>
 <details class="todo-afgerond">
-  <summary>Afgerond ({{ afgerond|length }})</summary>
+  <summary>Afgerond ({{ afgerond|length }})
+    <button class="todo-leegknop" type="submit" form="todo-leegmaken"
+            onclick="event.stopPropagation(); return confirm('Alle afgeronde taken definitief verwijderen?')">Leegmaken</button></summary>
   <ul class="todo-lijst">
     {% for t in afgerond %}
     <li class="todo-item klaar" style="--tk: {{ kleur_per_slug.get(t.pand_slug or '', '#94a3b8') }}">
@@ -80,6 +84,7 @@
 <p class="muted todo-hint">Tik op een taak om hem te wijzigen, houd hem ingedrukt om te slepen{% if weergave == 'pand' %} (ook naar een ander pand){% endif %}.</p>
 
 <form class="todo-invoer" method="post" action="{{ url_for('todo_nieuw') }}">
+  <input type="hidden" name="wanneer" value="vandaag">
   <div class="todo-chips" hidden>{{ chips("" if algemeen_mag else (panden[0].slug if panden else "")) }}</div>
   <div class="todo-invoer-rij">
     <input type="text" name="tekst" maxlength="500" required placeholder="Ik wil..." autocomplete="off" enterkeyhint="done">
@@ -142,7 +147,15 @@
   .todo-chip input:checked + span { background: var(--tk); color: #fff; border-color: var(--tk); text-shadow: 0 1px 1px rgba(0,0,0,.25); }
 
   .todo-afgerond { margin-top: 1.6rem; }
-  .todo-afgerond summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+  .todo-afgerond summary { cursor: pointer; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: .5rem; list-style: none; }
+  .todo-afgerond summary::before { content: "▸"; }
+  .todo-afgerond[open] summary::before { content: "▾"; }
+  .todo-afgerond summary::-webkit-details-marker { display: none; }
+  .todo-leegknop {
+    display: none; margin-left: auto; background: none; cursor: pointer; font-size: .82rem; font-weight: 600;
+    color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); border-radius: 999px; padding: .2rem .7rem;
+  }
+  .todo-afgerond[open] .todo-leegknop { display: inline-block; }
   .todo-afgerond .todo-item { cursor: default; }
   .todo-hint { font-size: .78rem; margin: 1.4rem 0 0; }
 
@@ -223,8 +236,12 @@
     if (!invoer.contains(e.target) && !e.target.closest(".todo-plus") && !invoerTekst.value) invoerChips.hidden = true;
   });
   document.querySelectorAll(".todo-plus").forEach(knop => knop.addEventListener("click", () => {
-    const keuze = invoer.querySelector('input[name=pand_slug][value="' + knop.dataset.pand + '"]');
-    if (keuze && perPand) keuze.checked = true;
+    if (perPand) {
+      const keuze = invoer.querySelector('input[name=pand_slug][value="' + knop.dataset.pand + '"]');
+      if (keuze) keuze.checked = true;
+    } else {
+      invoer.querySelector("input[name=wanneer]").value = knop.dataset.wanneer || "vandaag";
+    }
     invoerChips.hidden = false; invoerTekst.focus();
   }));
 
@@ -271,6 +288,7 @@
     const vorige = li.previousElementSibling, volgende = li.nextElementSibling;
     if (volgende && volgende.classList.contains("todo-item")) data.voor = volgende.dataset.id;
     if (vorige && vorige.classList.contains("todo-item")) data.na = vorige.dataset.id;
+    if (!perPand && lijst.dataset.wanneer) data.wanneer = lijst.dataset.wanneer;
     if (perPand) {
       data.pand_slug = lijst.dataset.pand;
       if (li.dataset.pand !== lijst.dataset.pand) {

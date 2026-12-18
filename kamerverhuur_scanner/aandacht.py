@@ -48,14 +48,15 @@ def _nu() -> str:
     return nu_amsterdam().isoformat(timespec="minutes")
 
 
-def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "") -> str | None:
+def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "", wanneer: str = "vandaag") -> str | None:
     tekst = (tekst or "").strip()
     if not tekst:
         return None
     taak_id = uuid.uuid4().hex[:10]
     with _LOCK:
         data = laad(state_dir)
-        data["taken"].insert(0, {"id": taak_id, "tekst": tekst[:500], "pand_slug": pand_slug or "", "op": _nu()})
+        data["taken"].insert(0, {"id": taak_id, "tekst": tekst[:500], "pand_slug": pand_slug or "",
+                                 "wanneer": wanneer if wanneer in WANNEER else WANNEER[0], "op": _nu()})
         _bewaar(state_dir, data)
     return taak_id
 
@@ -77,6 +78,14 @@ def verwijder_taak(state_dir: str, taak_id: str) -> bool:
 # bewaard (terugzetten kan); de oudste vallen er na MAX_AFGEROND af.
 MAX_AFGEROND = 50
 
+# Blokken in de weergave "prioriteit". Een taak zonder veld valt onder "vandaag".
+WANNEER = ("vandaag", "binnenkort", "ooit")
+
+
+def wanneer_van(taak: dict) -> str:
+    w = taak.get("wanneer")
+    return w if w in WANNEER else WANNEER[0]
+
 
 def is_open(taak: dict) -> bool:
     return not taak.get("klaar_op")
@@ -91,7 +100,7 @@ def haal_taak(state_dir: str, taak_id: str) -> dict | None:
 
 
 def verplaats(state_dir: str, taak_id: str, voor: str | None = None, na: str | None = None,
-              pand_slug: str | None = None) -> bool:
+              pand_slug: str | None = None, wanneer: str | None = None) -> bool:
     """Zet taak `taak_id` direct vóór taak `voor` (of anders direct ná taak `na`;
     zonder beide: achteraan). Met `pand_slug` (ook '' = pandoverstijgend) wisselt
     hij meteen van pand - zo werkt slepen naar een ander pand-blok."""
@@ -103,6 +112,8 @@ def verplaats(state_dir: str, taak_id: str, voor: str | None = None, na: str | N
         lijst = [t for t in data["taken"] if t is not taak]
         if pand_slug is not None:
             taak["pand_slug"] = pand_slug
+        if wanneer in WANNEER:
+            taak["wanneer"] = wanneer
         doel = _zoek(lijst, voor)
         if doel is not None:
             lijst.insert(lijst.index(doel), taak)
@@ -145,3 +156,15 @@ def wijzig_taak(state_dir: str, taak_id: str, tekst: str | None = None, pand_slu
             taak["pand_slug"] = pand_slug
         _bewaar(state_dir, data)
     return True
+
+
+def wis_afgerond(state_dir: str, taak_ids: set[str]) -> int:
+    """Verwijdert de afgevinkte taken met deze id's definitief (open taken blijven)."""
+    with _LOCK:
+        data = laad(state_dir)
+        over = [t for t in data["taken"] if is_open(t) or t.get("id") not in taak_ids]
+        weg = len(data["taken"]) - len(over)
+        if weg:
+            data["taken"] = over
+            _bewaar(state_dir, data)
+    return weg

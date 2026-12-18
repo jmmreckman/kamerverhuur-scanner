@@ -228,8 +228,8 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 - `kamerverhuur_scanner/utils.py` — o.a. `is_bunq_iban()`, `straatnaam()` (adres zonder huisnummer) en `volledig_adres()`.
 - **Todo** (dec 2026, nav "Todo", route `/todo`, `webapp/templates/todo.html`): any.do-achtige takenlijst,
   zelfde opslag als de eigen taken (`aandacht.json` -> `taken`; volgorde van de lijst = prioriteit, nieuw =
-  bovenaan, afgevinkt = `klaar_op`, max 50 afgerond bewaard). Weergave Prioriteit of Per pand (cookie
-  `todo_weergave`); pandkleur als streepje, pandoverstijgend grijs. Ingedrukt houden = slepen
+  bovenaan, afgevinkt = `klaar_op`, max 50 afgerond bewaard). Weergave Prioriteit (blokken Vandaag/Binnenkort/Ooit, veld `wanneer`) of Per pand (cookie
+  `todo_weergave`); knop Leegmaken wist afgerond definitief; pandkleur als streepje, pandoverstijgend grijs. Ingedrukt houden = slepen
   (`/todo/<id>/verplaats` met voor/na/pand_slug). Functies in `kamerverhuur_scanner/aandacht.py`.
 - **Signalen op tegels** (dec 2026; vervangt de vroegere pagina "Wat vraagt aandacht"): `_pand_signalen()` in
   app.py verzamelt per pand wat aandacht vraagt (achterstand, bankkoppeling, aanzeggen, lege kamer, contract

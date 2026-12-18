@@ -56,3 +56,18 @@ def test_todo_afgerond_wordt_begrensd(tmp_path, monkeypatch):
     for i in ids:
         aandacht.zet_klaar(sd, i)
     assert {t["id"] for t in aandacht.laad(sd)["taken"]} == set(ids[1:])
+
+
+def test_todo_wanneer_blokken_en_afgerond_wissen(tmp_path):
+    sd = str(tmp_path)
+    a = aandacht.voeg_taak_toe(sd, "A")
+    b = aandacht.voeg_taak_toe(sd, "B", wanneer="ooit")
+    assert aandacht.wanneer_van(aandacht.haal_taak(sd, a)) == "vandaag"
+    assert aandacht.wanneer_van({"tekst": "oud"}) == "vandaag"
+    aandacht.verplaats(sd, a, wanneer="binnenkort")
+    assert aandacht.haal_taak(sd, a)["wanneer"] == "binnenkort"
+    aandacht.verplaats(sd, a, wanneer="onzin")
+    assert aandacht.haal_taak(sd, a)["wanneer"] == "binnenkort"
+    aandacht.zet_klaar(sd, b)
+    assert aandacht.wis_afgerond(sd, {a, b}) == 1  # open taak a blijft
+    assert aandacht.haal_taak(sd, b) is None and aandacht.haal_taak(sd, a) is not None

@@ -460,6 +460,21 @@ def test_todo_weergaven_slepen_en_bewerken(opzet):
     assert aandacht.haal_taak(config.state_dir, eerste) is None
 
 
+def test_todo_blokken_slepen_en_afgerond_leegmaken(opzet):
+    from kamerverhuur_scanner import aandacht
+    client, config = opzet
+    client.post("/todo/nieuw", data={"tekst": "Ooit eens", "pand_slug": "", "wanneer": "ooit"})
+    tid = aandacht.laad(config.state_dir)["taken"][0]["id"]
+    body = client.get("/todo?weergave=prioriteit").get_data(as_text=True)
+    assert 'data-wanneer="binnenkort"' in body and body.index("Ooit eens") > body.index('data-wanneer="ooit"')
+    client.post(f"/todo/{tid}/verplaats", json={"wanneer": "vandaag"})
+    assert aandacht.haal_taak(config.state_dir, tid)["wanneer"] == "vandaag"
+    client.post(f"/todo/{tid}/klaar", headers={"X-Requested-With": "fetch"})
+    assert "Leegmaken" in client.get("/todo").get_data(as_text=True)
+    client.post("/todo/afgerond/leegmaken")
+    assert aandacht.haal_taak(config.state_dir, tid) is None
+
+
 def test_kamernet_pagina_filter_keuze_en_koppeling(opzet):
     from kamerverhuur_scanner import kamernet_db
     client, config = opzet

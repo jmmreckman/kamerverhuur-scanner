@@ -568,8 +568,10 @@ def create_app(config: Config | None = None) -> Flask:
                    for p in panden]
         if _volledige_toegang():
             groepen.append({"slug": "", "pand": None, "taken": [t for t in open_taken if not t.get("pand_slug")]})
+        blokken = [{"wanneer": w, "titel": w.capitalize(),
+                    "taken": [t for t in open_taken if aandacht.wanneer_van(t) == w]} for w in aandacht.WANNEER]
         antwoord = make_response(render_template(
-            "todo.html", weergave=weergave, panden=panden, taken=open_taken, groepen=groepen,
+            "todo.html", weergave=weergave, panden=panden, taken=open_taken, groepen=groepen, blokken=blokken,
             afgerond=afgerond, algemeen_mag=_volledige_toegang(),
         ))
         if gekozen == weergave:
@@ -580,7 +582,8 @@ def create_app(config: Config | None = None) -> Flask:
     @login_required
     def todo_nieuw():
         slug = _todo_pand(request.form.get("pand_slug"))
-        if not aandacht.voeg_taak_toe(config.state_dir, request.form.get("tekst", ""), slug):
+        if not aandacht.voeg_taak_toe(config.state_dir, request.form.get("tekst", ""), slug,
+                                      request.form.get("wanneer") or "vandaag"):
             flash("Vul een omschrijving van de taak in.")
         return redirect(url_for("todo"))
 
@@ -615,8 +618,18 @@ def create_app(config: Config | None = None) -> Flask:
         data = request.get_json(silent=True) or {}
         slug = data.get("pand_slug")
         aandacht.verplaats(config.state_dir, taak_id, voor=data.get("voor") or None, na=data.get("na") or None,
-                           pand_slug=None if slug is None else _todo_pand(slug))
+                           pand_slug=None if slug is None else _todo_pand(slug), wanneer=data.get("wanneer"))
         return {"ok": True}
+
+    @app.route("/todo/afgerond/leegmaken", methods=["POST"])
+    @login_required
+    def todo_afgerond_leegmaken():
+        """Wist alle afgevinkte taken die deze gebruiker ziet definitief."""
+        ids = {t["id"] for t in aandacht.laad(config.state_dir)["taken"]
+               if not aandacht.is_open(t) and _mag_taak_pand(t.get("pand_slug") or "")}
+        n = aandacht.wis_afgerond(config.state_dir, ids)
+        flash(f"{n} afgeronde ta{'ak' if n == 1 else 'ken'} definitief verwijderd.")
+        return redirect(url_for("todo"))
 
     def _verwarming_aandacht(panden: list, drempel: float = 22.0, dagen: float = 2) -> list:
         """Kamers die al `dagen` lang gemiddeld >= `drempel` gemeten zijn én nog geen
