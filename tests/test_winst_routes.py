@@ -409,44 +409,31 @@ def test_winst_overzicht_nu_bijwerken_legt_voor_alle_panden_een_punt_vast(opzet)
         assert len(state.laad_winst_geschiedenis(slug, config.state_dir)) == 1
 
 
-def test_pandkiezer_aandacht_toont_pand_merkje_per_signaal(opzet):
+def test_signalen_staan_als_oranje_stip_op_de_tegels(opzet):
     client, config = opzet
     # betaalachterstand in de opgeslagen betaalcontrole van Mahoniestraat
     state._bestandsnaam("mahoniestraat", config.state_dir).write_text(json.dumps({
-        "resultaten": [{"kamer": "Ground floor street side", "status": "Nog niet ontvangen"},
-                       {"kamer": "Attic", "status": "Betaald"}],
+        "resultaten": [{"kamer": "Ground floor street side", "naam": "Jan Jansen", "status": "Nog niet ontvangen",
+                        "verwacht_bedrag": "650.00", "ontvangen_bedrag": "0"},
+                       {"kamer": "Attic", "naam": "Anna", "status": "Betaald",
+                        "verwacht_bedrag": "600.00", "ontvangen_bedrag": "600.00"}],
     }))
     body = client.get("/").get_data(as_text=True)
-    # gekleurd huisje + afkorting (eerste 3 letters van de straat, of de ingestelde)
-    assert 'class="pand-merk" title="Mahoniestraat 15"' in body
-    assert "MAH</span>" in body
-    assert "Alle panden" not in body
-    assert "achterstand: Ground floor street side" in body
-    # op de startpagina leidt elk punt naar de aparte aandacht-pagina
-    assert 'href="/aandacht"' in body
-    pagina = client.get("/aandacht").get_data(as_text=True)
-    assert "/pand/mahoniestraat/betalingen" in pagina and "Wegklikken" in pagina
+    assert "Wat vraagt aandacht" not in body
+    assert "tegel-warn" in body and "1 achterstand" in body
+    assert client.get("/aandacht").status_code == 404
+    dash = client.get("/pand/mahoniestraat/").get_data(as_text=True)
+    assert "1/2 ontvangen" in dash and "tegel-warn" in dash
 
 
-def test_aandacht_wegklikken_terugzetten_en_eigen_taak(opzet):
+def test_todo_toevoegen_en_afvinken_op_startpagina_niet_meer_zichtbaar(opzet):
     from kamerverhuur_scanner import aandacht
     client, config = opzet
-    state._bestandsnaam("mahoniestraat", config.state_dir).write_text(json.dumps({
-        "resultaten": [{"kamer": "Ground floor street side", "status": "Nog niet ontvangen"}],
-    }))
-    pagina = client.get("/aandacht").get_data(as_text=True)
-    sleutel = next(s for s in __import__("re").findall(r'name="sleutel" value="([^"]+)"', pagina) if s.startswith("Betaling|"))
-    client.post("/aandacht/verbergen", data={"sleutel": sleutel, "tekst": "x"})
-    assert "achterstand: Ground floor street side" not in client.get("/").get_data(as_text=True)
-    assert "Weggeklikt (" in client.get("/aandacht").get_data(as_text=True)
-    client.post("/aandacht/terugzetten", data={"sleutel": sleutel})
-    assert "achterstand: Ground floor street side" in client.get("/").get_data(as_text=True)
-
     client.post("/todo/nieuw", data={"tekst": "Rookmelders vervangen", "pand_slug": "mahoniestraat"})
-    assert "Rookmelders vervangen" in client.get("/").get_data(as_text=True)
+    assert "Rookmelders vervangen" in client.get("/todo").get_data(as_text=True)
+    assert "Rookmelders vervangen" not in client.get("/").get_data(as_text=True)
     taak_id = aandacht.laad(config.state_dir)["taken"][0]["id"]
     client.post(f"/todo/{taak_id}/klaar", headers={"X-Requested-With": "fetch"})
-    assert "Rookmelders vervangen" not in client.get("/").get_data(as_text=True)
     assert "Afgerond (1)" in client.get("/todo").get_data(as_text=True)
 
 

@@ -6,7 +6,7 @@
   <h1>Kamer {{ kamer.kamer }}</h1>
 </div>
 
-{% if aanzeg_status and (aanzeg_status.moet_nu_aanzeggen or aanzeg_status.venster_verstreken) %}
+{% if aanzeg_status and (aanzeg_status.moet_nu_aanzeggen or aanzeg_status.venster_verstreken) and not aanzeg_afgehandeld %}
 <div class="card warning-box">
   {% if aanzeg_status.venster_verstreken %}
     <p><strong>Let op:</strong> de wettelijke aanzegtermijn voor dit contract loopt al (moest vóór
@@ -17,6 +17,12 @@
        {{ aanzeg_status.venster_einde.strftime("%d-%m-%Y") }}, anders wordt het contract automatisch
        voor onbepaalde tijd.</p>
   {% endif %}
+  <form method="post" action="{{ url_for('aanzegging_afhandelen', pand_slug=huidig_pand.slug) }}">
+    <input type="hidden" name="kamer" value="{{ kamer.kamer }}">
+    <input type="hidden" name="einddatum" value="{{ aanzeg_status.einddatum.isoformat() }}">
+    <input type="hidden" name="terug" value="kamer">
+    <button class="btn btn-secondary btn-sm" type="submit">Al aangezegd - afgehandeld</button>
+  </form>
 </div>
 {% endif %}
 

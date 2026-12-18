@@ -459,100 +459,75 @@ def create_app(config: Config | None = None) -> Flask:
             return redirect(url_for("dashboard", pand_slug=eigen_panden[0].slug))
         volgorde = state.laad_pand_volgorde(current_user.id, config.state_dir)
         eigen_panden = state.sorteer_op_volgorde(eigen_panden, volgorde)
-        zichtbaar, taken, _verborgen = _aandacht_overzicht(eigen_panden)
-        return render_template("pand_kiezer.html", panden=eigen_panden, aandacht=zichtbaar, taken=taken)
+        return render_template("pand_kiezer.html", panden=eigen_panden, signalen=_pand_signalen(eigen_panden))
 
-    # --- Wat vraagt aandacht ---
-    # Elke melding is een dict {sleutel, pand_slug, soort, tekst, url}. Weggeklikte
-    # meldingen en eigen taken staan in kamerverhuur_scanner/aandacht.py.
+    # --- Signalen op de tegels (oranje stip + korte tekst) ---
+    # Wat aandacht vraagt staat op de passende tegel van het pand-dashboard
+    # (Betalingen, Kamers, Verwarming) en samengevat op de pandtegel van de
+    # startpagina. Alleen lokale data (opgeslagen betaalcontrole, verwarming.db,
+    # bankkoppeling, huurders-DB) - geen netwerk.
 
-    def _aandacht_meldingen(panden: list) -> tuple[list[dict], set[str]]:
-        """Alle meldingen voor deze panden + de set panden ('' = pandoverstijgend)
-        waarvan alles goed gelezen is (voor het opruimen van verborgen sleutels)."""
-        sig = _aandacht_goedkope_signalen(panden)
-        meldingen: list[dict] = []
-        bekeken = {""} | {p.slug for p in panden}
+    def _pand_signalen(panden: list) -> dict[str, dict[str, list[str]]]:
+        """Per pand-slug: {"achterstand": [...], "betalingen": [...] (bankkoppeling),
+        "kamers": [...], "verwarming": [...]} met korte omschrijvingen. Een onderwerp
+        zonder signaal ontbreekt. Achterstand staat apart omdat de Betalingen-tegel
+        die al als "x/y ontvangen" toont."""
+        uit: dict[str, dict[str, list[str]]] = {p.slug: {} for p in panden}
 
-        def m(soort, slug, details, tekst, url):
-            meldingen.append({"sleutel": f"{soort}|{slug}|{details}", "pand_slug": slug,
-                              "soort": soort, "tekst": tekst, "url": url})
+        tel: dict[str, dict[str, int]] = {}
 
-        maand = date.today().strftime("%Y-%m")
-        for b in sig["betaal_achter"]:
-            m("Betaling", b["pand_slug"], f"{maand}|{','.join(sorted(b['kamers']))}",
-              "achterstand: " + ", ".join(b["kamers"]), url_for("betalingen", pand_slug=b["pand_slug"]))
-        for w in sig["verwarming_warm"]:
-            m("Verwarming", w["pand_slug"], f"{w['provider']}-{w['home_id']}-{w['zone_id']}",
-              f"{w['kamer']} stookt al dagen hoog (gem. {w['gem']}°) - overweeg een terugschakel-regel",
-              url_for("verwarming_zone", pand_slug=w["pand_slug"], provider=w["provider"], home_id=w["home_id"], zone_id=w["zone_id"]))
-        for v in sig["verwarming_vocht"]:
-            m("Vocht", v["pand_slug"], f"{v['provider']}-{v['home_id']}-{v['zone_id']}",
-              f"{v['kamer']} is al dagen vochtig (gem. {v['gem']}%, piek {v['piek']}%) - schimmelrisico, check de ventilatie",
-              url_for("verwarming_zone", pand_slug=v["pand_slug"], provider=v["provider"], home_id=v["home_id"], zone_id=v["zone_id"]))
+        def zet(slug, onderwerp, tekst, teller="", aantal=1):
+            uit.setdefault(slug, {}).setdefault(onderwerp, []).append(tekst)
+            if teller:
+                tel.setdefault(slug, {})[teller] = tel.get(slug, {}).get(teller, 0) + aantal
+
+        vandaag = date.today()
         for p in panden:
-            sessie = enable_banking.sessie_voor(config.state_dir, p.bunq_rekening_iban) if not p.heeft_bunq_rekening else None
-            tot = enable_banking.geldig_tot(sessie)
-            if tot and (tot - date.today()).days <= 14:
-                dagen = (tot - date.today()).days
-                m("Bankkoppeling", p.slug, tot.isoformat(),
-                  "bankkoppeling verlopen - opnieuw koppelen" if dagen < 0 else f"bankkoppeling verloopt over {dagen} dagen - opnieuw koppelen",
-                  url_for("betalingen", pand_slug=p.slug))
-        for p in panden:
+            cache = state.load(p.slug, config.state_dir)
+            if cache:
+                achter = [r.get("kamer") or "?" for r in cache.get("resultaten", [])
+                          if r.get("status") in ("Nog niet ontvangen", "Te weinig ontvangen")]
+                if achter:
+                    zet(p.slug, "achterstand", "achterstand: " + ", ".join(achter), "n_achter", len(achter))
+            if not p.heeft_bunq_rekening:
+                tot = enable_banking.geldig_tot(enable_banking.sessie_voor(config.state_dir, p.bunq_rekening_iban))
+                if tot and (tot - vandaag).days <= 14:
+                    dagen = (tot - vandaag).days
+                    zet(p.slug, "betalingen", "bankkoppeling verlopen" if dagen < 0
+                        else f"bankkoppeling verloopt over {dagen} dagen", "bank")
             try:
                 kamers = SheetClient(config, p).get_kamers()
-            except Exception:
-                app.logger.exception("Aandacht-signalen ophalen voor pand %s mislukt.", p.slug)
-                bekeken.discard(p.slug)
+            except Exception:  # noqa: BLE001 - één pand mag de rest niet breken
+                app.logger.exception("Signalen ophalen voor pand %s mislukt.", p.slug)
                 continue
+            leeg = [k.kamer for k in kamers if not k.naam]
+            if leeg:
+                zet(p.slug, "kamers", ", ".join(leeg) + (" staat leeg" if len(leeg) == 1 else " staan leeg"), "n_leeg", len(leeg))
             for k in kamers:
-                url = url_for("kamer_detail", pand_slug=p.slug, kamer_naam=k.kamer)
-                if not k.naam:
-                    m("Lege kamer", p.slug, k.kamer, k.kamer, url)
-                    continue
-                st = bereken_aanzeg_status(k.contract_einddatum)
+                st = bereken_aanzeg_status(k.contract_einddatum) if k.naam else None
+                if (st and (st.moet_nu_aanzeggen or st.venster_verstreken)
+                        and not state.aanzegging_is_afgehandeld(p.slug, k.kamer, st.einddatum.isoformat(), config.state_dir)):
+                    zet(p.slug, "contracten", f"{k.kamer}: aanzegtermijn loopt al!" if st.venster_verstreken
+                        else f"aanzeggen {k.kamer} vóór {st.venster_einde.strftime('%d-%m')}", "n_aanzeg")
                 if st and 0 <= st.dagen_tot_einddatum <= _AANZEG_TEGEL_DAGEN:
-                    m("Contract loopt af", p.slug, f"{k.kamer}|{k.contract_einddatum}",
-                      f"{k.kamer} ({st.dagen_tot_einddatum} dagen)", url)
-        return meldingen, bekeken
-
-    def _aandacht_overzicht(panden: list) -> tuple[list[dict], list[dict], list[dict]]:
-        """(zichtbare meldingen, eigen taken, verborgen meldingen) voor de huidige
-        gebruiker. Verborgen sleutels van voorbije situaties worden opgeruimd."""
-        meldingen, bekeken = _aandacht_meldingen(panden)
-        aandacht.ruim_verborgen_op(config.state_dir, {x["sleutel"] for x in meldingen}, bekeken)
-        data = aandacht.laad(config.state_dir)
-        verborgen = data["verborgen"]
-        zichtbaar = [x for x in meldingen if x["sleutel"] not in verborgen]
-        weg = [dict(x, verborgen_op=verborgen[x["sleutel"]]["op"]) for x in meldingen if x["sleutel"] in verborgen]
-        slugs = {p.slug for p in panden}
-        taken = [t for t in data["taken"] if aandacht.is_open(t)
-                 and ((t.get("pand_slug") in slugs) or (not t.get("pand_slug") and _volledige_toegang()))]
-        return zichtbaar, taken, weg
-
-    @app.route("/aandacht")
-    @login_required
-    def aandacht_pagina():
-        panden = _toegankelijke_panden()
-        zichtbaar, taken, verborgen = _aandacht_overzicht(panden)
-        return render_template("aandacht.html", panden=panden, aandacht=zichtbaar, taken=taken, verborgen=verborgen)
-
-    @app.route("/aandacht/verbergen", methods=["POST"])
-    @login_required
-    def aandacht_verbergen():
-        sleutel = request.form.get("sleutel", "")
-        slug = aandacht.pand_van_sleutel(sleutel)
-        if sleutel and (current_user.heeft_toegang(slug) if slug else _volledige_toegang()):
-            aandacht.verberg(config.state_dir, sleutel, request.form.get("tekst", ""))
-        return redirect(url_for("aandacht_pagina"))
-
-    @app.route("/aandacht/terugzetten", methods=["POST"])
-    @login_required
-    def aandacht_terugzetten():
-        sleutel = request.form.get("sleutel", "")
-        slug = aandacht.pand_van_sleutel(sleutel)
-        if sleutel and (current_user.heeft_toegang(slug) if slug else _volledige_toegang()):
-            aandacht.herstel(config.state_dir, sleutel)
-        return redirect(url_for("aandacht_pagina") + "#verborgen")
+                    zet(p.slug, "kamers", f"{k.kamer} ({k.naam}) komt vrij over {max(1, st.dagen_tot_einddatum // 7)} wk", "n_vrij")
+        for w in _verwarming_aandacht(panden):
+            zet(w["pand_slug"], "verwarming", f"{w['kamer']} stookt al dagen hoog ({w['gem']}°)", "n_verw")
+        for v in _verwarming_vocht_aandacht(panden):
+            zet(v["pand_slug"], "verwarming", f"{v['kamer']} vochtig ({v['gem']}%) - check ventilatie", "n_verw")
+        # Korte samenvatting voor de pandtegel op de startpagina.
+        for slug, sig in uit.items():
+            kort = []
+            for sleutel, enkel, meer in (("n_achter", "{} achterstand", "{} achterstand"), ("bank", "bankkoppeling", "bankkoppeling"),
+                                         ("n_aanzeg", "{} aanzeggen", "{} aanzeggen"),
+                                         ("n_leeg", "{} leeg", "{} leeg"), ("n_vrij", "{} komt vrij", "{} komen vrij"),
+                                         ("n_verw", "verwarming", "verwarming")):
+                n = tel.get(slug, {}).get(sleutel, 0)
+                if n:
+                    kort.append((enkel if n == 1 else meer).format(n))
+            if kort:
+                sig["kort"] = kort
+        return uit
 
     # --- Todo (pandoverstijgende takenlijst; zelfde opslag als de eigen taken) ---
     # Volgorde van de lijst = prioriteit. Weergave "prioriteit" (een lijst) of
@@ -642,29 +617,6 @@ def create_app(config: Config | None = None) -> Flask:
         aandacht.verplaats(config.state_dir, taak_id, voor=data.get("voor") or None, na=data.get("na") or None,
                            pand_slug=None if slug is None else _todo_pand(slug))
         return {"ok": True}
-
-    def _aandacht_goedkope_signalen(panden: list) -> dict:
-        """De ruwe signalen uit de lokale databases/state: betaalachterstanden
-        (opgeslagen betaalcontrole) en verwarming/vocht. Lege kamers/aflopende
-        contracten: _aandacht_meldingen."""
-        # Per pand (zodat elk signaal met het pand-merkje getoond kan worden).
-        betaal_achter = []
-        for p in panden:
-            cache = state.load(p.slug, config.state_dir)
-            if cache:
-                kamers = [
-                    r.get("kamer") or "?" for r in cache.get("resultaten", [])
-                    if r.get("status") in ("Nog niet ontvangen", "Te weinig ontvangen")
-                ]
-                if kamers:
-                    betaal_achter.append({"pand_slug": p.slug, "kamers": kamers})
-        return {
-            "betaal_achter": betaal_achter,
-            "verwarming_warm": _verwarming_aandacht(panden),
-            "verwarming_drempel": 22,
-            "verwarming_vocht": _verwarming_vocht_aandacht(panden),
-            "vocht_drempel": 70,
-        }
 
     def _verwarming_aandacht(panden: list, drempel: float = 22.0, dagen: float = 2) -> list:
         """Kamers die al `dagen` lang gemiddeld >= `drempel` gemeten zijn én nog geen
@@ -1179,43 +1131,10 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/pand/<pand_slug>/")
     @login_required
     def dashboard(pand_slug: str):
-        cache = state.load(pand_slug, config.state_dir)
-        sheet = SheetClient(config, g.pand)
-        kamers = sheet.get_kamers()
-        kamer_statussen = [
-            (kamer, bereken_aanzeg_status(kamer.contract_einddatum))
-            for kamer in kamers
-            if kamer.naam
-        ]
-        kamer_statussen = [(kamer, status) for kamer, status in kamer_statussen if status]
-
-        # De tegel "kamer komt leeg" is puur informatief (er loopt een contract
-        # af, ongeacht of de wettelijke aanzegging al gedaan is) en blijft dus
-        # staan totdat de kamer daadwerkelijk weer een (nieuw) contract heeft -
-        # wegklikken van de aanzeg-waarschuwing hieronder mag deze niet
-        # verbergen, want aangezegd hebben betekent niet dat er al een nieuwe
-        # huurder gevonden is.
-        aflopende_contracten = sorted(
-            (
-                (kamer, status)
-                for kamer, status in kamer_statussen
-                if 0 <= status.dagen_tot_einddatum <= _AANZEG_TEGEL_DAGEN
-            ),
-            key=lambda ks: ks[1].dagen_tot_einddatum,
-        )
-
-        niet_afgehandeld = [
-            (kamer, status)
-            for kamer, status in kamer_statussen
-            if not state.aanzegging_is_afgehandeld(pand_slug, kamer.kamer, status.einddatum.isoformat(), config.state_dir)
-        ]
-        aanzeg_waarschuwingen = [
-            (kamer, status) for kamer, status in niet_afgehandeld if status.moet_nu_aanzeggen or status.venster_verstreken
-        ]
         return render_template(
-            "dashboard.html", cache=cache,
-            aanzeg_waarschuwingen=aanzeg_waarschuwingen, aflopende_contracten=aflopende_contracten,
+            "dashboard.html", cache=state.load(pand_slug, config.state_dir),
             samenvatting=_dashboard_samenvatting(pand_slug),
+            signalen=_pand_signalen([g.pand]).get(pand_slug, {}),
         )
 
     def _dashboard_samenvatting(pand_slug: str) -> dict:
@@ -1606,6 +1525,8 @@ def create_app(config: Config | None = None) -> Flask:
         if kamer and einddatum:
             state.markeer_aanzegging_afgehandeld(pand_slug, kamer, einddatum, config.state_dir)
             flash(f"Aanzegging voor kamer {kamer} gemarkeerd als afgehandeld.")
+        if kamer and request.form.get("terug") == "kamer":
+            return redirect(url_for("kamer_detail", pand_slug=pand_slug, kamer_naam=kamer))
         return redirect(url_for("dashboard", pand_slug=pand_slug))
 
     def _kamer_snapshot_velden(kamer: Tenant) -> dict:
@@ -2099,6 +2020,7 @@ def create_app(config: Config | None = None) -> Flask:
         geschiedenis = sheet.get_geschiedenis(kamer_naam)
         if kamer.naam:
             geschiedenis = voeg_actuele_maand_toe(geschiedenis, cache_status, kamer_naam, kamer.naam)
+        aanzeg = bereken_aanzeg_status(kamer.contract_einddatum) if kamer.naam else None
         return render_template(
             "kamer_detail.html",
             kamer=kamer,
@@ -2106,7 +2028,9 @@ def create_app(config: Config | None = None) -> Flask:
             betrouwbaarheid=bereken_betrouwbaarheid(geschiedenis),
             cache_status=cache_status,
             contracten=contracts.list_contracten_voor_kamer(pand_slug, kamer_naam, config.state_dir),
-            aanzeg_status=bereken_aanzeg_status(kamer.contract_einddatum),
+            aanzeg_status=aanzeg,
+            aanzeg_afgehandeld=bool(aanzeg) and state.aanzegging_is_afgehandeld(
+                pand_slug, kamer.kamer, aanzeg.einddatum.isoformat(), config.state_dir),
         )
 
     # --- Aanbod beheren (foto's/video's + beschikbaarheid voor de publieke aanbodpagina) ---

@@ -27,6 +27,9 @@ class FakeSheetClient:
     def get_kamers(self):
         return FakeSheetClient.kamers
 
+    def get_geschiedenis(self, _kamer):
+        return []
+
 
 @pytest.fixture
 def app_client(tmp_path, monkeypatch):
@@ -93,7 +96,7 @@ def test_meerdere_aflopende_contracten_tellen_op_in_de_kamerstegel(app_client):
     ]
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "2 komen binnenkort vrij" in body.lower()
+    assert "1 (henk) komt vrij over" in body.lower() and "2 (mats) komt vrij over" in body.lower()
 
 
 def test_opnieuw_controleren_knop_staat_niet_meer_op_dashboard(app_client):
@@ -128,20 +131,23 @@ def test_aanzegging_afhandelen_verbergt_waarschuwing_maar_niet_de_leegkomt_tegel
 
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "aangezegd moeten worden" in body.lower()
+    assert "aanzeggen 1 vóór" in body.lower()
     assert "1 (jan) komt vrij over" in body.lower()
+    kamer = client.get("/pand/mahoniestraat/kamers/1").get_data(as_text=True)
+    assert "Al aangezegd - afgehandeld" in kamer
 
     status = bereken_aanzeg_status(einddatum)
-    client.post("/pand/mahoniestraat/dashboard/aanzegging-afhandelen", data={
-        "kamer": "1", "einddatum": status.einddatum.isoformat(),
+    resp = client.post("/pand/mahoniestraat/dashboard/aanzegging-afhandelen", data={
+        "kamer": "1", "einddatum": status.einddatum.isoformat(), "terug": "kamer",
     })
+    assert resp.headers["Location"].endswith("/pand/mahoniestraat/kamers/1")
+    assert "Al aangezegd - afgehandeld" not in client.get("/pand/mahoniestraat/kamers/1").get_data(as_text=True)
 
     resp = client.get("/pand/mahoniestraat/")
     body = resp.get_data(as_text=True)
-    assert "aangezegd moeten worden" not in body.lower()
+    assert "aanzeggen 1 vóór" not in body.lower()
     # het wegklikken van de wettelijke aanzegging betekent niet dat er al een
     # nieuwe huurder is - de "komt leeg"-tegel moet dus gewoon blijven staan
-    assert "1 (jan) komt vrij over" in body.lower()
     assert "1 (jan) komt vrij over" in body.lower()
 
     # de markering staat ook echt in de state-map, niet alleen in de sessie

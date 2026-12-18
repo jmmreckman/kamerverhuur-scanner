@@ -231,12 +231,12 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   bovenaan, afgevinkt = `klaar_op`, max 50 afgerond bewaard). Weergave Prioriteit of Per pand (cookie
   `todo_weergave`); pandkleur als streepje, pandoverstijgend grijs. Ingedrukt houden = slepen
   (`/todo/<id>/verplaats` met voor/na/pand_slug). Functies in `kamerverhuur_scanner/aandacht.py`.
-- **Wat vraagt aandacht** (dec 2026): startpagina toont meldingen + eigen taken compact (pand-merkje =
-  huisje in pandkleur + `Pand.afkorting`, bv. BAU/DOR/MAH/MENK, in te stellen bij Panden beheren; geen merkje
-  bij pandoverstijgend); klikken -> `/aandacht`: eigen taken toevoegen/afvinken, meldingen wegklikken/
-  terugzetten. Opslag `kamerverhuur_scanner/aandacht.py` (`<state_dir>/aandacht.json`). Elke melding heeft een
-  sleutel `<soort>|<pand>|<details>`; een weggeklikte sleutel die niet meer voorkomt wordt opgeruimd, zodat
-  dezelfde situatie later opnieuw verschijnt.
+- **Signalen op tegels** (dec 2026; vervangt de vroegere pagina "Wat vraagt aandacht"): `_pand_signalen()` in
+  app.py verzamelt per pand wat aandacht vraagt (achterstand, bankkoppeling, aanzeggen, lege kamer, contract
+  loopt af, verwarming hoog/vochtig) uit lokale data. Pand-dashboard: oranje stip + korte tekst op de passende
+  tegel (Betalingen/Contracten/Kamers/Verwarming); startpagina: per pandtegel een samenvatting ("1 achterstand ·
+  1 leeg"). Geen losse blokken/tabellen meer op het dashboard; "aanzegging afgehandeld" staat op de kamerpagina.
+  `Pand.afkorting` (bv. BAU/DOR/MAH/MENK) wordt gebruikt als pandknop in de todo-lijst.
 - **Openbaar aanbod zonder huisnummer** (dec 2026): /aanbod-pagina's, de ontvangstbevestiging van een aanmelding
   en de ads-tekstgenerator tonen alleen de straat (`straatnaam`); het volledige adres (met postcode) staat pas in de
   bevestigings-/herinneringsmail van de bezichtiging. Status per kamer (Aanbod beheren): Niet tonen / AVAILABLE
