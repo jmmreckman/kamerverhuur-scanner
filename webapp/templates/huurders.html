@@ -1,17 +1,21 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon_inbox, icon_huurders, icon_instellingen, icon_clock %}
+{% from "_icons.html" import icon_inbox, icon_huurders, icon_instellingen, icon_clock, icon_sleutel %}
 {% block title %}Huurders - {{ huidig_pand.naam }}{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Huurders</h1>
-  <p class="muted">De huidige huurders. Klik op een huurder voor contract, betalingen en aanzeggen.</p>
-</div>
-{% if not current_user.beperkt %}
+<div class="page-header"><h1>Huurders</h1></div>
 <div class="pand-acties">
+  {% if not current_user.beperkt %}
   <a href="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}">{{ icon_instellingen() }} Bewerken</a>
+  {% endif %}
+  <a href="{{ url_for('huishouden_mailen', pand_slug=huidig_pand.slug) }}">{{ icon_inbox() }} Mail huishouden</a>
+  {% if not current_user.beperkt %}
+  <a href="{{ url_for('huuropzegging_doorgeven', pand_slug=huidig_pand.slug) }}">{{ icon_clock() }} Opzegging</a>
+  {% endif %}
+  <a href="{{ url_for('sleuteloverzicht', pand_slug=huidig_pand.slug) }}">{{ icon_sleutel() }} Sleutels</a>
+  {% if not current_user.beperkt %}
   <a href="{{ url_for('oude_huurders', pand_slug=huidig_pand.slug) }}">{{ icon_clock() }} Vertrokken</a>
+  {% endif %}
 </div>
-{% endif %}
 
 <div class="grid tegel-lijst info-tegels onderwerp-kleuren">
   {% for k in kamers %}
@@ -32,37 +36,8 @@
       {% set cache_regel = (cache["resultaten"]|selectattr("kamer", "equalto", k.kamer)|first) if cache else none %}
       {% if k.naam and cache_regel %}<div><dt>Betaling</dt><dd><span class="pil {{ cache_regel['status']|status_klasse }}">{{ cache_regel["status"] }}</span></dd></div>{% endif %}
     </dl>
-    {% if not current_user.beperkt %}
-    <div class="tegel-knoppen">
-      <a href="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}#k-{{ k.row_index }}">Bewerken</a>
-    </div>
-    {% endif %}
   </div>
   {% endfor %}
 </div>
 
-{% if vertrokken_huurders %}
-<h2 class="muted" style="margin-top:1.5rem">Voormalige huurders (recent vertrokken)</h2>
-<p class="muted">Blijft hier nog tot 1 maand na de contract-einddatum staan, daarna verdwijnt dit
-   vanzelf. Contactgegevens blijven bruikbaar (bv. mailen/bellen) als er nog iets af te handelen is.</p>
-<div class="grid tegel-lijst info-tegels">
-  {% for v in vertrokken_huurders %}
-  <div class="card kamer-tile pand-getint onderwerp-tegel info-tegel tegel-voormalig" style="--tegel-kleur: var(--muted)">
-    <div class="tegel-rij">
-      <div class="tegel-tekst">
-        <h2>{{ v.naam }}</h2>
-        <p class="tegel-status">{{ v.kamer }} &middot; voormalig</p>
-      </div>
-      <div class="stat-icon">{{ icon_huurders() }}</div>
-    </div>
-    <dl class="tegel-feiten">
-      <div><dt>Mail</dt><dd>{% if v.email %}<a href="mailto:{{ v.email }}">{{ v.email }}</a>{% else %}-{% endif %}</dd></div>
-      <div><dt>Telefoon</dt><dd>{% if v.telefoonnummer %}<a href="tel:{{ v.telefoonnummer }}">{{ v.telefoonnummer }}</a>{% else %}-{% endif %}</dd></div>
-      <div><dt>Contract tot</dt><dd>{{ v.contract_einddatum or "-" }}</dd></div>
-      <div><dt>Vertrokken op</dt><dd>{{ v.vertrokken_op.strftime("%d-%m-%Y") }}</dd></div>
-    </dl>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
 {% endblock %}

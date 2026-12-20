@@ -62,12 +62,9 @@
     {% endfor %}
     </ul>
   {% else %}
-    <p class="muted">Nog geen contract gegenereerd voor deze kamer.</p>
+    <p class="muted">Nog geen contract.</p>
   {% endif %}
   <a class="btn btn-secondary" href="{{ url_for('contract_nieuw', pand_slug=huidig_pand.slug) }}">{{ icon_plus() }} Nieuw huurcontract</a>
-  <a class="btn btn-secondary" href="{{ url_for('directe_aanvraag', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">{{ icon_plus() }} Volledige huurder-gegevens opvragen link</a>
-  <p class="muted" style="margin-top:0.5rem">Voor een huurder die je via-via gevonden hebt, zonder bezichtiging:
-     stuurt haar één link waar ze haar gegevens invult én documenten uploadt, waarna automatisch een concept-huurcontract volgt.</p>
 </div>
 
 <div class="card">
@@ -76,7 +73,7 @@
     <p><strong>Betrouwbaarheid:</strong> {{ betrouwbaarheid.percentage }}% op orde
        ({{ betrouwbaarheid.op_orde }} van {{ betrouwbaarheid.totaal }} maanden)</p>
   {% else %}
-    <p class="muted">Nog geen geschiedenis - deze wordt opgebouwd bij elke uitgevoerde controle.</p>
+    <p class="muted">Nog geen geschiedenis.</p>
   {% endif %}
   {% if geschiedenis %}
   <div class="tabel-scroll">

@@ -12,17 +12,8 @@
   <a href="{{ url_for('verwarming_koppelen', pand_slug=huidig_pand.slug) }}">{{ icon_instellingen() }} Knoppen aan kamers koppelen</a>
 </div>
 
-{% if not tado_ingelogd %}
-<div class="warning-box">
-  <p><strong>Tado nog niet gekoppeld.</strong> De uitlezing start zodra er eenmalig
-     is ingelogd op de server. Dat doe je één keer via de VPS
-     (<code>docker compose run --rm verwarming-check python3 -m scripts.verwarming_login</code>) -
-     daarna leest de app elk kwartier vanzelf uit.</p>
-</div>
-{% endif %}
 
 {% if rijen %}
-<p class="muted" style="margin-top:0">Elk kwartier automatisch uitgelezen. Klik een kamer aan voor historie, conclusies en de terugschakel-regel.</p>
 <div class="grid tegel-lijst info-tegels onderwerp-kleuren">
   {% for r in rijen %}
   {% set z = r.zone %}{% set s = r.laatste %}{% set aw = r.aanwezig.status %}

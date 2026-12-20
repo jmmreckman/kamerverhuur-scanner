@@ -208,7 +208,7 @@ def test_contract_bekijken_en_pdf_downloaden(app_client):
     )
     resp = app_client.get("/pand/mahoniestraat/contracten")
     body = resp.get_data(as_text=True)
-    assert "Download als PDF" in body
+    assert ">PDF</a>" in body
 
     # bestandsnaam uit de link halen
     import re

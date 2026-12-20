@@ -2,37 +2,32 @@
 {% block title %}Kamer adverteren - kamer {{ kamer.kamer }}{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>Kamer adverteren - kamer {{ kamer.kamer }}</h1>
-  <p class="muted">Dit bepaalt wat er op de publieke aanbodpagina (/aanbod) te zien is.</p>
+  <h1>{{ kamer.kamer }} adverteren</h1>
 </div>
 
 <div class="card">
   <form method="post" class="js-busy" data-bezig-tekst="Opslaan…">
     {% set st = 'verhuurd' if kamer.aanbod_verhuurd else ('optie' if kamer.beschikbaar and kamer.aanbod_optie else ('beschikbaar' if kamer.beschikbaar else 'verborgen')) %}
     <fieldset class="aanbod-status" style="border:1px solid var(--border);border-radius:8px;padding:.6rem .9rem;margin:0 0 1rem">
-      <legend style="padding:0 .3rem"><strong>Status op de publieke aanbodpagina</strong></legend>
+      <legend style="padding:0 .3rem"><strong>Status op /aanbod</strong></legend>
       {% for waarde, label, kleur, uitleg in [
-          ('verborgen', 'Niet tonen', '#64748b', 'staat niet op de aanbodpagina'),
-          ('beschikbaar', 'AVAILABLE', '#15803d', 'te huur, aanmelden kan'),
-          ('optie', 'UNDER OPTION', '#ea7a0b', 'er is een kandidaat in optie; zichtbaar en aanmelden kan nog (als reserve)'),
-          ('verhuurd', 'RENTED', '#b42318', 'zichtbaar als verhuurd (oogt voller), aanmelden kan niet'),
+          ('verborgen', 'Niet tonen', '#64748b', ''),
+          ('beschikbaar', 'AVAILABLE', '#15803d', ''),
+          ('optie', 'UNDER OPTION', '#ea7a0b', 'aanmelden kan nog als reserve'),
+          ('verhuurd', 'RENTED', '#b42318', ''),
         ] %}
       <label style="display:flex;align-items:center;gap:.5rem;margin:.25rem 0">
         <input type="radio" name="aanbod_status" value="{{ waarde }}" {{ 'checked' if st == waarde }} style="width:auto">
         <span style="background:{{ kleur }};color:#fff;font-weight:700;font-size:.78rem;letter-spacing:.04em;padding:.1rem .5rem;border-radius:5px">{{ label }}</span>
-        <span class="muted">{{ uitleg }}</span>
+        {% if uitleg %}<span class="muted">{{ uitleg }}</span>{% endif %}
       </label>
       {% endfor %}
     </fieldset>
     <label>
       <input type="checkbox" name="studenten_verplicht" style="width:auto; display:inline-block" {{ 'checked' if kamer.studenten_verplicht }}>
-      Voor deze kamer is een <strong>student</strong> verplicht
+      Alleen studenten
     </label>
-    <p class="muted">Staat dit <strong>aan</strong>, dan vraagt het aanmeldformulier meteen de
-       studiegegevens + bewijs van inschrijving. Staat het <strong>uit</strong>, dan vraagt het
-       formulier eerst "are you a student?"; kiest de aanmelder "No", dan vervallen de studievragen
-       en het inschrijvingsbewijs (handig voor een kamer die ook aan een niet-student verhuurd mag).</p>
-    <label>Omschrijving (in het Engels - dit ziet de bezoeker)
+    <label>Omschrijving (Engels)
       <textarea name="omschrijving" rows="10">{{ kamer.advertentie_omschrijving or standaard_omschrijving }}</textarea>
     </label>
 
@@ -53,8 +48,6 @@
         <input type="text" name="advertentie_borg" value="{{ kamer.advertentie_borg|eur if kamer.advertentie_borg is not none else '' }}" placeholder="bv. €1.000,00">
       </label>
     </div>
-    <p class="muted">Prijs/waarborgsom leeg laten = de aanbodpagina valt terug op de gewone huur/borg van deze
-       kamer (kolommen "Totale huur"/"Borg" in de sheet) - handig zolang er nog geen (nieuwe) huurder bekend is.</p>
 
     <button class="btn" type="submit">Opslaan</button>
   </form>
@@ -67,14 +60,10 @@
     {% if c.actief %}<span class="pil" style="background:#dcfce7;color:#166534">AAN sinds {{ c.actief_sinds[:16]|replace('T', ' ') }}</span>
     {% else %}<span class="pil pil-neutral">UIT</span>{% endif %}</h2>
   <p class="muted">
-    {% if kamernet.advertenties %}Gekoppelde Kamernet-advertentie:
-      {% for a in kamernet.advertenties %}<a href="https://kamernet.nl/voorbeeldweergave/{{ a.listing_id }}/myadverts" target="_blank" rel="noopener">#{{ a.listing_id }}</a>{{ ', ' if not loop.last }}{% endfor %}.
-    {% else %}<strong>Nog geen Kamernet-advertentie aan deze kamer gekoppeld</strong> - doe dat op de <a href="{{ url_for('kamernet_overzicht') }}">Kamernet-pagina</a>.{% endif %}
-    Staat dit aan, dan krijgt <em>iedereen</em> die op de gekoppelde advertentie reageerde of nog reageert
-    en aan de filters voldoet eenmalig dit bericht (bij de volgende ophaalronde, overdag elk uur). Wie je
-    al een bericht stuurde of afwees, wordt overgeslagen. Ontbreekt een gegeven waarop je filtert
-    (bv. geen leeftijd ingevuld), dan wordt er niets gestuurd. Kamernet blokkeert links met www./http: schrijf
-    gewoon <code>steenhub.nl/aanbod</code>. <code>{voornaam}</code> in de tekst wordt de voornaam van de reageerder.
+    {% if kamernet.advertenties %}Advertentie:
+      {% for a in kamernet.advertenties %}<a href="https://kamernet.nl/voorbeeldweergave/{{ a.listing_id }}/myadverts" target="_blank" rel="noopener">#{{ a.listing_id }}</a>{{ ', ' if not loop.last }}{% endfor %}
+    {% else %}Nog niet gekoppeld - doe dat op de <a href="{{ url_for('kamernet_overzicht') }}">Kamernet-pagina</a>.{% endif %}
+    · <code>{voornaam}</code> wordt de voornaam · geen links (schrijf steenhub.nl/aanbod)
   </p>
   <form method="post" action="{{ url_for('kamer_kamernet_reactie', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">
     <label>Tekst van de reactie
@@ -147,11 +136,10 @@
     </form>
   </div>
   {% else %}
-  <p class="muted">Nog geen foto's/video's geupload.</p>
+  <p class="muted">Nog geen foto's.</p>
   {% endfor %}
 </div>
 
-<a class="btn btn-secondary" href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">Terug naar kamer</a>
 
 <script>
   const dropzone = document.getElementById('dropzone');

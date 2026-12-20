@@ -4,7 +4,6 @@
 <div class="page-header" style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
   <div>
     <h1>Documenten tekenen</h1>
-    <p class="muted">Upload een PDF, wijs zelf aan waar handtekeningen moeten komen en stuur per plek een tekenverzoek. Getekende documenten gaan automatisch naar de Drive-map &ldquo;Steenhub getekende documenten&rdquo;.</p>
   </div>
   <a class="btn" href="{{ url_for('tekenportaal_nieuw') }}">+ Nieuw document</a>
 </div>
@@ -50,6 +49,7 @@
   </table>
 </div>
 {% else %}
-<div class="card"><p class="muted">Nog geen documenten. Klik op &ldquo;Nieuw document&rdquo; om een PDF te uploaden en te laten tekenen.</p></div>
+<div class="card">    <p class="muted">Nog geen documenten.</p>
+</div>
 {% endif %}
 {% endblock %}

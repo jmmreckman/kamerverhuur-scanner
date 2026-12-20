@@ -4,10 +4,6 @@
 {% block content %}
 <div class="page-header">
   <h1>Mail het hele huishouden</h1>
-  <p class="muted">Stuurt één mail naar de aangevinkte huurders van {{ huidig_pand.naam }} samen (allemaal in de
-     "Aan"-regel, ze zien elkaars adres dus wel) - bijvoorbeeld voor een aankondiging (taxateur langs, lekkage,
-     onderhoud). Vink alleen 1 huurder aan om iemand individueel te mailen. Als beheerder(s) staan jullie in de
-     BCC, en krijgen dus ook maar één keer een kopie.</p>
 </div>
 
 {% if tenants_met_mail or oude_huurders_met_mail %}
@@ -29,8 +25,6 @@
 
     {% if oude_huurders_met_mail or oude_huurders_zonder_mail %}
     <h2 style="margin-top:1.5rem">Oude huurders (recent vertrokken)</h2>
-    <p class="muted">Voor als een nieuwe huurder al in de sheet staat, maar de vorige huurder feitelijk nog in de
-       kamer woont (bv. tijdens hun opzegtermijn) - vink degene aan die je écht wilt bereiken.</p>
     <div class="warning-box">
       {% for h in oude_huurders_met_mail %}
       <label style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.4rem">

@@ -156,9 +156,9 @@ def test_tekenverzoek_get_toont_voorbeeldscherm_zonder_te_mailen(app_client):
     assert "Bram Dekker" in body
 
     # er is nog niets gemaild, en de Contracten-pagina toont dus nog de
-    # "Verzoek tot tekenen"-link i.p.v. een ondertekenstatus-link
+    # "Laten tekenen"-link i.p.v. een ondertekenstatus-link
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert "Verzoek tot tekenen" in overzicht
+    assert "Laten tekenen" in overzicht
     assert "Ondertekenstatus" not in overzicht
 
 
@@ -451,7 +451,7 @@ def test_alle_partijen_tekenen_rondt_af_met_getekend_contract_en_mail(mock_smtp_
         assert "Getekend huurcontract" in berichten[adres]["Subject"]
         tekst = berichten[adres].get_body(("plain",)).get_content()
         assert tekst.startswith(f"Beste {naam},")
-        assert "Documenten" in tekst
+        assert "/documenten/" not in tekst  # Drive-verkenner bestaat niet meer
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")

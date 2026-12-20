@@ -2,13 +2,11 @@
 {% from "_icons.html" import icon_plus %}
 {% block title %}Gebruikers{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Gebruikers</h1>
-  <p class="muted">Wie mag inloggen, en bij welke panden kan diegene?</p>
-</div>
+<div class="page-header"><h1>Gebruikers</h1></div>
 
 <div class="card">
   <a class="btn" href="{{ url_for('gebruiker_nieuw') }}">{{ icon_plus() }} Nieuwe gebruiker</a>
+  {% if toon_logboek %}<a class="btn btn-secondary" href="{{ url_for('test_account_logboek') }}">Logboek</a>{% endif %}
 </div>
 
 <div class="card">

@@ -3,8 +3,6 @@
 {% block content %}
 <div class="page-header">
   <h1>Steenhub-app voor Android</h1>
-  <p class="muted">Dezelfde Steenhub, maar als app: eigen icoon, schermvullend zonder adresbalk, onderbalk voor de
-     belangrijkste plekken, snelkoppelingen onder het icoon (ingedrukt houden) en pushmeldingen.</p>
 </div>
 <div class="card">
   {% if gebouwd %}
@@ -15,9 +13,8 @@
     <li>Open deze pagina op je Android-telefoon en tik op <strong>Download</strong>.</li>
     <li>Open het gedownloade bestand. Vraagt Android om toestemming voor "onbekende apps" van Chrome of Bestanden: sta dat toe.</li>
     <li>Tik op <strong>Installeren</strong>. Play Protect kan waarschuwen omdat de app niet uit de Play Store komt; kies "Toch installeren".</li>
-    <li>Open de app, log in (of je bent al ingelogd via Chrome) en zet bij <a href="{{ url_for('telefoon_meldingen') }}">Telefoonmeldingen</a> de meldingen aan.</li>
+    <li>Open de app, log in (of je bent al ingelogd via Chrome) en zet bij <a href="{{ url_for('mail_voorkeuren_overzicht') }}">Meldingen</a> de meldingen aan.</li>
   </ol>
-  <p class="muted">De app laat de site zelf zien, dus elke verbetering aan Steenhub zit er meteen in - opnieuw installeren is bijna nooit nodig.</p>
   {% else %}
   <p>De app wordt nog gebouwd. Probeer het over een paar minuten opnieuw.</p>
   {% endif %}

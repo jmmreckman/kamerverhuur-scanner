@@ -30,13 +30,10 @@
     </div>
     <p style="margin-top:1rem">
       <button type="submit" class="btn">Opslaan</button>
-      <a class="btn btn-secondary" href="{{ url_for('winstberekening', pand_slug=huidig_pand.slug) }}">Terug naar winstberekening</a>
     </p>
   </form>
   {% else %}
   <p class="muted">Nog geen meetpunten.</p>
   {% endif %}
-  <p class="muted" style="margin-top:1rem">Let op: elke keer dat je de winstberekening opent (en wekelijks automatisch)
-     wordt het punt van vandaag opnieuw vastgelegd met de actuele berekening.</p>
 </div>
 {% endblock %}

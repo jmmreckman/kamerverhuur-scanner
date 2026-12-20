@@ -3,8 +3,6 @@
 {% block content %}
 <div class="page-header">
   <h1>Negeerlijst</h1>
-  <p class="muted">{{ huidig_pand.naam }} - deze tegenpartijen tellen nooit meer mee als vaste last bij de
-     winstberekening, ongeacht hoe vaak/regelmatig ze terugkomen op de rekening van dit pand.</p>
 </div>
 
 <div class="card">
@@ -27,9 +25,7 @@
   </table>
   </div>
   {% else %}
-  <p class="muted">Nog niets genegeerd - klik op het kruisje achter een last op de
-     <a href="{{ url_for('winstberekening', pand_slug=huidig_pand.slug) }}">winstberekeningspagina</a> om iets
-     definitief te negeren.</p>
+  <p class="muted">Nog niets genegeerd.</p>
   {% endif %}
 </div>
 {% endblock %}

@@ -3,14 +3,6 @@
 {% block content %}
 <div class="page-header"><h1>Nieuw huurcontract</h1></div>
 
-<div class="warning-box">
-  <p>Dit genereert een <strong>concepttekst</strong> op basis van het contractsjabloon
-     (contract_templates/huurovereenkomst_voorbeeld.html) - geen juridisch gecontroleerd
-     document. Laat de bepalingen controleren voordat je dit ter ondertekening aanbiedt. Vul eerst de
-     verhuurder(s), het adres en de gedeelde ruimtes van dit pand in bij
-     <a href="{{ url_for('pand_bewerken', slug=huidig_pand.slug) }}">Panden beheren</a> als dat nog
-     niet is gebeurd, anders blijven die velden leeg in het contract.</p>
-</div>
 
 <div class="card">
   <form method="post" id="contract-form">
@@ -40,11 +32,6 @@
         {% endfor %}
       </select>
     </label>
-    <p class="muted">Bij het kiezen van een kamer met een huidige huurder worden onderstaande velden
-       automatisch ingevuld met de gegevens die al bij Huurders bekend zijn - je kunt ze hier nog
-       aanpassen. Kwam de huurder net binnen via een aanmelding? Ga dan naar
-       <a href="{{ url_for('aanmeldingen_overzicht', pand_slug=huidig_pand.slug) }}">Aanmeldingen</a>
-       en klik daar op "Contract maken".</p>
 
     <h2>Huurder</h2>
     <label>Naam huurder
@@ -62,7 +49,7 @@
     <label>Studierichting
       <input type="text" name="studierichting" id="veld-studierichting" value="{{ request.args.get('studierichting', '') }}">
     </label>
-    <label>E-mailadres huurder (voor het versturen van het concept-contract)
+    <label>E-mailadres huurder
       <input type="email" name="email" id="veld-email" value="{{ request.args.get('email', '') }}" multiple>
     </label>
 
@@ -73,12 +60,12 @@
     <label>Relatie tot huurder
       <input type="text" name="borgsteller_relatie" id="veld-borgstellerrelatie" placeholder="bv. Vader" value="{{ request.args.get('borgsteller_relatie', '') }}">
     </label>
-    <label>E-mailadres borgsteller (voor het verzoek tot ondertekenen, alleen nodig als er een borgsteller is)
+    <label>E-mailadres borgsteller
       <input type="email" name="borgsteller_email" id="veld-borgstelleremail" value="{{ request.args.get('borgsteller_email', '') }}" multiple>
     </label>
 
     <h2>Kamer en huurprijs</h2>
-    <label>Omschrijving van de kamer (zoals in het contract; standaard de kamernaam, aan te vullen, bv. "ground floor garden side with own kitchen")
+    <label>Omschrijving van de kamer (in het contract)
       <input type="text" name="kamer_omschrijving" id="veld-kameromschrijving">
     </label>
     <label>Kale huurprijs per maand (EUR)
@@ -110,13 +97,11 @@
       <textarea name="bijzonderheden" placeholder="Eventuele aanvullende afspraken"></textarea>
     </label>
 
-    <div class="warning-box">
-      <label style="display:flex; align-items:center; gap:0.5rem">
-        <input type="checkbox" name="schrijf_terug_naar_sheet" checked style="width:auto">
-        Gegevens van dit contract ook meteen terugschrijven naar de Huurders-sheet
-        (kamer, naam, geboortedatum, borg, etc.) - zet uit voor een proefcontract.
-      </label>
-    </div>
+    <input type="hidden" name="schrijf_terug_naar_sheet" value="on">
+    <label style="display:flex; align-items:center; gap:0.5rem">
+      <input type="checkbox" name="proefcontract" style="width:auto">
+      Proefcontract (niet opslaan bij de huurder)
+    </label>
 
     <button class="btn" type="submit">Genereer contract</button>
   </form>

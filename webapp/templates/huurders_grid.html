@@ -2,13 +2,7 @@
 {% block title %}Huurders bewerken - {{ huidig_pand.naam }}{% endblock %}
 {% macro bedrag(w) %}{{ ((w|eur)|replace('€','')|trim) if w is not none else '' }}{% endmacro %}
 {% block content %}
-<div class="page-header">
-  <h1>Huurders bewerken</h1>
-  <p class="muted">Per kamer een kolom. Pas aan wat nodig is en klik op <strong>Opslaan</strong>. Een andere naam
-     invullen (of leegmaken) is een huurderwissel: de vorige huurder gaat naar Vertrokken en zijn Drive-map naar
-     Oude huurders. Kamers toevoegen of hernoemen doe je bij
-     <a href="{{ url_for('kamers_grid', pand_slug=huidig_pand.slug) }}">Kamers bewerken</a>.</p>
-</div>
+<div class="page-header"><h1>Huurders bewerken</h1></div>
 
 <form method="post" action="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}" class="js-busy"
       onsubmit="return vgridCheckWissel(this)">
@@ -38,9 +32,8 @@
   </div>
   <p style="margin-top:1rem">
     <button type="submit" class="btn">Opslaan</button>
-    <a class="btn btn-secondary" href="{{ url_for('huurders', pand_slug=huidig_pand.slug) }}">Terug</a>
   </p>
-  {% if not kamers %}<p class="muted">Dit pand heeft nog geen kamers - voeg ze toe bij Kamers bewerken.</p>{% endif %}
+  {% if not kamers %}<p class="muted">Nog geen kamers.</p>{% endif %}
 </form>
 <script>
 function vgridCheckWissel(form) {

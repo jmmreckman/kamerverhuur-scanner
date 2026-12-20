@@ -1,6 +1,6 @@
 """Tests voor het activiteits-logboek van testaccounts: elke pagina die een
 testaccount opent wordt geteld, en alleen de hoofdgebruiker (jmmreckman) ziet de
-knop + pagina met dat logboek onder Totaal overzicht."""
+knop (op Gebruikers) + pagina met dat logboek."""
 import json
 from decimal import Decimal
 
@@ -78,13 +78,13 @@ def test_activiteit_van_gewone_gebruiker_wordt_niet_gelogd(opzet):
 def test_alleen_hoofdgebruiker_ziet_de_knop(opzet):
     client, _config = opzet
     _login(client, "jmmreckman")
-    assert "Logboek gebruikers" in client.get("/winst-overzicht").get_data(as_text=True)
+    assert "/winst-overzicht/test-logboek" in client.get("/beheer/gebruikers").get_data(as_text=True)
 
 
 def test_gewone_gebruiker_ziet_de_knop_niet(opzet):
     client, _config = opzet
     _login(client, "bram")
-    assert "Logboek gebruikers" not in client.get("/winst-overzicht").get_data(as_text=True)
+    assert "/winst-overzicht/test-logboek" not in client.get("/beheer/gebruikers").get_data(as_text=True)
 
 
 def test_logboekpagina_is_verboden_voor_niet_hoofdgebruiker(opzet):

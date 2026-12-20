@@ -26,7 +26,7 @@ from werkzeug.datastructures import ImmutableMultiDict
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from kamerverhuur_scanner import (
-    aanwezigheid, document_ai, drive_browse, drive_sync, huuroverzicht, mail_voorkeuren,
+    aanwezigheid, document_ai, drive_sync, huuroverzicht, mail_voorkeuren,
     state, verwarming_db, verwarming_regels, winst,
 )
 from kamerverhuur_scanner import aandacht, bankkoppeling, db, enable_banking, kamer_hernoemen, kamernet_db, push
@@ -37,7 +37,6 @@ from kamerverhuur_scanner.matcher import betaling_matcht_naam
 from kamerverhuur_scanner.models import Status, Tenant
 from kamerverhuur_scanner.properties import find_pand, splits_verhuurder_regel
 from kamerverhuur_scanner.runner import (
-    backfill_geschiedenis,
     bereken_winstoverzicht,
     run_check,
     verwachte_huurinkomsten_specificatie,
@@ -340,7 +339,7 @@ def create_app(config: Config | None = None) -> Flask:
     _PAND_SECTIE_OVERZICHT = {
         "": "dashboard", "dashboard": "dashboard", "huuropzegging": "huuropzegging",
         "kamers": "kamers_overzicht", "huurders": "huurders", "betalingen": "betalingen",
-        "contracten": "contracten_overzicht", "documenten": "documenten",
+        "contracten": "contracten_overzicht",
         "aanmeldingen": "aanmeldingen_overzicht",
     }
 
@@ -467,30 +466,49 @@ def create_app(config: Config | None = None) -> Flask:
         logout_user()
         return redirect(url_for("login"))
 
-    # --- Mailvoorkeuren (zelfbediening: welke soorten BCC/meldingen wil ik) ---
+    # --- Meldingen: mailvoorkeuren + telefoonmeldingen op één pagina ---
 
     @app.route("/account/mail-voorkeuren", methods=["GET", "POST"])
+    @app.route("/meldingen", methods=["GET", "POST"])
     @login_required
     def mail_voorkeuren_overzicht():
         users = load_users(config.users_file)
         gebruiker = users.get(current_user.id, {})
+        met_push = not current_user.beperkt
         if request.method == "POST":
-            email = request.form.get("email", "").strip()
-            if email and "@" not in email:
-                flash("Vul een geldig e-mailadres in (of laat het leeg).")
-            else:
+            if "email" in request.form:
+                email = request.form.get("email", "").strip()
+                if email and "@" not in email:
+                    flash("Vul een geldig e-mailadres in (of laat het leeg).")
+                    return render_template("meldingen.html", **_meldingen_context(gebruiker, met_push))
                 voorkeuren = {
                     type_key: request.form.get(f"voorkeur_{type_key}") == "on"
                     for type_key in mail_voorkeuren.NOTIFICATIE_TYPES
                 }
                 zet_mail_voorkeuren(users, current_user.id, email, voorkeuren)
-                save_users(config.users_file, users)
-                flash("Mailvoorkeuren opgeslagen.")
-                return redirect(url_for("mail_voorkeuren_overzicht"))
-        return render_template(
-            "mail_voorkeuren.html", types=mail_voorkeuren.NOTIFICATIE_TYPES, email=gebruiker.get("email") or "",
-            voorkeuren={k: mail_voorkeuren.wil_ontvangen(gebruiker, k) for k in mail_voorkeuren.NOTIFICATIE_TYPES},
-        )
+            if met_push and request.form.get("met_push"):
+                users[current_user.id]["push_voorkeuren"] = {
+                    k: request.form.get(f"push_{k}") == "on" for k in push.PUSH_TYPES
+                }
+            save_users(config.users_file, users)
+            flash("Opgeslagen.")
+            return redirect(url_for("mail_voorkeuren_overzicht"))
+        return render_template("meldingen.html", **_meldingen_context(gebruiker, met_push))
+
+    def _meldingen_context(gebruiker: dict, met_push: bool) -> dict:
+        ctx = {
+            "types": mail_voorkeuren.NOTIFICATIE_TYPES, "email": gebruiker.get("email") or "",
+            "voorkeuren": {k: mail_voorkeuren.wil_ontvangen(gebruiker, k) for k in mail_voorkeuren.NOTIFICATIE_TYPES},
+            "met_push": met_push,
+        }
+        if met_push:
+            ctx.update(
+                push_types=push.PUSH_TYPES,
+                push_voorkeuren={k: push.wil_ontvangen(gebruiker, k) for k in push.PUSH_TYPES},
+                toestellen=push.abonnementen_van(config.state_dir, current_user.id),
+                sleutel=push.publieke_sleutel(config.state_dir),
+            )
+        return ctx
 
     # --- Android-app + telefoonmeldingen (Web Push) ---
 
@@ -511,7 +529,7 @@ def create_app(config: Config | None = None) -> Flask:
             ],
             "shortcuts": [
                 {"name": "Todo", "url": "/todo"},
-                {"name": "Huuroverzicht", "url": "/winst-overzicht"},
+                {"name": "Financiën", "url": "/winst-overzicht"},
                 {"name": "Documenten tekenen", "url": "/documenten-tekenen"},
             ],
         }
@@ -561,27 +579,6 @@ def create_app(config: Config | None = None) -> Flask:
         return Response(apk.read_bytes(), mimetype="application/vnd.android.package-archive",
                         headers={"Content-Disposition": 'attachment; filename="Steenhub.apk"'})
 
-    @app.route("/meldingen", methods=["GET", "POST"])
-    @login_required
-    def telefoon_meldingen():
-        if current_user.beperkt:
-            return redirect(url_for("start"))
-        users = load_users(config.users_file)
-        if request.method == "POST":
-            users[current_user.id]["push_voorkeuren"] = {
-                k: request.form.get(f"push_{k}") == "on" for k in push.PUSH_TYPES
-            }
-            save_users(config.users_file, users)
-            flash("Meldingen opgeslagen.")
-            return redirect(url_for("telefoon_meldingen"))
-        gebruiker = users.get(current_user.id, {})
-        return render_template(
-            "meldingen.html", types=push.PUSH_TYPES,
-            voorkeuren={k: push.wil_ontvangen(gebruiker, k) for k in push.PUSH_TYPES},
-            toestellen=push.abonnementen_van(config.state_dir, current_user.id),
-            sleutel=push.publieke_sleutel(config.state_dir),
-        )
-
     @app.route("/push/abonneer", methods=["POST"])
     @login_required
     def push_abonneer():
@@ -603,7 +600,7 @@ def create_app(config: Config | None = None) -> Flask:
     @login_required
     def push_test():
         n = push.stuur_naar(config.state_dir, [current_user.id], "Steenhub",
-                            "Testmelding: meldingen werken op dit toestel.", url_for("telefoon_meldingen"))
+                            "Testmelding: meldingen werken op dit toestel.", url_for("mail_voorkeuren_overzicht"))
         return jsonify({"ok": n > 0, "afgeleverd": n})
 
     def _ontvangers(pand_slug: str, type_key: str, basis: list[str]) -> list[str]:
@@ -1030,7 +1027,7 @@ def create_app(config: Config | None = None) -> Flask:
     @admin_required
     def gebruikers_overzicht():
         users = load_users(config.users_file)
-        return render_template("gebruikers.html", users=users)
+        return render_template("gebruikers.html", users=users, toon_logboek=current_user.id == HOOFDGEBRUIKER)
 
     @app.route("/beheer/gebruikers/nieuw", methods=["GET", "POST"])
     @login_required
@@ -1523,7 +1520,6 @@ def create_app(config: Config | None = None) -> Flask:
             komende_maandnaam=f"{_MAAND_NAMEN[volgende.month - 1]} {volgende.year}",
             betalingen_nu=betalingen_nu, betalingen_komend=betalingen_komend,
             komend_per_pand=komend_per_pand, komend_berekend_op=komend_berekend_op,
-            toon_test_logboek=current_user.id == HOOFDGEBRUIKER,
         )
 
     # Twee paginaweergaven van hetzelfde testaccount die verder dan dit uit elkaar
@@ -1676,7 +1672,7 @@ def create_app(config: Config | None = None) -> Flask:
                 ))
         except Exception:  # noqa: BLE001 - externe Google-fouten zijn divers
             logging.exception("Huurders-sheet lezen mislukt voor huuroverzicht pand %s", pand.slug)
-            fout = "De Huurders-sheet kon niet gelezen worden; alleen eventuele handmatige regels staan hieronder."
+            fout = "Huurders konden niet gelezen worden."
         for r in state.laad_huur_handmatig(pand.slug, config.state_dir):
             regels.append(huuroverzicht.HuurRegel(
                 kamer=r.get("kamer", ""), naam=r.get("naam", ""),
@@ -1817,7 +1813,6 @@ def create_app(config: Config | None = None) -> Flask:
         kamers = sheet.get_kamers()
         return render_template(
             "huurders.html", kamers=kamers,
-            vertrokken_huurders=sheet.get_recent_vertrokken_huurders(),
             cache=state.load(pand_slug, config.state_dir),
         )
 
@@ -2272,20 +2267,6 @@ def create_app(config: Config | None = None) -> Flask:
             flash(f"Bankrekening gekoppeld ({len(ibans)} rekening(en)). Klik 'Nu controleren' om de betalingen op te halen.")
         return redirect(terug)
 
-    @app.route("/pand/<pand_slug>/betalingen/geschiedenis-aanvullen", methods=["POST"])
-    @login_required
-    def geschiedenis_aanvullen(pand_slug: str):
-        if not bankkoppeling.leesbaar(config, g.pand):
-            flash("Dit pand heeft geen bunq-rekening; de betaalgeschiedenis kan niet automatisch worden aangevuld.")
-            return redirect(url_for("betalingen", pand_slug=pand_slug))
-        aantal = backfill_geschiedenis(config, g.pand)
-        flash(
-            f"Betaalgeschiedenis aangevuld voor in totaal {aantal} maand(en) - per kamer vanaf de "
-            "bekende contract-startdatum (kolom 'Contract startdatum'), of anders de standaard "
-            "12 maanden terug."
-        )
-        return redirect(url_for("betalingen", pand_slug=pand_slug))
-
     _EMAIL_SOORTEN = {
         "herinnering": (bouw_herinnering, "Betaalherinnering"),
         "ingebrekestelling": (bouw_ingebrekestelling, "Ingebrekestelling"),
@@ -2408,7 +2389,7 @@ def create_app(config: Config | None = None) -> Flask:
                     "Bijwerken van aanbod voor kamer %s (pand %s) is mislukt.", kamer_naam, pand_slug
                 )
                 flash(
-                    "Opslaan is helaas mislukt door een fout bij het schrijven naar de sheet - "
+                    "Opslaan is helaas mislukt - "
                     "probeer het nog eens, en laat het weten als dit blijft gebeuren."
                 )
                 media = _lees_aanbod_media_veilig(kamer_naam)
@@ -3267,15 +3248,6 @@ def create_app(config: Config | None = None) -> Flask:
             aanvraag_velden=documentverzoek.AANVRAAG_VELDEN,
         )
 
-    def _licht_huurders_in_redirect(pand_slug: str, datum_iso: str, afspraken_op_datum: list[dict]):
-        datum = date.fromisoformat(datum_iso)
-        tijd_vanaf = min(a["tijd_start"] for a in afspraken_op_datum)
-        tijd_tot = max(a["tijd_eind"] for a in afspraken_op_datum)
-        mail = bezichtiging.bouw_huurders_inlichten_mail(datum, tijd_vanaf, tijd_tot)
-        return redirect(
-            url_for("huishouden_mailen", pand_slug=pand_slug, onderwerp=mail["onderwerp"], tekst=mail["tekst"])
-        )
-
     def _bewoners_inlichten_redirect(pand_slug: str, datum_iso: str, afspraken_op_datum: list[dict], tenants: list):
         """Bouwt de voorgevulde 'huisgenoten inlichten'-mail (met de naam van de
         vertrekkende huurder(s) van de bezichtigde kamer(s)) en stuurt door naar
@@ -3314,31 +3286,6 @@ def create_app(config: Config | None = None) -> Flask:
             flash("Geen actieve bezichtigingen op die datum om de bewoners over in te lichten.")
             return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
         return _bewoners_inlichten_redirect(pand_slug, datum_iso, afspraken, sheet.get_tenants())
-
-    @app.route("/pand/<pand_slug>/aanmeldingen/huurders-inlichten")
-    @login_required
-    def licht_huurders_in(pand_slug: str):
-        sheet = SheetClient(config, g.pand)
-        lijsten = bezichtiging.groepeer_actief_per_datum(sheet.get_bezichtigingen_rijk())
-        if not lijsten:
-            flash("Nog geen bezichtiging ingepland om huurders over in te lichten.")
-            return redirect(url_for("aanmeldingen_overzicht", pand_slug=pand_slug))
-        if len(lijsten) == 1:
-            datum_iso, afspraken = next(iter(lijsten.items()))
-            return _licht_huurders_in_redirect(pand_slug, datum_iso, afspraken)
-        return render_template("licht_huurders_in_kies_lijst.html", lijsten=lijsten)
-
-    @app.route("/pand/<pand_slug>/aanmeldingen/huurders-inlichten/kies", methods=["POST"])
-    @login_required
-    def licht_huurders_in_kies(pand_slug: str):
-        sheet = SheetClient(config, g.pand)
-        lijsten = bezichtiging.groepeer_actief_per_datum(sheet.get_bezichtigingen_rijk())
-        datum_iso = request.form.get("datum", "").strip()
-        afspraken = lijsten.get(datum_iso)
-        if afspraken is None:
-            flash("Deze lijst bestaat niet (meer) - kies opnieuw.")
-            return redirect(url_for("aanmeldingen_overzicht", pand_slug=pand_slug))
-        return _licht_huurders_in_redirect(pand_slug, datum_iso, afspraken)
 
     # --- Bezichtiging inplannen (voor geselecteerde aanmelders) ---
 
@@ -4066,7 +4013,7 @@ def create_app(config: Config | None = None) -> Flask:
             # optioneel, sommige contracten zijn een proefversie waarvoor dat nog
             # niet gewenst is (zie het vinkje op het formulier).
             kamer_naam = request.form.get("kamer", "").strip()
-            if request.form.get("schrijf_terug_naar_sheet") == "on":
+            if request.form.get("schrijf_terug_naar_sheet") == "on" and not request.form.get("proefcontract"):
                 _schrijf_contract_terug_naar_sheet(sheet, kamers, kamer_naam, request.form)
             return redirect(url_for("contract_mailen", pand_slug=pand_slug, bestandsnaam=bestandsnaam))
         aantal_bewoners = len([k for k in kamers if k.naam]) or len(kamers) or 1
@@ -4319,14 +4266,12 @@ def create_app(config: Config | None = None) -> Flask:
             # knop om het opnieuw te proberen.
             _meld_drive_probleem(pand, pand_slug, getekend_bestandsnaam, huurder_naam,
                                  "de upload naar Google Drive is mislukt")
-        documenten_url = _documenten_url(pand_slug, f"Huidige huurders/{huurder_naam}", extern=True)
         bcc = _ontvangers(pand_slug, "contracten", config.email_bcc)
         for o in ronde["ondertekenaars"]:
             if not o["email"]:
                 continue
             mail = ondertekenen.bouw_getekend_contract_mail(
                 pand, metadata, o["rol"], o["getekende_naam"] or o["naam"],
-                documenten_url=documenten_url if o["rol"] == "verhuurder" else None,
             )
             try:
                 verstuur_email(
@@ -4370,7 +4315,7 @@ def create_app(config: Config | None = None) -> Flask:
                   "(Verhuurder(s): \"Naam | Adres | e-mail\") en open dit scherm opnieuw.")
 
         if request.method == "POST":
-            if request.form.get("schrijf_terug_naar_sheet") == "on":
+            if request.form.get("schrijf_terug_naar_sheet") == "on" and not request.form.get("proefcontract"):
                 sheet = SheetClient(config, g.pand)
                 _schrijf_contract_terug_naar_sheet(sheet, sheet.get_kamers(), metadata.get("kamer", ""), metadata)
             onderwerp = request.form.get("onderwerp", "").strip()
@@ -4802,96 +4747,6 @@ def create_app(config: Config | None = None) -> Flask:
         return Response(
             pdf, mimetype="application/pdf",
             headers={"Content-Disposition": f'inline; filename="{meta["origineel_bestandsnaam"]}"'},
-        )
-
-    # --- Documenten (dezelfde automatisch aangemaakte "Steenhub <pandnaam>"-
-    # Drive-map als drive_sync.py, doorbladerd via rclone - zie drive_browse.py) ---
-
-    def _documenten_url(pand_slug: str, pad: str, extern: bool = False):
-        if pad:
-            return url_for("documenten", pand_slug=pand_slug, pad=pad, _external=extern)
-        return url_for("documenten", pand_slug=pand_slug, _external=extern)
-
-    def _documenten_kruimels(pad: str) -> list[tuple[str, str]]:
-        """(naam, cumulatief-pad) voor elk segment van `pad`, voor het
-        broodkruimelpad op de Documenten-pagina."""
-        if not pad:
-            return []
-        cumulatief = []
-        kruimels = []
-        for deel in pad.strip("/").split("/"):
-            cumulatief.append(deel)
-            kruimels.append((deel, "/".join(cumulatief)))
-        return kruimels
-
-    @app.route("/pand/<pand_slug>/documenten")
-    @app.route("/pand/<pand_slug>/documenten/<path:pad>")
-    @login_required
-    def documenten(pand_slug: str, pad: str = ""):
-        if not drive_browse.is_ingesteld(config):
-            return render_template("documenten.html", ingesteld=False, bestanden=[], kruimels=[], pad="")
-        try:
-            bestanden = drive_browse.list_bestanden(config, g.pand, pad)
-        except drive_browse.DriveBrowseError as exc:
-            flash(str(exc))
-            bestanden = []
-        return render_template(
-            "documenten.html", ingesteld=True, bestanden=bestanden,
-            kruimels=_documenten_kruimels(pad), pad=pad,
-        )
-
-    @app.route("/pand/<pand_slug>/documenten/upload", methods=["POST"])
-    @login_required
-    def documenten_upload(pand_slug: str):
-        pad = request.form.get("pad", "")
-        if not drive_browse.is_ingesteld(config):
-            flash("Documenten zijn nog niet ingesteld (RCLONE_REMOTE ontbreekt, zie README).")
-            return redirect(_documenten_url(pand_slug, pad))
-        aantal = 0
-        mislukt = False
-        for bestand in request.files.getlist("bestand"):
-            if bestand and bestand.filename:
-                try:
-                    drive_browse.upload_bestand(config, g.pand, pad, bestand.filename, bestand.read())
-                    aantal += 1
-                except drive_browse.DriveBrowseError:
-                    app.logger.exception("Uploaden van een document is mislukt (pand %s).", pand_slug)
-                    mislukt = True
-        if mislukt:
-            flash("Uploaden van (een deel van) de bestanden is helaas mislukt - probeer het opnieuw.")
-        else:
-            flash(f"{aantal} bestand(en) geupload." if aantal else "Geen bestand geselecteerd.")
-        return redirect(_documenten_url(pand_slug, pad))
-
-    @app.route("/pand/<pand_slug>/documenten/nieuwe-map", methods=["POST"])
-    @login_required
-    def documenten_nieuwe_map(pand_slug: str):
-        pad = request.form.get("pad", "")
-        if not drive_browse.is_ingesteld(config):
-            flash("Documenten zijn nog niet ingesteld (RCLONE_REMOTE ontbreekt, zie README).")
-            return redirect(_documenten_url(pand_slug, pad))
-        naam = request.form.get("naam", "").strip()
-        if naam:
-            try:
-                drive_browse.maak_map(config, g.pand, pad, naam)
-                flash(f"Map '{naam}' aangemaakt.")
-            except drive_browse.DriveBrowseError:
-                app.logger.exception("Aanmaken van een map is mislukt (pand %s).", pand_slug)
-                flash("Aanmaken van de map is helaas mislukt.")
-        return redirect(_documenten_url(pand_slug, pad))
-
-    @app.route("/pand/<pand_slug>/documenten/bestand/<path:pad>")
-    @login_required
-    def documenten_download(pand_slug: str, pad: str):
-        try:
-            inhoud = drive_browse.lees_bestand(config, g.pand, pad)
-        except drive_browse.DriveBrowseError:
-            abort(404)
-        naam = pad.rsplit("/", 1)[-1]
-        mimetype, _ = mimetypes.guess_type(naam)
-        return Response(
-            inhoud, mimetype=mimetype or "application/octet-stream",
-            headers={"Content-Disposition": f'attachment; filename="{naam}"'},
         )
 
     # --- Publieke aanbodpagina (geen login, Engelstalig - vooral voor expats) ---

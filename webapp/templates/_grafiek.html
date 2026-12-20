@@ -1,8 +1,6 @@
 {% macro winst_grafiek(geschiedenis, hoogte=180, breedte=640) %}
   {% if geschiedenis|length < 2 %}
-  <p class="muted">Nog te weinig datapunten voor een grafiek - er komt er automatisch eentje bij zodra deze
-     pagina weer bezocht wordt (of wekelijks vanzelf). De grafiek begint vandaag en wordt na verloop van
-     tijd steeds langer.</p>
+  <p class="muted">Nog te weinig meetpunten.</p>
   {% else %}
   {% set bedragen = geschiedenis|map(attribute='winst')|map('float')|list %}
   {% set min_bedrag = bedragen|min %}

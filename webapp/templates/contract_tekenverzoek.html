@@ -28,13 +28,11 @@
       <textarea name="tekst" rows="14" required>{{ tekst }}</textarea>
     </label>
 
-    <div class="warning-box">
-      <label style="display:flex; align-items:center; gap:0.5rem">
-        <input type="checkbox" name="schrijf_terug_naar_sheet" checked style="width:auto">
-        Gegevens van dit contract ook meteen terugschrijven naar de Huurders-sheet
-        (kamer, naam, geboortedatum, borg, etc.) - zet uit als dat al gebeurd is of nog niet gewenst is.
-      </label>
-    </div>
+    <input type="hidden" name="schrijf_terug_naar_sheet" value="on">
+    <label style="display:flex; align-items:center; gap:0.5rem">
+      <input type="checkbox" name="proefcontract" style="width:auto">
+      Proefcontract (niet opslaan bij de huurder)
+    </label>
 
     <div style="margin-top:1rem; display:flex; gap:0.6rem">
       <button class="btn" type="submit">{{ icon_inbox() }} Versturen</button>

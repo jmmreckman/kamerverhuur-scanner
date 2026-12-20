@@ -169,7 +169,8 @@ def test_huurder_bewerken_kamer_leegmaken_verhuist_zonder_nieuwe_map(app_client,
     assert drive_sync_calls["map_aangemaakt"] == []
 
 
-def test_huurders_pagina_toont_vertrokken_huurder_grijs_gemarkeerd(app_client):
+def test_huurders_pagina_toont_geen_vertrokken_huurders_meer(app_client):
+    """Vertrokken huurders staan alleen nog onder "Vertrokken", niet op Huurders zelf."""
     FakeSheetClient.vertrokken_huurders = [
         VertrokkenHuurder(
             kamer="1", naam="Oud-Huurder", email="oud@example.com", telefoonnummer="0698765432",
@@ -179,9 +180,7 @@ def test_huurders_pagina_toont_vertrokken_huurder_grijs_gemarkeerd(app_client):
     resp = app_client.get("/pand/mahoniestraat/huurders")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert "Oud-Huurder" in body
-    assert "voormalig" in body.lower()
-    assert "oud@example.com" in body
+    assert "Oud-Huurder" not in body and "oud@example.com" not in body
 
 
 def test_huurders_pagina_zonder_vertrokken_huurders_toont_geen_sectie(app_client):
@@ -218,7 +217,7 @@ def test_oude_huurders_pagina_toont_ook_langer_vertrokken_huurders(app_client):
 def test_oude_huurders_pagina_zonder_huurders_toont_nette_melding(app_client):
     resp = app_client.get("/pand/mahoniestraat/huurders/oud")
     assert resp.status_code == 200
-    assert "Nog geen oude huurders" in resp.get_data(as_text=True)
+    assert "Nog geen vertrokken huurders" in resp.get_data(as_text=True)
 
 
 def test_oude_huurder_detail_toont_gegevens_en_alleen_eigen_betaalgeschiedenis(app_client):

@@ -1,15 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Oude huurders - {{ huidig_pand.naam }}{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Oude huurders</h1>
-  <p class="muted">Alle ooit vertrokken huurders van dit pand, blijvend bewaard - klik op een naam voor hun
-     contactgegevens en betaalgeschiedenis van toen.</p>
-</div>
+<div class="page-header"><h1>Vertrokken huurders</h1></div>
 
-<p style="margin: -0.75rem 0 1.5rem">
-  <a class="btn btn-secondary" href="{{ url_for('huurders', pand_slug=huidig_pand.slug) }}">Terug naar Huurders</a>
-</p>
 
 <div class="card">
   {% if oude_huurders %}
@@ -29,8 +22,7 @@
   </table>
   </div>
   {% else %}
-  <p class="muted">Nog geen oude huurders - deze lijst vult zich vanzelf zodra een kamer een andere
-     huurder krijgt.</p>
+  <p class="muted">Nog geen vertrokken huurders.</p>
   {% endif %}
 </div>
 {% endblock %}

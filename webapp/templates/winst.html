@@ -3,8 +3,7 @@
 {% block title %}Winstberekening - {{ huidig_pand.naam }}{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>Winstberekening</h1>
-  <p class="muted">{{ huidig_pand.naam }}</p>
+  <h1>Winst</h1>
 </div>
 
 <div class="stat-grid">
@@ -79,14 +78,7 @@
   </table>
   </div>
   {% if not overzicht.lasten %}
-  <p class="muted" style="margin-top:0.75rem">Nog geen terugkerende lasten herkend - een tegenpartij moet in
-     minstens 3 verschillende maanden voorkomen (en gemiddeld niet vaker dan zo'n anderhalf keer per maand,
-     dus geen wekelijkse bezorgingen) op de rekening van dit pand voordat 'ie hier verschijnt.</p>
-  {% endif %}
-  {% if not overzicht.onderhoud_reserve %}
-  <p class="muted">Geen onderhoudsreserve ingesteld voor dit pand{% if current_user.mag_gebruikers_beheren() %} - vul
-     die in bij <a href="{{ url_for('pand_bewerken', slug=huidig_pand.slug) }}">Panden beheren</a> als je die wilt
-     meetellen{% endif %}.</p>
+  <p class="muted" style="margin-top:0.75rem">Nog geen vaste lasten herkend.</p>
   {% endif %}
   {% if not current_user.beperkt %}
   <p style="margin-top:1rem">
@@ -101,7 +93,6 @@
   {% if not current_user.beperkt %}
   <p style="margin-top:.6rem">
     <a class="btn btn-secondary btn-xs" href="{{ url_for('winst_meetpunten', pand_slug=huidig_pand.slug) }}">Meetpunten aanpassen</a>
-    <span class="muted">- foute metingen (bv. een uitschieter) aanpassen of uit de grafiek halen</span>
   </p>
   {% endif %}
 </div>

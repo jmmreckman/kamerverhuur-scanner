@@ -17,18 +17,18 @@
     </label>
     {% endif %}
 
-    <label>{% if gebruiker %}Nieuw wachtwoord (leeg laten om het huidige wachtwoord te behouden){% else %}Wachtwoord{% endif %}
+    <label>{% if gebruiker %}Nieuw wachtwoord (leeg = ongewijzigd){% else %}Wachtwoord{% endif %}
       <input type="password" name="wachtwoord" {{ 'required' if not gebruiker }} minlength="8">
     </label>
 
     <label>
       <input type="checkbox" id="alle_panden" name="alle_panden" style="width:auto; display:inline-block"
              {{ 'checked' if gebruiker and gebruiker.alle_panden }}>
-      Toegang tot alle panden (ook panden die later worden toegevoegd)
+      Alle panden
     </label>
 
     <fieldset id="panden-lijst" style="border:none; padding:0; margin:0 0 1rem">
-      <p class="muted" style="margin-top:0">Of kies specifieke panden:</p>
+      <p class="muted" style="margin-top:0">Of alleen:</p>
       {% for pand in panden %}
       <label style="font-weight:400">
         <input type="checkbox" name="panden" value="{{ pand.slug }}" style="width:auto; display:inline-block"
@@ -43,27 +43,18 @@
              {{ 'checked' if not gebruiker or gebruiker.get('volledige_toegang', True) }}>
       Volledige toegang
     </label>
-    <p class="muted" style="margin-top:0.25rem">Uit = beperkte toegang: na inloggen alleen de pandkiezer met de hierboven
-       aangevinkte panden (niet "alle panden"), en per pand alleen Kamers, Huurders en de winstberekening, plus Todo
-       (eigen lijst) en een tegel naar Kansen. Geen meldingen, betalingen, contracten of beheer. Mailmeldingen blijven
-       gewoon komen volgens de pand-toegang en de mailvoorkeuren.</p>
 
     <label style="margin-top:1rem">
       <input type="checkbox" name="test_account" style="width:auto; display:inline-block"
              {{ 'checked' if gebruiker and gebruiker.test_account }}>
       Testaccount
     </label>
-    <p class="muted" style="margin-top:0.25rem">Een testaccount heeft altijd beperkte toegang (zie hierboven) en kan
-       niets opslaan of versturen, behalve zijn eigen todo's.</p>
 
     <label style="margin-top:1rem">
       <input type="checkbox" name="kleurenherkenning" style="width:auto; display:inline-block"
              {{ 'checked' if gebruiker and gebruiker.kleurenherkenning }}>
       Kleurenherkenning panden
     </label>
-    <p class="muted" style="margin-top:0.25rem">Kleurt de navigatie, knoppen en de pandkiezer subtiel mee in de
-       herkenningskleur van het pand waar je in zit (in te stellen per pand onder Panden). Handig als je snel wilt
-       zien in welk pand je bezig bent. Staat dit uit, dan ziet de gebruiker de standaardkleuren.</p>
 
     <button class="btn" type="submit">Opslaan</button>
     <a class="btn btn-secondary" href="{{ url_for('gebruikers_overzicht') }}">Annuleren</a>

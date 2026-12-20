@@ -78,7 +78,7 @@
         {% endif %}
         <a class="nav-link" href="https://kansen.steenhub.nl" target="_blank" rel="noopener">{{ icon_baksteen() }} Kansen</a>
         {% if not current_user.beperkt %}
-        <a class="nav-link {{ 'actief' if ep == 'winst_overzicht' or ep.startswith('huur_overzicht') }}" href="{{ url_for('winst_overzicht') }}">{{ icon_betalingen() }} Huuroverzicht</a>
+        <a class="nav-link nav-in-balk {{ 'actief' if ep == 'winst_overzicht' or ep.startswith('huur_overzicht') }}" href="{{ url_for('winst_overzicht') }}">{{ icon_betalingen() }} Financiën</a>
         <a class="nav-link {{ 'actief' if ep.startswith('tekenportaal') or ep.startswith('document_tekenen') }}" href="{{ url_for('tekenportaal_overzicht') }}">{{ icon_contracten() }} Documenten tekenen</a>
         <a class="nav-link" href="{{ url_for('aanbod_overzicht') }}" target="aanbod-voorbeeld" rel="noopener">{{ icon_megafoon() }} Advertenties</a>
         {% endif %}
@@ -89,10 +89,7 @@
           </summary>
           <div class="nav-user-menu">
             <span class="nav-user-kop">{{ current_user.id }}</span>
-            <a class="nav-link {{ 'actief' if ep == 'mail_voorkeuren_overzicht' }}" href="{{ url_for('mail_voorkeuren_overzicht') }}">{{ icon_instellingen() }} Mailvoorkeuren</a>
-            {% if not current_user.beperkt %}
-            <a class="nav-link {{ 'actief' if ep == 'telefoon_meldingen' }}" href="{{ url_for('telefoon_meldingen') }}">{{ icon_instellingen() }} Telefoonmeldingen</a>
-            {% endif %}
+            <a class="nav-link {{ 'actief' if ep == 'mail_voorkeuren_overzicht' }}" href="{{ url_for('mail_voorkeuren_overzicht') }}">{{ icon_instellingen() }} Meldingen</a>
             {% if not in_app %}
             <a class="nav-link {{ 'actief' if ep == 'app_download' }}" href="{{ url_for('app_download') }}">{{ icon_instellingen() }} Android-app</a>
             {% endif %}
@@ -138,7 +135,7 @@
     </a>
     <a class="{{ 'actief' if ep == 'winst_overzicht' or ep.startswith('huur_overzicht') }}" href="{{ url_for('winst_overzicht') }}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
-      <span>Huur</span>
+      <span>Financiën</span>
     </a>
     {% else %}
     <a href="https://kansen.steenhub.nl">

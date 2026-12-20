@@ -77,7 +77,9 @@ def test_beperkte_gebruiker_ziet_alleen_de_basis(opzet):
     assert "Mahoniestraat 15" in start and "Baumannlaan" not in start
     assert "kansen.steenhub.nl" in start and "Huuroverzicht" not in start
     dash = client.get("/pand/mahoniestraat/").get_data(as_text=True)
-    assert "Winstberekening" in dash and "Betalingen" not in dash and "Mail huishouden" in dash and "Sleutels" in dash
+    assert "<h2>Winst</h2>" in dash and "Betalingen" not in dash
+    huurders = client.get("/pand/mahoniestraat/huurders").get_data(as_text=True)
+    assert "Mail huishouden" in huurders and "Sleutels" in huurders and "Opzegging" not in huurders
     assert client.get("/pand/mahoniestraat/kamers").status_code == 200
     assert client.get("/pand/mahoniestraat/huurders").status_code == 200
     assert client.get("/pand/mahoniestraat/huurders/mailen").status_code == 200

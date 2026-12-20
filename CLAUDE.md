@@ -144,6 +144,14 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   bouwt bij een nieuw pand automatisch alle tabbladen + koprijen (Huurders, Historie,
   Aanmeldingen, Bezichtigingen, Vertrokken). `sheet_id_uit_invoer()` haalt het ID uit
   een geplakte link.
+- **Indeling / kapstok (opgeschoond 20-12-2026, zie memory site-minimaal):** onderbalk Panden · Todo · Financiën · Menu.
+  Pand-dashboard-tegels: Betalingen, Contracten, Huurders, Kamers, **Verhuur** (tabs Aanmeldingen | Bezichtigingen |
+  Documenten, `_verhuur_tabs.html`), Verwarming, **Winst**. Mail huishouden/Opzegging/Sleutels/Vertrokken staan op de
+  Huurders-pagina. **Financiën** = tabs Winst (`/winst-overzicht`) | Huur & ICR (`/huur-overzicht`), `_financien_tabs.html`.
+  **Meldingen** = één pagina mail + telefoon (`/meldingen` = `/account/mail-voorkeuren`, endpoint `mail_voorkeuren_overzicht`).
+  Logboek testaccount via Gebruikers. Contracten: Bekijken/PDF/Laten tekenen zichtbaar, rest onder "Meer…" (`.meer-menu`);
+  "Proefcontract" vinkje = niet terugschrijven naar de huurder. Weggehaald: Drive-verkenner (Documenten-pagina),
+  "Betaalgeschiedenis aanvullen"-knop, "Licht huurders in", aparte Telefoonmeldingen-pagina, Terug-knoppen en uitlegteksten.
 - `kamerverhuur_scanner/runner.py` — `run_check()` (betaalcontrole),
   `bereken_winstoverzicht()`, `backfill_geschiedenis()`. **Handmatig goedkeuren**
   (nov 2026): op de Betalingen-pagina kun je een kamer per knop handmatig op
@@ -173,7 +181,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 - **Winst-meetpunten bewerken** (dec 2026): knop "Meetpunten aanpassen" onder de winstgrafiek →
   `/pand/<slug>/winst/meetpunten`, tabel om foute metingen aan te passen/verwijderen (uitschieters
   t.o.v. de mediaan van de buren gemarkeerd). `state.bewaar_winst_geschiedenis()`.
-- `kamerverhuur_scanner/drive_sync.py` + `drive_browse.py` — Drive via **rclone**.
+- `kamerverhuur_scanner/drive_sync.py` + `drive_browse.py` — Drive via **rclone** (drive_browse alleen nog voor WWSO).
 - `webapp/tekenportaal.py` + `handtekening.py` + `ondertekenen.py` + `contracts.py`
   — document/contract tekenen (pymupdf stempelt, xhtml2pdf voor contracten).
   **"Opnieuw tekenen"** (nov 2026): knop op een getekend contract (Contracten-pagina) die

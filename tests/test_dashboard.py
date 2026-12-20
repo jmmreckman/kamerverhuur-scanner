@@ -109,16 +109,16 @@ def test_opnieuw_controleren_knop_staat_niet_meer_op_dashboard(app_client):
     assert "opnieuw controleren" not in body.lower()
 
 
-def test_mail_snelkoppeling_staat_altijd_op_dashboard(app_client):
+def test_mail_snelkoppeling_staat_op_huurderspagina(app_client):
     client, _config = app_client
-    resp = client.get("/pand/mahoniestraat/")
+    resp = client.get("/pand/mahoniestraat/huurders")
     body = resp.get_data(as_text=True)
     assert "/pand/mahoniestraat/huurders/mailen" in body
 
 
-def test_huuropzegging_snelkoppeling_staat_altijd_op_dashboard(app_client):
+def test_huuropzegging_snelkoppeling_staat_op_huurderspagina(app_client):
     client, _config = app_client
-    resp = client.get("/pand/mahoniestraat/")
+    resp = client.get("/pand/mahoniestraat/huurders")
     body = resp.get_data(as_text=True)
     assert "/pand/mahoniestraat/huuropzegging" in body
 
@@ -183,9 +183,10 @@ def test_pandmenu_is_weg_en_tegels_tonen_status(app_client):
     body = client.get("/pand/mahoniestraat/").get_data(as_text=True)
     assert 'class="nav-links"' not in body
     for titel in ("Huurders", "Kamers", "Betalingen", "Verwarming", "Contracten",
-                  "Aanmeldingen"):
+                  "Verhuur", "Winst"):
         assert f'<h2>{titel}</h2>' in body
-    assert "Opzegging" in body and "Sleutels" in body and "Mail huishouden" in body
+    huurders = client.get("/pand/mahoniestraat/huurders").get_data(as_text=True)
+    assert "Opzegging" in huurders and "Sleutels" in huurders and "Mail huishouden" in huurders
     assert "<h2>Documenten</h2>" not in body
     assert "getekend, niets open" not in body  # contracten: alleen status als er iets wacht
     assert "nog niet gecontroleerd" in body

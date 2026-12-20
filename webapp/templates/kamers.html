@@ -2,10 +2,7 @@
 {% from "_icons.html" import icon_kamers, icon_instellingen %}
 {% block title %}Kamers - {{ huidig_pand.naam }}{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Kamers</h1>
-  <p class="muted">De kamers en het aanbod. Klik op een kamer om te adverteren (foto's, omschrijving, Kamernet).</p>
-</div>
+<div class="page-header"><h1>Kamers</h1></div>
 {% if not current_user.beperkt %}
 <div class="pand-acties">
   <a href="{{ url_for('kamers_grid', pand_slug=huidig_pand.slug) }}">{{ icon_instellingen() }} Bewerken</a>

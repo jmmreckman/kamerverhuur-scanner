@@ -125,7 +125,7 @@ def test_meldingenpagina_en_abonneren(client):
     c, config = client
     _login(c, "beheerder")
     assert c.get("/meldingen").status_code == 200
-    c.post("/meldingen", data={"push_contracten": "on"})
+    c.post("/meldingen", data={"met_push": "1", "push_contracten": "on"})
     users = json.loads(open(config.users_file).read())
     assert users["beheerder"]["push_voorkeuren"]["contracten"] is True
     assert users["beheerder"]["push_voorkeuren"]["aanmeldingen"] is False
@@ -138,6 +138,7 @@ def test_meldingenpagina_en_abonneren(client):
 def test_beperkte_gebruiker_geen_meldingen_wel_app(client):
     c, _ = client
     _login(c, "bram")
-    assert c.get("/meldingen").status_code == 302
+    pagina = c.get("/meldingen")
+    assert pagina.status_code == 200 and b"push_contracten" not in pagina.data  # alleen mail
     assert c.get("/app").status_code == 200
     assert c.get("/app/steenhub.apk").status_code == 404  # nog niet gebouwd

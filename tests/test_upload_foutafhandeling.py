@@ -50,10 +50,6 @@ def app_client(tmp_path, monkeypatch):
     monkeypatch.setattr(appmodule, "SheetClient", FakeSheetClient)
     monkeypatch.setattr(appmodule, "LokaleMediaClient", FalendeLokaleMediaClient)
 
-    def _falende_upload_bestand(*args, **kwargs):
-        raise appmodule.drive_browse.DriveBrowseError("simulated Google Drive-fout (bv. time-out bij een groot bestand)")
-
-    monkeypatch.setattr(appmodule.drive_browse, "upload_bestand", _falende_upload_bestand)
     monkeypatch.chdir(tmp_path)
 
     properties_file = tmp_path / "properties.json"
@@ -83,17 +79,6 @@ def test_falende_aanbod_upload_geeft_nette_foutmelding_geen_500(app_client):
     resp = app_client.post(
         "/pand/mahoniestraat/kamers/1/aanbod/upload",
         data={"bestand": (BytesIO(b"fake-image-bytes"), "foto.jpg")},
-        content_type="multipart/form-data",
-        follow_redirects=True,
-    )
-    assert resp.status_code == 200
-    assert "mislukt" in resp.get_data(as_text=True).lower()
-
-
-def test_falende_documenten_upload_geeft_nette_foutmelding_geen_500(app_client):
-    resp = app_client.post(
-        "/pand/mahoniestraat/documenten/upload",
-        data={"bestand": (BytesIO(b"fake-doc-bytes"), "document.pdf")},
         content_type="multipart/form-data",
         follow_redirects=True,
     )

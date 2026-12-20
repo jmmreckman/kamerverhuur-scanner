@@ -1,30 +1,20 @@
 {% extends "base.html" %}
 {% from "_grafiek.html" import winst_grafiek %}
-{% from "_icons.html" import icon_betalingen %}
-{% block title %}Totaal overzicht{% endblock %}
+{% from "_financien_tabs.html" import financien_tabs %}
+{% block title %}Financiën{% endblock %}
 {% block content %}
 <style>
   .komend-per-pand { list-style:none; margin:0.6rem 0 0; padding:0.6rem 0 0; border-top:1px solid var(--border); }
   .komend-per-pand li { display:flex; justify-content:space-between; gap:1rem; padding:0.15rem 0; font-size:0.9rem; }
   .komend-per-pand li span:last-child { color:var(--muted); white-space:nowrap; }
 </style>
-<div class="page-header">
-  <h1>Totaal overzicht</h1>
-</div>
-
-<p style="margin:-0.5rem 0 1.5rem">
-  <a class="btn btn-secondary" href="{{ url_for('huur_overzicht') }}">{{ icon_betalingen() }} Huuroverzicht alle huurders</a>
-</p>
+{{ financien_tabs('winst') }}
 
 <div class="card">
   <h2>Totale winst alle panden</h2>
   <form method="post" action="{{ url_for('winst_overzicht_bijwerken') }}" style="margin:.2rem 0 .6rem">
     <button type="submit" class="btn btn-secondary btn-xs js-busy">Nu bijwerken</button>
-    <span class="muted">- rekent de winst van alle panden opnieuw uit met de actuele bunq-gegevens</span>
   </form>
-  <p class="muted">Som van de laatst berekende winst per pand (zie de winstberekeningspagina van elk pand),
-     gedeeld door het aantal beheerders bij panden met meerdere beheerders - jouw eigen deel dus, niet per se
-     de volledige winst van elk pand.</p>
   <div class="tabel-scroll">
   <table>
     <tr><th>Pand</th><th>Laatste winst</th><th>Beheerders</th><th>Jouw deel</th></tr>
@@ -39,10 +29,6 @@
     <tr style="font-weight:700"><td colspan="3">Totaal</td><td style="color:{{ 'var(--ok)' if totaal >= 0 else 'var(--bad)' }}">{{ totaal|eur }}</td></tr>
   </table>
   </div>
-  {% if specificatie|selectattr("laatste", "none")|list %}
-  <p class="muted" style="margin-top:0.75rem">Panden met "-" hebben nog geen winst-datapunt - bezoek de
-     winstberekeningspagina van dat pand eenmalig, of wacht op de wekelijkse automatische snapshot.</p>
-  {% endif %}
 </div>
 
 <div class="card">
@@ -70,7 +56,7 @@
         {% endif %}
         {% else %}
         <div class="stat-label">alvast vooruitbetaald &mdash; komende maand ({{ komende_maandnaam }})</div>
-        <div class="muted" style="margin-top:0.3rem">Nog niet opgehaald &mdash; klik op "Ververs" om te zien wie er al voor volgende maand vooruitbetaald heeft.</div>
+        <div class="muted" style="margin-top:0.3rem">Nog niet opgehaald.</div>
         {% endif %}
         <div style="margin-top:0.6rem">
           <form method="post" action="{{ url_for('winst_overzicht_ververs_komende') }}" style="display:inline">
@@ -88,9 +74,4 @@
   {{ winst_grafiek(geschiedenis) }}
 </div>
 
-{% if toon_test_logboek %}
-<div class="card">
-  <a class="btn btn-secondary" href="{{ url_for('test_account_logboek') }}">Logboek gebruikers</a>
-</div>
-{% endif %}
 {% endblock %}

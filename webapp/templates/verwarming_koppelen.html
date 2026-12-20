@@ -3,13 +3,9 @@
 {% block content %}
 <div class="page-header">
   <h1>Knoppen aan kamers koppelen</h1>
-  <a class="btn btn-secondary" href="{{ url_for('verwarming_overzicht', pand_slug=huidig_pand.slug) }}">Terug naar overzicht</a>
 </div>
 
 <div class="card">
-  <p class="muted" style="margin-top:0">Vink aan welke Tado-knoppen bij <strong>{{ huidig_pand.naam }}</strong> horen en
-     kies per knop de kamer. Knoppen die je niet aanvinkt blijven (of worden) ongekoppeld.
-     De lijst wordt automatisch gevuld zodra de uitlezing draait.</p>
 
   {% if zones %}
   <form method="post">

@@ -12,16 +12,11 @@
 {% block content %}
 <div class="page-header">
   <h1>{{ z.kamer or z.zone_naam or ('zone ' ~ z.zone_id) }}</h1>
-  <a class="btn btn-secondary" href="{{ url_for('verwarming_overzicht', pand_slug=huidig_pand.slug) }}">Terug naar overzicht</a>
 </div>
 <p class="muted" style="margin-top:-0.5rem">Knop: {{ z.zone_naam or '-' }} &middot; huis: {{ z.home_naam or z.home_id }}</p>
 
 {% if hist and hist[0].online == 0 %}
-<div class="warning-box">
-  <p><strong>Deze knop is offline.</strong> Tado geeft dan nog wel de laatst bekende (bevroren) meting
-     en de ingestelde temperatuur terug, maar die is verouderd - loop de batterij/plaatsing even na.
-     Offline metingen tellen niet mee in de conclusies, en er wordt niet op gestuurd.</p>
-</div>
+<div class="warning-box"><p><strong>Knop offline</strong> - laatste meting is verouderd; batterij/plaatsing nalopen.</p></div>
 {% endif %}
 
 <div class="card" style="padding:0.6rem 0.9rem">
@@ -38,8 +33,6 @@
       {% else %}<span class="pil" style="background:var(--warn-soft);color:var(--warn)">onzeker?</span>{% endif %}
     </span>
   </div>
-  <p class="muted" style="margin:0.4rem 0 0; font-size:0.78rem">Aanwezigheid is geschat uit thermostaat-activiteit
-    {% if aanwezig.laatste_interactie %}(laatst actief: {{ aanwezig.laatste_interactie[:16]|replace('T',' ') }}){% else %}(nog geen activiteit gezien){% endif %}. Bold-deursignaal volgt.</p>
 </div>
 
 <div class="card">
@@ -58,7 +51,7 @@
   </div>
   <p class="muted" style="margin:0.6rem 0 0; font-size:0.85rem">Periode: {{ concl.van[:16]|replace('T',' ') }} t/m {{ concl.tot[:16]|replace('T',' ') }}</p>
   {% else %}
-  <p class="muted">Nog geen metingen. Zodra de uitlezing draait, vullen de cijfers zich vanzelf.</p>
+  <p class="muted">Nog geen metingen.</p>
   {% endif %}
 </div>
 
@@ -105,22 +98,15 @@
     <span><span style="color:#2563eb">&#9644;</span> relatieve luchtvochtigheid</span>
     <span style="margin-left:auto">{{ vocht_spark.van[:16]|replace('T',' ') }} &rarr; {{ vocht_spark.tot[:16]|replace('T',' ') }}</span>
   </div>
-  <p class="muted" style="margin:0.6rem 0 0; font-size:0.8rem">Vuistregel schimmel: langdurig <strong>&gt; ~70%</strong> relatieve
-     luchtvochtigheid (zeker bij koude muren/ramen) geeft condens- en schimmelrisico. Kort piekt het altijd bij douchen/koken;
-     het gaat om de aanhoudend hoge waarden. Handig om te checken bij een schimmelklacht.</p>
   {% elif z.provider != 'tado' %}
-  <p class="muted">Deze knop ({{ z.provider }}, bv. Honeywell/evohome) levert geen luchtvochtigheid &mdash; alleen temperatuur.
-     Vochtgrafiek is alleen beschikbaar op Tado-knoppen.</p>
+  <p class="muted">Deze knop meet geen vocht.</p>
   {% else %}
-  <p class="muted">Nog geen vochtmetingen in dit venster. Tado-knoppen meten vocht mee; zodra de uitlezing gedraaid heeft, vult de grafiek zich.</p>
+  <p class="muted">Nog geen vochtmetingen.</p>
   {% endif %}
 </div>
 
 <div class="card">
   <h2>Terugschakel-regel</h2>
-  <p class="muted" style="margin-top:0">Vriendelijk afbouwen bij grootverbruik. <strong>Standaard uit</strong> - de knop van de
-     huurder blijft altijd werken; dit corrigeert alleen achteraf. Voorbeeld: vanaf {{ std.max_temp|round|int }}&deg; elke
-     {{ std.interval_min }} min een graad eraf tot {{ std.vloer_temp|round|int }}&deg;, en na {{ std.na_uren }} uur naar {{ std.nacht_temp|round|int }}&deg;.</p>
   <form method="post" action="{{ url_for('verwarming_regel_opslaan', pand_slug=huidig_pand.slug, provider=z.provider, home_id=z.home_id, zone_id=z.zone_id) }}">
     <label style="display:flex; align-items:center; gap:0.5rem">
       <input type="checkbox" name="regel_actief" {{ 'checked' if z.regel_actief }} style="width:auto">
@@ -152,10 +138,6 @@
 
 <div class="card">
   <h2>Afwezigheid-setback</h2>
-  <p class="muted" style="margin-top:0">Zachte probe bij vermoedelijke afwezigheid. <strong>Standaard uit.</strong>
-     Als deze kamer <strong>{{ setback_std.na_dagen|round|int }} dagen</strong> geen thermostaat-activiteit had én nog op/boven
-     {{ setback_std.drempel|round|int }}&deg; staat, wordt 'ie één keer zacht teruggezet naar {{ setback_std.setback_temp|round|int }}&deg;.
-     Draait de huurder 'm terug &rarr; dat telt meteen als "thuis" en de setback wordt losgelaten. Mild en zelf-corrigerend.</p>
   <form method="post" action="{{ url_for('verwarming_setback_opslaan', pand_slug=huidig_pand.slug, provider=z.provider, home_id=z.home_id, zone_id=z.zone_id) }}">
     <label style="display:flex; align-items:center; gap:0.5rem">
       <input type="checkbox" name="setback_actief" {{ 'checked' if z.setback_actief }} style="width:auto">

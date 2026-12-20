@@ -138,7 +138,7 @@ def test_winst_overzicht_pand_zonder_snapshot_toont_streepje(opzet):
 
     resp = client.get("/winst-overzicht")
     body = resp.get_data(as_text=True)
-    assert "nog geen winst-datapunt" in body.lower()
+    assert "nog niet opgehaald" in body.lower()
 
 
 def test_pandkiezer_toont_totaal_overzicht_knop(opzet):

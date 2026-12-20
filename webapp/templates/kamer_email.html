@@ -8,8 +8,6 @@
 
 <div class="card">
   <p>Aan: <strong><a href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=kamer.kamer) }}">{{ kamer.naam }}</a></strong> ({{ kamer.email }}) - kamer {{ kamer.kamer }}</p>
-  <p class="muted">BCC gaat automatisch mee naar de ingestelde beheerders (zie .env). Je kunt onderwerp en
-     tekst hieronder nog aanpassen voordat je 'm verstuurt.</p>
 
   <form method="post" onsubmit="return confirm('Weet je zeker dat je deze {{ titel|lower }} nu wilt versturen naar {{ kamer.naam }} ({{ kamer.email }})?');">
     <label>Onderwerp

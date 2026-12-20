@@ -1,38 +1,44 @@
 {% extends "base.html" %}
-{% block title %}Telefoonmeldingen{% endblock %}
+{% block title %}Meldingen{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Telefoonmeldingen</h1>
-  <p class="muted">Pushmeldingen op je telefoon (in de Steenhub-app of in Chrome), naast de mails die je al krijgt.</p>
+<div class="page-header"><h1>Meldingen</h1></div>
+
+<form method="post">
+<div class="card">
+  <h2>Mail</h2>
+  <label>Jouw e-mailadres
+    <input type="email" name="email" value="{{ email }}" placeholder="jij@example.com" autocomplete="off">
+  </label>
+  {% for key, info in types.items() %}
+  <label class="melding-keuze"><input type="checkbox" name="voorkeur_{{ key }}" {% if voorkeuren[key] %}checked{% endif %}> {{ info[0] }}</label>
+  {% endfor %}
 </div>
 
+{% if met_push %}
 <div class="card">
-  <h2>Dit toestel</h2>
+  <h2>Telefoon</h2>
   <p id="push-status" class="muted">Even kijken…</p>
-  <div style="display:flex; gap:.5rem; flex-wrap:wrap">
-    <button class="btn" type="button" id="push-aan" hidden>Meldingen aanzetten</button>
-    <button class="btn btn-secondary" type="button" id="push-test" hidden>Testmelding sturen</button>
+  <div style="display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem">
+    <button class="btn" type="button" id="push-aan" hidden>Aanzetten op dit toestel</button>
+    <button class="btn btn-secondary" type="button" id="push-test" hidden>Testmelding</button>
     <button class="btn btn-secondary" type="button" id="push-uit" hidden>Uitzetten op dit toestel</button>
   </div>
-  {% if toestellen %}
-  <p class="muted" style="margin-top:1rem">Aangemeld: {{ toestellen|length }} toestel{{ 'len' if toestellen|length != 1 }}
-    ({% for t in toestellen %}{{ t.toestel or 'onbekend' }}{{ ', ' if not loop.last }}{% endfor %}).</p>
-  {% endif %}
+  <input type="hidden" name="met_push" value="1">
+  {% for key, info in push_types.items() %}
+  <label class="melding-keuze"><input type="checkbox" name="push_{{ key }}" {% if push_voorkeuren[key] %}checked{% endif %}> {{ info[0] }}</label>
+  {% endfor %}
+  {% if toestellen %}<p class="muted" style="margin-top:.8rem;font-size:.85rem">Aan op: {% for t in toestellen %}{{ t.toestel or 'onbekend' }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 </div>
+{% endif %}
 
-<div class="card">
-  <form method="post">
-    <h2>Waarvan wil je een melding?</h2>
-    {% for key, info in types.items() %}
-    <label style="display:flex; align-items:flex-start; gap:0.5rem; margin-bottom:0.8rem">
-      <input type="checkbox" name="push_{{ key }}" {% if voorkeuren[key] %}checked{% endif %} style="width:auto; margin-top:0.2rem">
-      <span><strong>{{ info[0] }}</strong><br><span class="muted">{{ info[1] }}</span></span>
-    </label>
-    {% endfor %}
-    <button class="btn" type="submit">Opslaan</button>
-  </form>
-</div>
+<button class="btn" type="submit">Opslaan</button>
+</form>
+<style>
+  .melding-keuze { display: flex; align-items: center; gap: .55rem; font-weight: 500; margin: .45rem 0; }
+  .melding-keuze input { width: auto; margin: 0; }
+</style>
 
+{% if met_push %}
 <script>
 (function () {
   const sleutel = {{ sleutel|tojson }};
@@ -60,10 +66,10 @@
     if (Notification.permission === "denied") {
       status.textContent = "Meldingen zijn geblokkeerd. Zet ze aan in de instellingen van je telefoon (Apps > Steenhub > Meldingen).";
     } else if (ab) {
-      status.textContent = "✅ Meldingen staan aan op dit toestel.";
+      status.textContent = "Aan op dit toestel.";
       await post("/push/abonneer", {abonnement: ab.toJSON(), toestel: toestelNaam()});
     } else {
-      status.textContent = "Meldingen staan nog uit op dit toestel.";
+      status.textContent = "Uit op dit toestel.";
     }
     aan.hidden = !!ab || Notification.permission === "denied";
     uit.hidden = test.hidden = !ab;
@@ -90,4 +96,5 @@
   toon();
 })();
 </script>
+{% endif %}
 {% endblock %}
