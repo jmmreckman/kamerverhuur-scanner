@@ -208,6 +208,22 @@
     const acc = document.querySelector(".nav-user");
     if (acc) acc.open = true;
   }
+  // In de Android-app: links naar een andere site (Kamernet, Google Drive, kansen...)
+  // niet in een overlay binnen de app openen, maar via Android in de echte browser
+  // (of de app van die site). Een intent://-link laat Android dat kiezen.
+  if (/Android/i.test(navigator.userAgent) &&
+      (document.body.classList.contains("in-app") || matchMedia("(display-mode: standalone)").matches)) {
+    document.addEventListener("click", function (e) {
+      const a = e.target.closest && e.target.closest("a[href]");
+      if (!a || e.defaultPrevented || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (!/^https?:$/.test(url.protocol) || url.host === location.host) return;
+      e.preventDefault();
+      location.href = "intent://" + url.host + url.pathname + url.search +
+        "#Intent;scheme=" + url.protocol.slice(0, -1) + ";action=android.intent.action.VIEW;" +
+        "S.browser_fallback_url=" + encodeURIComponent(url.href) + ";end";
+    });
+  }
   window.addEventListener("pageshow", function () {
     const t = document.getElementById("nav-toggle");
     if (t) t.checked = false;
