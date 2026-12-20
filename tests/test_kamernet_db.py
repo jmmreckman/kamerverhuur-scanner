@@ -74,13 +74,14 @@ def test_voldoet_aan_filters():
     assert not k.voldoet(_reactie(geslacht="Man"), cfg)
     assert k.voldoet(_reactie(geslacht="Female"), cfg)            # Engelse labels
     assert not k.voldoet(_reactie(leeftijd=26), cfg)
-    assert not k.voldoet(_reactie(leeftijd=None), cfg)            # onbekend = niet sturen
+    assert k.voldoet(_reactie(leeftijd=None), cfg)                # onbekend = kan passen, dus sturen
     assert not k.voldoet(_reactie(beroep="Werkend"), cfg)
     assert k.voldoet(_reactie(beroep="Werkende student"), cfg)
     assert not k.voldoet(_reactie(verhuisdatum="2027-03-01"), cfg)
-    assert not k.voldoet(_reactie(verhuisdatum=None), cfg)
+    assert k.voldoet(_reactie(verhuisdatum=None), cfg)
+    assert k.voldoet(_reactie(geslacht=None, leeftijd=None, beroep=None, verhuisdatum=None), cfg)
     assert k.voldoet(_reactie(beroep="Werkend"), {"student": "nee"})
-    assert not k.voldoet(_reactie(beroep=None), {"student": "nee"})
+    assert k.voldoet(_reactie(beroep=None), {"student": "nee"})
     assert k.persoonlijk("Hi {voornaam}!", _reactie()) == "Hi Anna!"
 
 
@@ -135,3 +136,12 @@ def test_eigen_berichten_herkent_afzender_met_ander_id_aan_tekst():
     assert len(berichten) == 1 and afzender is None
     # niets van ons
     assert k.eigen_berichten(details, {222}, "Andere tekst") == ([], None)
+
+
+def test_antwoord_in_gesprek_wist_profielvelden_niet(tmp_path):
+    conn = k.verbind(str(tmp_path))
+    k.bewaar_reactie(conn, 7, _gesprek(1, "Sander"))
+    # Na ons bericht is het laatste bericht van het gesprek gewone tekst zonder profielvelden.
+    k.bewaar_reactie(conn, 7, _gesprek(1, "Sander", "Hi Sander, have a look at steenhub.nl/aanbod"))
+    rij = conn.execute("SELECT * FROM reactie WHERE conversation_id = 1").fetchone()
+    assert rij["leeftijd"] == 20 and rij["beroep"] == "Werkende student" and rij["verhuisdatum"] == "2027-02-01"

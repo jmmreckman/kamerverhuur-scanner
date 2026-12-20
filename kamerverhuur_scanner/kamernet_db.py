@@ -201,7 +201,9 @@ def bewaar_advertentie(conn: sqlite3.Connection, ad: dict) -> None:
 
 def bewaar_reactie(conn: sqlite3.Connection, listing_id: int, gesprek: dict) -> bool:
     """`gesprek` = een item uit Kamernet's `conversations`. Geeft True bij een nieuwe
-    reactie. De keuze van de gebruiker blijft bij een update ongemoeid."""
+    reactie. De keuze van de gebruiker blijft bij een update ongemoeid. `message` is
+    het laatste bericht van het gesprek: na een antwoord (van ons of van hen) staan
+    de profielvelden er niet meer in, dus een leeg veld overschrijft niets."""
     cid = int(gesprek["conversationID"])
     bestond = conn.execute("SELECT 1 FROM reactie WHERE conversation_id = ?", (cid,)).fetchone() is not None
     velden = parse_bericht(gesprek.get("message") or "")
@@ -220,10 +222,10 @@ def bewaar_reactie(conn: sqlite3.Connection, listing_id: int, gesprek: dict) -> 
                    :gelezen, :nu)
            ON CONFLICT(conversation_id) DO UPDATE SET
              listing_id=excluded.listing_id, voornaam=excluded.voornaam, achternaam=excluded.achternaam,
-             tekst=excluded.tekst, datum=excluded.datum, verblijfsduur=excluded.verblijfsduur,
-             verblijf_maanden=excluded.verblijf_maanden, geslacht=excluded.geslacht, leeftijd=excluded.leeftijd,
-             beroep=excluded.beroep, talen=excluded.talen, huisdieren=excluded.huisdieren,
-             verhuisdatum=excluded.verhuisdatum, personen=excluded.personen, match_score=excluded.match_score,
+             tekst=excluded.tekst, datum=excluded.datum, verblijfsduur=COALESCE(excluded.verblijfsduur, reactie.verblijfsduur),
+             verblijf_maanden=COALESCE(excluded.verblijf_maanden, reactie.verblijf_maanden), geslacht=COALESCE(excluded.geslacht, reactie.geslacht), leeftijd=COALESCE(excluded.leeftijd, reactie.leeftijd),
+             beroep=COALESCE(excluded.beroep, reactie.beroep), talen=COALESCE(excluded.talen, reactie.talen), huisdieren=COALESCE(excluded.huisdieren, reactie.huisdieren),
+             verhuisdatum=COALESCE(excluded.verhuisdatum, reactie.verhuisdatum), personen=COALESCE(excluded.personen, reactie.personen), match_score=excluded.match_score,
              gelezen=excluded.gelezen""",
         velden,
     )
@@ -354,23 +356,24 @@ def zet_auto_actief(conn: sqlite3.Connection, pand_slug: str, kamer: str, aan: b
 
 
 def voldoet(reactie, cfg: dict) -> bool:
-    """Voldoet een reactie aan de filters? Een ontbrekend gegeven telt als 'voldoet
-    niet' (dan beslist de gebruiker zelf), behalve als er op dat punt niet gefilterd wordt."""
+    """Voldoet een reactie aan de filters? Alleen wie aantoonbaar niet past valt af:
+    een ontbrekend gegeven (niet ingevuld in het Kamernet-profiel) telt als 'kan
+    passen', zodat elke potentiele kanshebber het bericht krijgt (wens gebruiker;
+    wie toch niet past valt later in Steenhub zelf af)."""
     r = dict(reactie)
-    if cfg.get("geslacht"):
-        if _GESLACHT.get((r.get("geslacht") or "").strip().lower()) != cfg["geslacht"]:
+    geslacht = (r.get("geslacht") or "").strip().lower()
+    if cfg.get("geslacht") and geslacht:
+        if _GESLACHT.get(geslacht) != cfg["geslacht"]:
             return False
-    if cfg.get("max_leeftijd") is not None:
-        if r.get("leeftijd") is None or r["leeftijd"] > cfg["max_leeftijd"]:
+    if cfg.get("max_leeftijd") is not None and r.get("leeftijd") is not None:
+        if r["leeftijd"] > cfg["max_leeftijd"]:
             return False
-    if cfg.get("student"):
-        beroep = (r.get("beroep") or "").strip().lower()
-        if not beroep:
-            return False
+    beroep = (r.get("beroep") or "").strip().lower()
+    if cfg.get("student") and beroep:
         if ("student" in beroep) != (cfg["student"] == "ja"):
             return False
-    if cfg.get("uiterlijke_ingang"):
-        if not r.get("verhuisdatum") or r["verhuisdatum"] > cfg["uiterlijke_ingang"]:
+    if cfg.get("uiterlijke_ingang") and r.get("verhuisdatum"):
+        if r["verhuisdatum"] > cfg["uiterlijke_ingang"]:
             return False
     return True
 
