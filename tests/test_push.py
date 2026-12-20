@@ -115,10 +115,10 @@ def test_app_weergave_onthouden_en_onderbalk(client):
     # De onderbalk staat er altijd (CSS toont hem alleen op de telefoon); de
     # app-modus zelf (body-class) wordt onthouden na ?bron=app.
     gewoon = c.get("/todo").get_data(as_text=True)
-    assert 'class="app-balk"' in gewoon and 'rel="manifest"' in gewoon and "in-app" not in gewoon
+    assert 'class="app-balk"' in gewoon and 'rel="manifest"' in gewoon and ' in-app"' not in gewoon
     c.get("/todo?bron=app")
     daarna = c.get("/todo").get_data(as_text=True)
-    assert "in-app" in daarna
+    assert ' in-app"' in daarna
 
 
 def test_meldingenpagina_en_abonneren(client):
