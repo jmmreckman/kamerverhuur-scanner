@@ -666,3 +666,19 @@ def test_opnieuw_mailen_op_al_getekende_ondertekenaar_geeft_foutmelding(mock_smt
     resp = app_client.get(_opnieuw_mailen_url(bestandsnaam, tokens["huurder"]["id"]), follow_redirects=True)
     assert resp.status_code == 200
     assert "had al getekend" in resp.get_data(as_text=True).lower()
+
+
+def test_tekenportaal_document_verwijderen(app_client):
+    from webapp import tekenportaal as tp
+    import fitz
+    doc = fitz.open(); doc.new_page(); pdf = doc.tobytes(); doc.close()
+    meta = tp.maak_document(".", "Testdocument", pdf, "test.pdf", "beheerder")
+
+    pagina = app_client.get("/documenten-tekenen").get_data(as_text=True)
+    assert f"/documenten-tekenen/{meta['doc_id']}/verwijderen" in pagina
+
+    resp = app_client.post(f"/documenten-tekenen/{meta['doc_id']}/verwijderen")
+    assert resp.status_code == 302
+    assert tp.lees_meta(".", meta["doc_id"]) is None
+    assert app_client.post(f"/documenten-tekenen/{meta['doc_id']}/verwijderen").status_code == 404
+    assert app_client.post("/documenten-tekenen/..%2Fx/verwijderen").status_code == 404

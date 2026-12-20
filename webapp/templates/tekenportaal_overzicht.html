@@ -32,6 +32,15 @@
       {% if d.status == 'afgerond' %}
         <a class="btn btn-xs" href="{{ url_for('tekenportaal_pdf', doc_id=d.doc_id) }}">Download</a>
       {% endif %}
+      <details class="meer-menu">
+        <summary class="btn btn-secondary btn-xs">Meer…</summary>
+        <div class="meer-menu-lijst">
+          <form method="post" action="{{ url_for('tekenportaal_verwijderen', doc_id=d.doc_id) }}"
+                onsubmit="return confirm('Document definitief verwijderen?');">
+            <button type="submit" class="gevaar">Verwijderen</button>
+          </form>
+        </div>
+      </details>
     </div>
   </div>
   {% endfor %}

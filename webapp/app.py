@@ -4052,7 +4052,14 @@ def create_app(config: Config | None = None) -> Flask:
             flash("Concept-huurcontract bijgewerkt.")
             return redirect(url_for("contracten_overzicht", pand_slug=pand_slug))
         metadata = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir)
-        return render_template("contract_bewerken.html", bestandsnaam=bestandsnaam, metadata=metadata)
+        try:
+            kamers = SheetClient(config, g.pand).get_kamers()
+        except Exception:
+            app.logger.exception("Kamers ophalen voor contract bewerken mislukt.")
+            kamers = []
+        return render_template(
+            "contract_bewerken.html", bestandsnaam=bestandsnaam, metadata=metadata, kamers=kamers
+        )
 
     @app.route("/pand/<pand_slug>/contracten/<bestandsnaam>")
     @login_required
@@ -4658,6 +4665,18 @@ def create_app(config: Config | None = None) -> Flask:
         if meta["status"] == "concept":
             return redirect(url_for("tekenportaal_velden", doc_id=doc_id))
         return render_template("tekenportaal_status.html", meta=meta)
+
+    @app.route("/documenten-tekenen/<doc_id>/verwijderen", methods=["POST"])
+    @login_required
+    def tekenportaal_verwijderen(doc_id: str):
+        try:
+            verwijderd = tekenportaal.verwijder_document(config.state_dir, doc_id)
+        except ValueError:
+            abort(404)
+        if not verwijderd:
+            abort(404)
+        flash("Document verwijderd.")
+        return redirect(url_for("tekenportaal_overzicht"))
 
     @app.route("/documenten-tekenen/<doc_id>/pagina/<int:pagina>.png")
     @login_required

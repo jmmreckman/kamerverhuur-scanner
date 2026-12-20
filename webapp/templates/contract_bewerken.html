@@ -41,19 +41,33 @@
 
     <h2>Kamer en huurprijs</h2>
     <label>Kamer
-      <input type="text" name="kamer" value="{{ metadata.kamer or '' }}" required>
+      {% set kamernamen = kamers | map(attribute='kamer') | list %}
+      <select name="kamer" id="kamer-select" required>
+        {% if metadata.kamer and metadata.kamer not in kamernamen %}
+        <option value="{{ metadata.kamer }}" selected>{{ metadata.kamer }}</option>
+        {% elif not metadata.kamer %}
+        <option value="">- kies een kamer -</option>
+        {% endif %}
+        {% for k in kamers %}
+        <option value="{{ k.kamer }}" {% if k.kamer == metadata.kamer %}selected{% endif %}
+          data-omschrijving="{{ k.kamer[:1]|lower }}{{ k.kamer[1:] }}"
+          data-kale="{{ k.kale_huurprijs|eur if k.kale_huurprijs is not none else '' }}"
+          data-service="{{ k.servicekosten|eur if k.servicekosten is not none else '' }}"
+          data-totaal="{{ k.verwacht_bedrag|eur if k.verwacht_bedrag is not none else '' }}">{{ k.kamer }}</option>
+        {% endfor %}
+      </select>
     </label>
     <label>Omschrijving van de kamer (zoals in het contract, bv. "ground floor garden side with own kitchen")
-      <input type="text" name="kamer_omschrijving" value="{{ metadata.kamer_omschrijving or '' }}">
+      <input type="text" name="kamer_omschrijving" id="veld-omschrijving" value="{{ metadata.kamer_omschrijving or '' }}">
     </label>
     <label>Kale huurprijs per maand (EUR)
-      <input type="text" name="kale_huurprijs" value="{{ metadata.kale_huurprijs or '' }}">
+      <input type="text" name="kale_huurprijs" id="veld-kale" value="{{ metadata.kale_huurprijs or '' }}">
     </label>
     <label>Servicekosten per maand (EUR)
-      <input type="text" name="servicekosten" value="{{ metadata.servicekosten or '' }}">
+      <input type="text" name="servicekosten" id="veld-service" value="{{ metadata.servicekosten or '' }}">
     </label>
     <label>Totale huur per maand (EUR)
-      <input type="text" name="huurprijs" value="{{ metadata.huurprijs or '' }}" required>
+      <input type="text" name="huurprijs" id="veld-totaal" value="{{ metadata.huurprijs or '' }}" required>
     </label>
     <label>Waarborgsom (EUR)
       <input type="text" name="borg" value="{{ metadata.borg or '' }}">
@@ -79,4 +93,17 @@
     <a class="btn btn-secondary" href="{{ url_for('contracten_overzicht', pand_slug=huidig_pand.slug) }}">Annuleren</a>
   </form>
 </div>
+<script>
+(function () {
+  var select = document.getElementById("kamer-select");
+  select.addEventListener("change", function () {
+    var optie = select.options[select.selectedIndex];
+    ["omschrijving", "kale", "service", "totaal"].forEach(function (attr) {
+      var waarde = optie.getAttribute("data-" + attr);
+      var input = document.getElementById("veld-" + attr);
+      if (waarde && input) input.value = waarde;
+    });
+  });
+})();
+</script>
 {% endblock %}

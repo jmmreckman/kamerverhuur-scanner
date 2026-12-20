@@ -451,6 +451,24 @@ def test_contract_bewerken_toont_ingevulde_velden(app_client):
     assert 'value="2026-07-01"' in body  # ingangsdatum
 
 
+def test_contract_bewerken_kamer_kiezen_uit_kamers_van_het_huis(app_client, monkeypatch):
+    from dataclasses import replace
+    tweede = replace(KAMER_1, row_index=3, kamer="Attic", naam="")
+    monkeypatch.setattr(FakeSheetClient, "get_kamers", lambda self: [KAMER_1, tweede])
+    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
+    body = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken").get_data(as_text=True)
+    assert '<select name="kamer"' in body
+    assert '<option value="Attic"' in body
+
+    app_client.post(
+        f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken",
+        data={"kamer": "Attic", "huurder_naam": "Pieter Brouwer", "huurprijs": "930,00",
+              "ingangsdatum": "2026-07-10", "borg": "1000,00", "email": "pieter@example.com"},
+    )
+    from webapp import contracts
+    assert contracts.lees_metadata("mahoniestraat", bestandsnaam, ".")["kamer"] == "Attic"
+
+
 def test_contract_bewerken_post_werkt_gegevens_bij_zonder_sheet_te_raken(app_client):
     FakeSheetClient.laatste_update = None
     bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)

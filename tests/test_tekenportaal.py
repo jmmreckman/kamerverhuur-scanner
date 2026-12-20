@@ -225,3 +225,19 @@ def test_tekstveld_wordt_op_pdf_gestempeld(tmp_path):
 def test_drive_upload_zonder_remote_faalt_stil():
     cfg = SimpleNamespace(rclone_remote=None)
     assert drive_sync.upload_getekend_document(cfg, "x.pdf", b"data") is False
+
+
+def test_verwijder_document_haalt_map_en_tekenlinks_weg(tmp_path):
+    state_dir = str(tmp_path)
+    meta = _tot_en_met_verzonden(state_dir)
+    ander = _tot_en_met_verzonden(state_dir)
+    token = meta["ondertekenaars"][0]["token"]
+    assert tp.zoek_via_token(state_dir, token) is not None
+
+    assert tp.verwijder_document(state_dir, meta["doc_id"]) is True
+
+    assert tp.lees_meta(state_dir, meta["doc_id"]) is None
+    assert tp.zoek_via_token(state_dir, token) is None
+    assert [m["doc_id"] for m in tp.lijst_documenten(state_dir)] == [ander["doc_id"]]
+    assert tp.zoek_via_token(state_dir, ander["ondertekenaars"][0]["token"]) is not None
+    assert tp.verwijder_document(state_dir, meta["doc_id"]) is False

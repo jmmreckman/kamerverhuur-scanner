@@ -29,6 +29,7 @@ import hashlib
 import json
 import re
 import secrets
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -110,6 +111,19 @@ def lijst_documenten(state_dir: str) -> list[dict]:
             if meta:
                 metas.append(meta)
     return sorted(metas, key=lambda m: m.get("aangemaakt_op", ""), reverse=True)
+
+
+def verwijder_document(state_dir: str, doc_id: str) -> bool:
+    """Verwijdert het document (map met origineel/getekend/meta) en de tekenlinks."""
+    map_ = _doc_dir(state_dir, doc_id)
+    if not map_.is_dir():
+        return False
+    index = _lees_tokens(state_dir)
+    over = {t: d for t, d in index.items() if d != doc_id}
+    if len(over) != len(index):
+        _schrijf_tokens(state_dir, over)
+    shutil.rmtree(map_)
+    return True
 
 
 # ---------------------------------------------------------------- aanmaken
