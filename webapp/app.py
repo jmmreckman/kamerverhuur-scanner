@@ -725,29 +725,57 @@ def create_app(config: Config | None = None) -> Flask:
             abort(403)
         return slug
 
+    _TODO_LIJST_NAMEN = {"vastgoed": "Vastgoed", "verbouwing": "Verbouwing", "prive": "Privé"}
+
+    def _todo_lijst(waarde=None) -> str:
+        lijst = waarde or request.cookies.get("todo_lijst") or "vastgoed"
+        return lijst if lijst in aandacht.LIJSTEN else "vastgoed"
+
+    def _todo_tags(lijst: str, panden: list) -> list[dict]:
+        """De labels (chips/blokken) van een lijst: waarde, korte naam, titel, kleur."""
+        if lijst == "vastgoed":
+            tags = [{"waarde": p.slug, "kort": pand_afkorting(p), "titel": korte_pandnaam(p.naam),
+                     "kleur": hexkleur(p.kleur) or "#94a3b8"} for p in panden]
+            return tags + [{"waarde": "", "kort": "Algemeen", "titel": "Algemeen", "kleur": "#94a3b8"}]
+        if lijst == "verbouwing":
+            return [{"waarde": k, "kort": naam, "titel": naam, "kleur": kleur}
+                    for k, (naam, kleur) in aandacht.VERBOUWING_TAGS.items()]
+        return []
+
+    def _todo_terug(lijst: str):
+        return redirect(url_for("todo", lijst=lijst))
+
     @app.route("/todo")
     @login_required
     def todo():
+        lijst = _todo_lijst(request.args.get("lijst"))
         gekozen = request.args.get("weergave")
         weergave = gekozen or request.cookies.get("todo_weergave") or "prioriteit"
         if weergave not in ("prioriteit", "pand"):
             weergave = "prioriteit"
         panden = _toegankelijke_panden()
+        tags = _todo_tags(lijst, panden)
+        if not tags:
+            weergave = "prioriteit"  # prive: geen labels, dus alleen de prioriteitlijst
         slugs = {p.slug for p in panden}
         zichtbaar = [t for t in aandacht.laad(config.state_dir)["taken"]
-                     if _is_mijn_taak(t) and (not t.get("pand_slug") or t.get("pand_slug") in slugs)]
+                     if _is_mijn_taak(t) and aandacht.lijst_van(t) == lijst
+                     and (not t.get("pand_slug") or t.get("pand_slug") in slugs)]
+        for t in zichtbaar:
+            t["_tag"] = aandacht.tag_van(t)
         open_taken = [t for t in zichtbaar if aandacht.is_open(t)]
         afgerond = sorted((t for t in zichtbaar if not aandacht.is_open(t)),
                           key=lambda t: t["klaar_op"], reverse=True)
-        groepen = [{"slug": p.slug, "pand": p, "taken": [t for t in open_taken if t.get("pand_slug") == p.slug]}
-                   for p in panden]
-        groepen.append({"slug": "", "pand": None, "taken": [t for t in open_taken if not t.get("pand_slug")]})
+        groepen = [{**tag, "taken": [t for t in open_taken if t["_tag"] == tag["waarde"]]} for tag in tags]
         blokken = [{"wanneer": w, "titel": w.capitalize(),
                     "taken": [t for t in open_taken if aandacht.wanneer_van(t) == w]} for w in aandacht.WANNEER]
         antwoord = make_response(render_template(
-            "todo.html", weergave=weergave, panden=panden, taken=open_taken, groepen=groepen, blokken=blokken,
-            afgerond=afgerond, algemeen_mag=True,
+            "todo.html", lijst=lijst, lijsten=_TODO_LIJST_NAMEN, weergave=weergave, tags=tags,
+            kleur_per_tag={tag["waarde"]: tag["kleur"] for tag in tags}, standaard_tag=aandacht.tag_van({"lijst": lijst}),
+            groepen=groepen, blokken=blokken, afgerond=afgerond,
         ))
+        if request.args.get("lijst") == lijst:
+            antwoord.set_cookie("todo_lijst", lijst, max_age=365 * 86400, samesite="Lax")
         if gekozen == weergave:
             antwoord.set_cookie("todo_weergave", weergave, max_age=365 * 86400, samesite="Lax")
         return antwoord
@@ -755,55 +783,65 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/todo/nieuw", methods=["POST"])
     @login_required
     def todo_nieuw():
-        slug = _todo_pand(request.form.get("pand_slug"))
+        lijst = _todo_lijst(request.form.get("lijst"))
+        slug = _todo_pand(request.form.get("pand_slug")) if lijst == "vastgoed" else ""
         if not aandacht.voeg_taak_toe(config.state_dir, request.form.get("tekst", ""), slug,
-                                      request.form.get("wanneer") or "vandaag", eigenaar=current_user.id):
+                                      request.form.get("wanneer") or "vandaag", eigenaar=current_user.id,
+                                      lijst=lijst, tag=request.form.get("tag", "")):
             flash("Vul een omschrijving van de taak in.")
-        return redirect(url_for("todo"))
+        return _todo_terug(lijst)
 
     @app.route("/todo/<taak_id>/klaar", methods=["POST"])
     @login_required
     def todo_klaar(taak_id: str):
-        _todo_taak_of_404(taak_id)
+        taak = _todo_taak_of_404(taak_id)
         aandacht.zet_klaar(config.state_dir, taak_id, request.form.get("terug") != "1")
         if request.headers.get("X-Requested-With") == "fetch":
             return {"ok": True}
-        return redirect(url_for("todo"))
+        return _todo_terug(aandacht.lijst_van(taak))
 
     @app.route("/todo/<taak_id>/wijzig", methods=["POST"])
     @login_required
     def todo_wijzig(taak_id: str):
-        _todo_taak_of_404(taak_id)
-        aandacht.wijzig_taak(config.state_dir, taak_id, request.form.get("tekst"),
-                             _todo_pand(request.form.get("pand_slug")))
-        return redirect(url_for("todo"))
+        taak = _todo_taak_of_404(taak_id)
+        lijst = aandacht.lijst_van(taak)
+        if lijst == "vastgoed":
+            aandacht.wijzig_taak(config.state_dir, taak_id, request.form.get("tekst"),
+                                 _todo_pand(request.form.get("pand_slug")))
+        else:
+            aandacht.wijzig_taak(config.state_dir, taak_id, request.form.get("tekst"),
+                                 tag=request.form.get("tag") if lijst == "verbouwing" else None)
+        return _todo_terug(lijst)
 
     @app.route("/todo/<taak_id>/verwijder", methods=["POST"])
     @login_required
     def todo_verwijder(taak_id: str):
-        _todo_taak_of_404(taak_id)
+        taak = _todo_taak_of_404(taak_id)
         aandacht.verwijder_taak(config.state_dir, taak_id)
-        return redirect(url_for("todo"))
+        return _todo_terug(aandacht.lijst_van(taak))
 
     @app.route("/todo/<taak_id>/verplaats", methods=["POST"])
     @login_required
     def todo_verplaats(taak_id: str):
-        _todo_taak_of_404(taak_id)
+        taak = _todo_taak_of_404(taak_id)
         data = request.get_json(silent=True) or {}
-        slug = data.get("pand_slug")
+        slug = data.get("pand_slug") if aandacht.lijst_van(taak) == "vastgoed" else None
+        tag = data.get("tag") if aandacht.lijst_van(taak) == "verbouwing" else None
         aandacht.verplaats(config.state_dir, taak_id, voor=data.get("voor") or None, na=data.get("na") or None,
-                           pand_slug=None if slug is None else _todo_pand(slug), wanneer=data.get("wanneer"))
+                           pand_slug=None if slug is None else _todo_pand(slug), wanneer=data.get("wanneer"),
+                           tag=tag)
         return {"ok": True}
 
     @app.route("/todo/afgerond/leegmaken", methods=["POST"])
     @login_required
     def todo_afgerond_leegmaken():
-        """Wist alle afgevinkte taken die deze gebruiker ziet definitief."""
+        """Wist de afgevinkte taken van deze lijst die deze gebruiker ziet definitief."""
+        lijst = _todo_lijst(request.form.get("lijst"))
         ids = {t["id"] for t in aandacht.laad(config.state_dir)["taken"]
-               if not aandacht.is_open(t) and _is_mijn_taak(t)}
+               if not aandacht.is_open(t) and _is_mijn_taak(t) and aandacht.lijst_van(t) == lijst}
         n = aandacht.wis_afgerond(config.state_dir, ids)
         flash(f"{n} afgeronde ta{'ak' if n == 1 else 'ken'} definitief verwijderd.")
-        return redirect(url_for("todo"))
+        return _todo_terug(lijst)
 
     def _verwarming_aandacht(panden: list, drempel: float = 22.0, dagen: float = 2) -> list:
         """Kamers die al `dagen` lang gemiddeld >= `drempel` gemeten zijn én nog geen

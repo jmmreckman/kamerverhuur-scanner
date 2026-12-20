@@ -450,7 +450,7 @@ def test_todo_weergaven_slepen_en_bewerken(opzet):
     resp = client.get("/todo?weergave=pand")
     assert "todo_weergave=pand" in resp.headers.get("Set-Cookie", "")
     pand_body = resp.get_data(as_text=True)
-    assert 'data-pand="baumannlaan"' in pand_body and "Algemeen" in pand_body
+    assert 'data-tag="baumannlaan"' in pand_body and "Algemeen" in pand_body
     client.post(f"/todo/{eerste}/verplaats", json={"pand_slug": "baumannlaan"})
     assert aandacht.haal_taak(config.state_dir, eerste)["pand_slug"] == "baumannlaan"
     client.post(f"/todo/{eerste}/wijzig", data={"tekst": "Ramen zemen", "pand_slug": "mahoniestraat"})

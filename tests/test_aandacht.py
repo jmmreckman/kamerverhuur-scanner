@@ -71,3 +71,25 @@ def test_todo_wanneer_blokken_en_afgerond_wissen(tmp_path):
     aandacht.zet_klaar(sd, b)
     assert aandacht.wis_afgerond(sd, {a, b}) == 1  # open taak a blijft
     assert aandacht.haal_taak(sd, b) is None and aandacht.haal_taak(sd, a) is not None
+
+
+def test_todo_lijsten_en_labels(tmp_path):
+    sd = str(tmp_path)
+    oud = aandacht.voeg_taak_toe(sd, "Huur innen", "pand-a")
+    verb = aandacht.voeg_taak_toe(sd, "Kraan vervangen", lijst="verbouwing", tag="water")
+    zonder = aandacht.voeg_taak_toe(sd, "Plinten", lijst="verbouwing", tag="bestaat-niet")
+    prive = aandacht.voeg_taak_toe(sd, "Boodschappen", "pand-a", lijst="prive", tag="water")
+    taken = {t["id"]: t for t in aandacht.laad(sd)["taken"]}
+    assert aandacht.lijst_van(taken[oud]) == "vastgoed" and aandacht.tag_van(taken[oud]) == "pand-a"
+    assert aandacht.tag_van(taken[verb]) == "water"
+    assert aandacht.tag_van(taken[zonder]) == "overig"
+    assert aandacht.lijst_van(taken[prive]) == "prive" and aandacht.tag_van(taken[prive]) == ""
+    assert taken[prive]["pand_slug"] == ""
+    # Een taak van voor de lijsten (geen veld "lijst") hoort bij vastgoed.
+    assert aandacht.lijst_van({"tekst": "x"}) == "vastgoed"
+
+    aandacht.verplaats(sd, verb, tag="elektra")
+    aandacht.wijzig_taak(sd, zonder, "Plinten zagen", tag="timmer")
+    taken = {t["id"]: t for t in aandacht.laad(sd)["taken"]}
+    assert aandacht.tag_van(taken[verb]) == "elektra"
+    assert taken[zonder]["tekst"] == "Plinten zagen" and aandacht.tag_van(taken[zonder]) == "timmer"

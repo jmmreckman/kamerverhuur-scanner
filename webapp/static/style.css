@@ -249,56 +249,81 @@ a { color: inherit; }
 .nav-todo svg { width: 22px; height: 22px; }
 .nav-toggle-btn svg { width: 22px; height: 22px; }
 
+.menu-scherm, .pand-lijst, .menu-kop { display: none; }
+
+/* Telefoon (site én app): onderbalk + menu als ballon rechtsonder, die uit de
+   Menu-knop opent. De navbar krijgt geen backdrop-filter, anders zit de
+   (position: fixed) ballon vast aan de navbar i.p.v. aan het scherm. */
 @media (max-width: 860px) {
-  .navbar { display: flex; flex-wrap: wrap; }
-  .nav-toggle-btn { display: flex; }
-  .nav-todo { margin-left: auto; }
-  .nav-todo ~ .nav-toggle-btn { margin-left: 0.25rem; }
+  .navbar { display: flex; flex-wrap: wrap; backdrop-filter: none; background: var(--surface); }
+  .navbar .nav-toggle-btn, .navbar .nav-todo { display: none; }
+  body:has(#nav-toggle:checked) .navbar { z-index: 45; }
+
+  .menu-scherm {
+    display: block; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.28);
+    opacity: 0; pointer-events: none; transition: opacity 0.18s;
+  }
+  .nav-toggle-checkbox:checked ~ .menu-scherm { opacity: 1; pointer-events: auto; }
 
   .nav-menu {
-    display: none;
-    flex-basis: 100%;
-    order: 3;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.2rem;
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--border);
+    --tip: calc((100vw - 12px) / var(--menu-n, 4) / 2 + 6px);
+    display: flex; flex-direction: column;
+    position: fixed; right: 10px; bottom: calc(78px + env(safe-area-inset-bottom));
+    width: min(330px, calc(100vw - 20px));
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
+    transform-origin: calc(100% - var(--tip) + 10px) calc(100% + 14px);
+    transform: scale(0.3); opacity: 0; visibility: hidden;
+    transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.15s, visibility 0s 0.2s;
   }
-  .nav-toggle-checkbox:checked ~ .nav-menu { display: flex; }
+  /* Het puntje van de ballon, recht boven de Menu-knop. */
+  .nav-menu::after {
+    content: ""; position: absolute; bottom: -8px; right: calc(var(--tip) - 10px - 8px);
+    width: 16px; height: 16px; background: var(--surface);
+    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    transform: rotate(45deg); border-bottom-right-radius: 4px;
+  }
+  .nav-toggle-checkbox:checked ~ .nav-menu {
+    transform: scale(1); opacity: 1; visibility: visible;
+    transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.15s, visibility 0s;
+  }
 
-  .nav-links { flex-direction: column; align-items: stretch; gap: 0.3rem; }
-  .nav-link {
-    justify-content: flex-start;
-    padding: 0.9rem 1rem;
-    font-size: 1.05rem;
-    border-radius: 10px;
+  .nav-right {
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 0; margin: 0;
+    padding: 0.5rem; max-height: calc(100dvh - 160px); overflow-y: auto; overscroll-behavior: contain;
   }
+  .nav-right select { display: none; }
+  .nav-link { justify-content: flex-start; padding: 0.6rem 0.85rem; font-size: 0.98rem; border-radius: 12px; }
   .nav-link svg { width: 20px; height: 20px; }
 
-  .nav-right { flex-direction: column; align-items: stretch; margin-left: 0; margin-top: 0.5rem; gap: 0.4rem; }
-  .nav-right select { width: 100%; }
-  .nav-logout {
-    justify-content: flex-start;
-    padding: 0.9rem 1rem;
-    font-size: 1rem;
-    border-radius: 10px;
+  .menu-kop {
+    display: block; padding: 0.55rem 0.85rem 0.3rem; font-size: 0.7rem; font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted);
   }
-  /* Op mobiel klapt het account-blok gewoon in de verticale lijst open (geen
-     zwevende dropdown): volledige breedte, inhoud licht ingesprongen. */
-  .nav-user { width: 100%; }
-  .nav-user > summary { justify-content: flex-start; padding: 0.9rem 1rem; font-size: 1rem; border-radius: 10px; }
-  .nav-user-naam { display: inline; }
-  .nav-user-menu {
-    position: static;
-    min-width: 0;
-    margin-top: 0.2rem;
-    padding: 0 0 0 0.75rem;
-    background: transparent;
-    border: none;
-    box-shadow: none;
+  .pand-lijst { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; padding: 0 0.25rem 0.5rem; }
+  .pand-lijst a {
+    display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.65rem 0.7rem;
+    border-radius: 12px; background: var(--surface-alt); border: 1px solid transparent;
+    text-decoration: none; font-weight: 600; font-size: 0.88rem; color: var(--text);
   }
+  .pand-lijst a.actief { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+  .pand-lijst .stip { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--kleur, var(--muted)); }
+  .pand-lijst-naam { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Account: altijd open in de ballon (zie base.html), met een kopje i.p.v. knop. */
+  .nav-user { width: 100%; margin-top: 0.3rem; padding-top: 0.3rem; border-top: 1px solid var(--border); }
+  .nav-user > summary { display: none; }
+  .nav-user-menu { position: static; min-width: 0; padding: 0; background: transparent; border: none; box-shadow: none; }
+  .nav-user-kop { border-bottom: none; margin: 0; padding: 0.55rem 0.85rem 0.3rem; font-size: 0.7rem; text-transform: none; letter-spacing: 0; }
+
+  body:has(.app-balk) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body .app-balk {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+  }
+  body:has(#nav-toggle:checked) .app-balk label { color: var(--primary); background: var(--primary-soft); }
 }
 
 /* ---------- Layout ---------- */
@@ -1125,16 +1150,8 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
   box-shadow: 0 10px 28px rgba(0,0,0,.22); transform: scale(1.03); opacity: .95; }
 .tegel-plek { border: 2px dashed var(--border); border-radius: 12px; background: transparent; }
 
-/* App-weergave (Android-app): onderbalk i.p.v. hamburger/todo-knop bovenin. */
+/* Onderbalk (alleen op de telefoon zichtbaar, zie de media query hierboven). */
 .app-balk { display: none; }
-body.in-app { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-body.in-app .navbar .nav-toggle-btn, body.in-app .navbar .nav-todo { display: none; }
-body.in-app .app-balk {
-  display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px);
-  border-top: 1px solid var(--border);
-}
 .app-balk a, .app-balk label {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 6px 0 4px; border-radius: 12px; color: var(--muted); text-decoration: none;

@@ -1,10 +1,14 @@
-"""Todo-lijst (nav "Todo"): taken met optioneel een pand.
+"""Todo-lijst (nav "Todo"): taken in drie lijsten, met optioneel een label.
 
 Opslag in `<state_dir>/aandacht.json` (gedeeld door alle beheerders; de
 bestandsnaam is historisch):
 
-    {"taken": [{"id": ..., "tekst": ..., "pand_slug": ..., "eigenaar": <gebruikersnaam>,
-                "wanneer": ..., "op": ..., "klaar_op": ...}]}
+    {"taken": [{"id": ..., "tekst": ..., "lijst": ..., "pand_slug": ..., "tag": ...,
+                "eigenaar": <gebruikersnaam>, "wanneer": ..., "op": ..., "klaar_op": ...}]}
+
+Lijsten (`LIJSTEN`): "vastgoed" (label = pand, `pand_slug`; taken zonder veld
+"lijst" horen hier), "verbouwing" (label = soort werk, `tag`, zie
+`VERBOUWING_TAGS`) en "prive" (geen labels, alleen prioriteit).
 
 De lijst is per gebruiker (`eigenaar`); de filtering gebeurt in webapp/app.py.
 
@@ -51,17 +55,55 @@ def _nu() -> str:
     return nu_amsterdam().isoformat(timespec="minutes")
 
 
+LIJSTEN = ("vastgoed", "verbouwing", "prive")
+
+# Labels van de lijst "verbouwing": key -> (naam, kleur).
+VERBOUWING_TAGS: dict[str, tuple[str, str]] = {
+    "timmer": ("Timmer", "#92400e"),
+    "water": ("Water", "#0284c7"),
+    "elektra": ("Elektriciteit", "#d97706"),
+    "overig": ("Overig", "#94a3b8"),
+}
+
+
+def lijst_van(taak: dict) -> str:
+    lijst = taak.get("lijst")
+    return lijst if lijst in LIJSTEN else LIJSTEN[0]
+
+
+def tag_van(taak: dict) -> str:
+    """Het label van een taak binnen zijn lijst: pand-slug (vastgoed, '' =
+    algemeen), soort werk (verbouwing, standaard 'overig') of '' (prive)."""
+    lijst = lijst_van(taak)
+    if lijst == "vastgoed":
+        return taak.get("pand_slug") or ""
+    if lijst == "verbouwing":
+        tag = taak.get("tag")
+        return tag if tag in VERBOUWING_TAGS else "overig"
+    return ""
+
+
+def _zet_tag(taak: dict, tag: str) -> None:
+    lijst = lijst_van(taak)
+    if lijst == "vastgoed":
+        taak["pand_slug"] = tag or ""
+    elif lijst == "verbouwing":
+        taak["tag"] = tag if tag in VERBOUWING_TAGS else "overig"
+
+
 def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "", wanneer: str = "vandaag",
-                  eigenaar: str = "") -> str | None:
+                  eigenaar: str = "", lijst: str = "vastgoed", tag: str = "") -> str | None:
     tekst = (tekst or "").strip()
     if not tekst:
         return None
     taak_id = uuid.uuid4().hex[:10]
+    taak = {"id": taak_id, "tekst": tekst[:500], "lijst": lijst if lijst in LIJSTEN else LIJSTEN[0],
+            "pand_slug": "", "wanneer": wanneer if wanneer in WANNEER else WANNEER[0],
+            "eigenaar": eigenaar, "op": _nu()}
+    _zet_tag(taak, pand_slug if taak["lijst"] == "vastgoed" else tag)
     with _LOCK:
         data = laad(state_dir)
-        data["taken"].insert(0, {"id": taak_id, "tekst": tekst[:500], "pand_slug": pand_slug or "",
-                                 "wanneer": wanneer if wanneer in WANNEER else WANNEER[0],
-                                 "eigenaar": eigenaar, "op": _nu()})
+        data["taken"].insert(0, taak)
         _bewaar(state_dir, data)
     return taak_id
 
@@ -105,10 +147,11 @@ def haal_taak(state_dir: str, taak_id: str) -> dict | None:
 
 
 def verplaats(state_dir: str, taak_id: str, voor: str | None = None, na: str | None = None,
-              pand_slug: str | None = None, wanneer: str | None = None) -> bool:
+              pand_slug: str | None = None, wanneer: str | None = None, tag: str | None = None) -> bool:
     """Zet taak `taak_id` direct vóór taak `voor` (of anders direct ná taak `na`;
     zonder beide: achteraan). Met `pand_slug` (ook '' = pandoverstijgend) wisselt
-    hij meteen van pand - zo werkt slepen naar een ander pand-blok."""
+    hij meteen van pand - zo werkt slepen naar een ander pand-blok; `tag` doet
+    hetzelfde voor het label van een verbouwingstaak."""
     with _LOCK:
         data = laad(state_dir)
         taak = _zoek(data["taken"], taak_id)
@@ -117,6 +160,8 @@ def verplaats(state_dir: str, taak_id: str, voor: str | None = None, na: str | N
         lijst = [t for t in data["taken"] if t is not taak]
         if pand_slug is not None:
             taak["pand_slug"] = pand_slug
+        if tag is not None:
+            _zet_tag(taak, tag)
         if wanneer in WANNEER:
             taak["wanneer"] = wanneer
         doel = _zoek(lijst, voor)
@@ -149,7 +194,8 @@ def zet_klaar(state_dir: str, taak_id: str, klaar: bool = True) -> bool:
     return True
 
 
-def wijzig_taak(state_dir: str, taak_id: str, tekst: str | None = None, pand_slug: str | None = None) -> bool:
+def wijzig_taak(state_dir: str, taak_id: str, tekst: str | None = None, pand_slug: str | None = None,
+                tag: str | None = None) -> bool:
     with _LOCK:
         data = laad(state_dir)
         taak = _zoek(data["taken"], taak_id)
@@ -159,6 +205,8 @@ def wijzig_taak(state_dir: str, taak_id: str, tekst: str | None = None, pand_slu
             taak["tekst"] = tekst.strip()[:500]
         if pand_slug is not None:
             taak["pand_slug"] = pand_slug
+        if tag is not None:
+            _zet_tag(taak, tag)
         _bewaar(state_dir, data)
     return True
 

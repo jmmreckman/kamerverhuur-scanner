@@ -239,8 +239,10 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   /mail-routes en geen aandacht-seintje meer. `_volledige_toegang()` in app.py (beheerder, geen
   testaccount) is de toegangscheck die o.a. Kamernet gebruikt.
 - `kamerverhuur_scanner/utils.py` — o.a. `is_bunq_iban()`, `straatnaam()` (adres zonder huisnummer) en `volledig_adres()`.
-- **Todo** (dec 2026, nav "Todo", route `/todo`, `webapp/templates/todo.html`): any.do-achtige takenlijst,
-  zelfde opslag als de eigen taken (`aandacht.json` -> `taken`; volgorde van de lijst = prioriteit, nieuw =
+- **Todo** (dec 2026, nav "Todo", route `/todo`, `webapp/templates/todo.html`): any.do-achtige takenlijst in drie
+  lijsten (tabs, cookie `todo_lijst`; veld `lijst`, leeg = vastgoed): **Vastgoed** (label = pand, `pand_slug`),
+  **Verbouwing** (label = soort werk Timmer/Water/Elektriciteit/Overig, veld `tag`, `aandacht.VERBOUWING_TAGS`) en
+  **Privé** (geen labels, alleen Prioriteit). Opslag: zelfde als de eigen taken (`aandacht.json` -> `taken`; volgorde van de lijst = prioriteit, nieuw =
   bovenaan, afgevinkt = `klaar_op`, max 50 afgerond bewaard). Weergave Prioriteit (blokken Vandaag/Binnenkort/Ooit, veld `wanneer`) of Per pand (cookie
   `todo_weergave`); knop Leegmaken wist afgerond definitief; pandkleur als streepje, pandoverstijgend grijs. Ingedrukt houden = slepen
   (`/todo/<id>/verplaats` met voor/na/pand_slug). Functies in `kamerverhuur_scanner/aandacht.py`.
@@ -255,8 +257,9 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   een container met `data-volgorde-url` en tegels met `data-sleutel`. Pandkiezer -> `pand_volgorde_opslaan`; grote tegels
   op het pand-dashboard -> `tegel_volgorde_opslaan` (`state.*_tegel_volgorde`, per gebruiker, voor alle panden gelijk).
 - **Android-app + telefoonmeldingen** (dec 2026): `android/` = Trusted Web Activity (androidbrowserhelper, geen eigen
-  Java-code) die steenhub.nl schermvullend in Chrome opent (`?bron=app` -> cookie `steenhub_app` -> body `in-app` + onderbalk
-  in base.html). Gebouwd door `.github/workflows/android.yml` op GitHub (niet op de VPS); de ongetekende APK gaat per scp naar de
+  Java-code) die steenhub.nl schermvullend in Chrome opent (`?bron=app` -> cookie `steenhub_app` -> body `in-app`). De
+  onderbalk (`.app-balk`) + het menu als ballon rechtsonder gelden op élke telefoon (media query max-width 860px), niet alleen
+  in de app; op desktop blijft de bovenbalk. Gebouwd door `.github/workflows/android.yml` op GitHub (niet op de VPS); de ongetekende APK gaat per scp naar de
   VPS en wordt daar ondertekend (`android/teken-op-vps.sh`, sleutel ALLEEN in `deploy/data/app/steenhub.keystore` - niet
   weggooien, anders kan een update niet over de oude heen). Download: `/app`. `/.well-known/assetlinks.json` leest de
   vingerafdruk uit `<state_dir>/app/fingerprint.txt`. Web Push: `kamerverhuur_scanner/push.py` (pywebpush, VAPID-sleutel in

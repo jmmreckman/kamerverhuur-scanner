@@ -41,13 +41,14 @@
   {% endif %}
   {% if current_user.is_authenticated %}
   {% set ep = request.endpoint or "" %}
-  <nav class="navbar">
+  <nav class="navbar" style="--menu-n: {{ 3 if current_user.beperkt else 4 }}">
     <a class="navbar-brand" href="{{ url_for('start') }}">
       <span class="logo-mark">{{ icon_baksteen() }}</span>
       <span>{{ huidig_pand.naam if huidig_pand else "Steenhub" }}</span>
     </a>
     {% if not current_user.is_authenticated or not current_user.beperkt %}<a class="nav-todo {{ 'actief' if ep.startswith('todo') }}" href="{{ url_for('todo') }}" aria-label="Todo" title="Todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></a>{% endif %}
     <input type="checkbox" id="nav-toggle" class="nav-toggle-checkbox">
+    <label for="nav-toggle" class="menu-scherm" aria-hidden="true"></label>
     <label for="nav-toggle" class="nav-toggle-btn" aria-label="Menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </label>
@@ -60,6 +61,14 @@
           <option value="{{ pand_wissel_url(pand.slug) }}" {{ 'selected' if huidig_pand and pand.slug == huidig_pand.slug }}>{{ pand.naam }}</option>
           {% endfor %}
         </select>
+        {# Op de telefoon: pandknoppen bovenin de menuballon i.p.v. de keuzelijst. #}
+        <span class="menu-kop pand-lijst-kop">Wissel van pand</span>
+        <div class="pand-lijst">
+          {% for pand in eigen_panden %}
+          <a class="{{ 'actief' if huidig_pand and pand.slug == huidig_pand.slug }}" href="{{ pand_wissel_url(pand.slug) }}"{% if pand.kleur %} style="--kleur: {{ pand.kleur }}"{% endif %}><span class="stip"></span><span class="pand-lijst-naam">{{ pand.naam }}</span></a>
+          {% endfor %}
+        </div>
+        <span class="menu-kop pand-lijst-kop">Menu</span>
         {% endif %}
         {% if current_user.mag_gebruikers_beheren() %}
         <a class="nav-link {{ 'actief' if ep.startswith('pand_') or ep.startswith('panden_') }}" href="{{ url_for('panden_overzicht') }}">{{ icon_panden() }} Panden</a>
@@ -115,8 +124,8 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
-  {% if in_app and current_user.is_authenticated %}
-  {# App-weergave (Android-app): vaste onderbalk met de belangrijkste plekken. #}
+  {% if current_user.is_authenticated %}
+  {# Op de telefoon (site én app): vaste onderbalk met de belangrijkste plekken. #}
   <nav class="app-balk" aria-label="Hoofdmenu">
     <a class="{{ 'actief' if ep in ('start', 'dashboard') }}" href="{{ url_for('start') }}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
@@ -194,6 +203,15 @@
   }, true);
   {% if current_user.is_authenticated %}
   // Service worker: pushmeldingen + een nette offline-pagina (app en browser).
+  // Telefoon: het accountblok staat open in de menuballon; menu dicht na "terug".
+  if (matchMedia("(max-width: 860px)").matches) {
+    const acc = document.querySelector(".nav-user");
+    if (acc) acc.open = true;
+  }
+  window.addEventListener("pageshow", function () {
+    const t = document.getElementById("nav-toggle");
+    if (t) t.checked = false;
+  });
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", {scope: "/"}).catch(function () {});
   {% endif %}
   </script>

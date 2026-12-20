@@ -112,11 +112,13 @@ def test_manifest_serviceworker_en_assetlinks(client):
 def test_app_weergave_onthouden_en_onderbalk(client):
     c, _ = client
     _login(c, "beheerder")
+    # De onderbalk staat er altijd (CSS toont hem alleen op de telefoon); de
+    # app-modus zelf (body-class) wordt onthouden na ?bron=app.
     gewoon = c.get("/todo").get_data(as_text=True)
-    assert 'class="app-balk"' not in gewoon and 'rel="manifest"' in gewoon
+    assert 'class="app-balk"' in gewoon and 'rel="manifest"' in gewoon and "in-app" not in gewoon
     c.get("/todo?bron=app")
     daarna = c.get("/todo").get_data(as_text=True)
-    assert 'class="app-balk"' in daarna and "in-app" in daarna
+    assert "in-app" in daarna
 
 
 def test_meldingenpagina_en_abonneren(client):

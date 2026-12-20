@@ -1,19 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Todo{% endblock %}
 {% block content %}
-{# Kleur per pand: de ingestelde pandkleur, anders grijs. Pandoverstijgend = grijs. #}
-{% set kleur_per_slug = {"": "#94a3b8"} %}
-{% set pand_per_slug = {} %}
-{% for p in panden %}{% set _ = kleur_per_slug.update({p.slug: (p.kleur|hexkleur) or "#94a3b8"}) %}{% set _ = pand_per_slug.update({p.slug: p}) %}{% endfor %}
+{# Labels per lijst (zie _todo_tags in app.py): vastgoed = panden + Algemeen,
+   verbouwing = soort werk, prive = geen. Onbekend label = grijs. #}
+{% set tag_veld = "pand_slug" if lijst == "vastgoed" else "tag" %}
+{% set per_label = "Per pand" if lijst == "vastgoed" else "Per soort" %}
 
 {% macro taak_item(t) -%}
-{%- set slug = t.pand_slug or "" -%}
-<li class="todo-item" data-id="{{ t.id }}" data-pand="{{ slug }}" style="--tk: {{ kleur_per_slug.get(slug, '#94a3b8') }}">
+<li class="todo-item" data-id="{{ t.id }}" data-tag="{{ t._tag }}" style="--tk: {{ kleur_per_tag.get(t._tag, '#94a3b8') if tags else 'transparent' }}">
   <button type="button" class="todo-vink" aria-label="Afvinken" title="Afvinken"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
   <span class="todo-tekst">{{ t.tekst }}</span>
   <form class="todo-bewerk" method="post" action="{{ url_for('todo_wijzig', taak_id=t.id) }}" hidden>
     <input type="text" name="tekst" value="{{ t.tekst }}" maxlength="500" required>
-    <div class="todo-chips">{{ chips(slug) }}</div>
+    {% if tags %}<div class="todo-chips">{{ chips(t._tag) }}</div>{% endif %}
     <div class="todo-bewerk-knoppen">
       <button class="btn btn-sm" type="submit">Opslaan</button>
       <button class="btn btn-secondary btn-sm todo-annuleer" type="button">Annuleren</button>
@@ -24,28 +23,33 @@
 {%- endmacro %}
 
 {% macro chips(gekozen) -%}
-{%- for p in panden -%}
-<label class="todo-chip" style="--tk: {{ kleur_per_slug[p.slug] }}"><input type="radio" name="pand_slug" value="{{ p.slug }}" {{ 'checked' if gekozen == p.slug }}><span>{{ p|pand_afkorting }}</span></label>
+{%- for tag in tags -%}
+<label class="todo-chip" style="--tk: {{ tag.kleur }}"><input type="radio" name="{{ tag_veld }}" value="{{ tag.waarde }}" {{ 'checked' if gekozen == tag.waarde }}><span>{{ tag.kort }}</span></label>
 {%- endfor -%}
-{%- if algemeen_mag -%}
-<label class="todo-chip" style="--tk: #94a3b8"><input type="radio" name="pand_slug" value="" {{ 'checked' if gekozen == '' }}><span>Algemeen</span></label>
-{%- endif -%}
 {%- endmacro %}
 
+<nav class="todo-lijsten" aria-label="Lijsten">
+  {% for key, naam in lijsten.items() %}
+  <a href="{{ url_for('todo', lijst=key) }}" class="{{ 'actief' if key == lijst }}">{{ naam }}</a>
+  {% endfor %}
+</nav>
+
 <div class="todo-kop">
-  <h1>Todo</h1>
+  <h1>{{ lijsten[lijst] }}</h1>
+  {% if tags %}
   <div class="todo-weergave">
-    <a href="{{ url_for('todo', weergave='prioriteit') }}" class="{{ 'actief' if weergave == 'prioriteit' }}">Prioriteit</a>
-    <a href="{{ url_for('todo', weergave='pand') }}" class="{{ 'actief' if weergave == 'pand' }}">Per pand</a>
+    <a href="{{ url_for('todo', lijst=lijst, weergave='prioriteit') }}" class="{{ 'actief' if weergave == 'prioriteit' }}">Prioriteit</a>
+    <a href="{{ url_for('todo', lijst=lijst, weergave='pand') }}" class="{{ 'actief' if weergave == 'pand' }}">{{ per_label }}</a>
   </div>
+  {% endif %}
 </div>
 
 {% if weergave == 'pand' %}
   {% for g in groepen %}
   <section class="todo-groep">
-    <h2>{{ g.pand.naam|korte_pandnaam if g.pand else "Algemeen" }}
-      <button type="button" class="todo-plus" data-pand="{{ g.slug }}" aria-label="Taak toevoegen aan {{ g.pand.naam if g.pand else 'Algemeen' }}">+</button></h2>
-    <ul class="todo-lijst" data-pand="{{ g.slug }}" data-kleur="{{ kleur_per_slug.get(g.slug, '#94a3b8') }}">
+    <h2>{{ g.titel }}
+      <button type="button" class="todo-plus" data-tag="{{ g.waarde }}" aria-label="Taak toevoegen aan {{ g.titel }}">+</button></h2>
+    <ul class="todo-lijst" data-tag="{{ g.waarde }}" data-kleur="{{ g.kleur }}">
       {% for t in g.taken %}{{ taak_item(t) }}{% endfor %}
     </ul>
   </section>
@@ -62,14 +66,14 @@
 {% endif %}
 
 {% if afgerond %}
-<form id="todo-leegmaken" method="post" action="{{ url_for('todo_afgerond_leegmaken') }}"></form>
+<form id="todo-leegmaken" method="post" action="{{ url_for('todo_afgerond_leegmaken') }}"><input type="hidden" name="lijst" value="{{ lijst }}"></form>
 <details class="todo-afgerond">
   <summary>Afgerond ({{ afgerond|length }})
     <button class="todo-leegknop" type="submit" form="todo-leegmaken"
-            onclick="event.stopPropagation(); return confirm('Alle afgeronde taken definitief verwijderen?')">Leegmaken</button></summary>
+            onclick="event.stopPropagation(); return confirm('Alle afgeronde taken van deze lijst definitief verwijderen?')">Leegmaken</button></summary>
   <ul class="todo-lijst">
     {% for t in afgerond %}
-    <li class="todo-item klaar" style="--tk: {{ kleur_per_slug.get(t.pand_slug or '', '#94a3b8') }}">
+    <li class="todo-item klaar" style="--tk: {{ kleur_per_tag.get(t._tag, '#94a3b8') if tags else 'transparent' }}">
       <form method="post" action="{{ url_for('todo_klaar', taak_id=t.id) }}">
         <input type="hidden" name="terug" value="1">
         <button class="todo-vink" type="submit" title="Terugzetten" aria-label="Terugzetten"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
@@ -81,11 +85,11 @@
 </details>
 {% endif %}
 
-<p class="muted todo-hint">Tik op een taak om hem te wijzigen, houd hem ingedrukt om te slepen{% if weergave == 'pand' %} (ook naar een ander pand){% endif %}.</p>
 
 <form class="todo-invoer" method="post" action="{{ url_for('todo_nieuw') }}">
+  <input type="hidden" name="lijst" value="{{ lijst }}">
   <input type="hidden" name="wanneer" value="vandaag">
-  <div class="todo-chips" hidden>{{ chips("" if algemeen_mag else (panden[0].slug if panden else "")) }}</div>
+  {% if tags %}<div class="todo-chips" hidden>{{ chips(standaard_tag) }}</div>{% endif %}
   <div class="todo-invoer-rij">
     <input type="text" name="tekst" maxlength="500" required placeholder="Ik wil..." autocomplete="off" enterkeyhint="done">
     <button type="submit" class="todo-verstuur" aria-label="Toevoegen" title="Toevoegen"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
@@ -93,8 +97,19 @@
 </form>
 
 <style>
+  .todo-lijsten {
+    display: flex; gap: .25rem; padding: .25rem; margin-bottom: 1rem; border-radius: 999px;
+    background: var(--surface-alt); border: 1px solid var(--border);
+  }
+  .todo-lijsten a {
+    flex: 1; text-align: center; padding: .5rem .4rem; border-radius: 999px; text-decoration: none;
+    font-weight: 700; font-size: .92rem; color: var(--muted);
+  }
+  .todo-lijsten a.actief { background: var(--surface); color: var(--primary); box-shadow: var(--shadow); }
   .todo-kop { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .5rem; }
-  .todo-kop h1 { margin: 0; font-size: 1.15rem; letter-spacing: .06em; text-transform: uppercase; }
+  /* De lijstnaam staat al in de tabs: kop alleen voor schermlezers. */
+  .todo-kop { justify-content: flex-end; min-height: .5rem; }
+  .todo-kop h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
   .todo-weergave { display: inline-flex; gap: .2rem; }
   .todo-weergave a { padding: .3rem .7rem; border-radius: 999px; font-size: .82rem; font-weight: 600; color: var(--muted); text-decoration: none; }
   .todo-weergave a.actief { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
@@ -157,7 +172,6 @@
   }
   .todo-afgerond[open] .todo-leegknop { display: inline-block; }
   .todo-afgerond .todo-item { cursor: default; }
-  .todo-hint { font-size: .78rem; margin: 1.4rem 0 0; }
 
   /* Invoerbalk onderaan, zoals "Ik wil..." */
   main.container { padding-bottom: 7rem; }
@@ -167,8 +181,8 @@
     background: var(--surface); border-radius: 1.6rem; box-shadow: var(--shadow-lg);
     border: 1px solid var(--border); padding: .35rem .5rem; display: flex; flex-direction: column; gap: .5rem;
   }
-  /* In de app staat onderaan de onderbalk: invoer daarboven. */
-  body.in-app .todo-invoer { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  /* Op de telefoon staat onderaan de onderbalk: invoer daarboven. */
+  @media (max-width: 860px) { .todo-invoer { bottom: calc(74px + env(safe-area-inset-bottom)); } }
   .todo-invoer .todo-chips { padding: .5rem .6rem 0; }
   .todo-invoer-rij { display: flex; align-items: center; gap: .3rem; }
   .todo-verstuur {
@@ -183,6 +197,7 @@
 (function () {
   const VERTRAGING = 350, DREMPEL = 8;
   const perPand = {{ 'true' if weergave == 'pand' else 'false' }};
+  const tagVeld = "{{ tag_veld }}";
   const basis = "{{ url_for('todo') }}";
   let kandidaat = null, timer = null, start = null, sleep = null;
 
@@ -231,7 +246,8 @@
   document.addEventListener("touchmove", e => { if (sleep) e.preventDefault(); }, {passive: false});
 
   // Invoerbalk: bij focus de pandkeuze tonen; "+" bij een groep kiest dat pand.
-  const invoer = document.querySelector(".todo-invoer"), invoerChips = invoer.querySelector(".todo-chips"),
+  const invoer = document.querySelector(".todo-invoer"),
+        invoerChips = invoer.querySelector(".todo-chips") || document.createElement("div"),
         invoerTekst = invoer.querySelector("input[type=text]");
   invoerTekst.addEventListener("focus", () => { invoerChips.hidden = false; });
   document.addEventListener("pointerdown", e => {
@@ -239,7 +255,7 @@
   });
   document.querySelectorAll(".todo-plus").forEach(knop => knop.addEventListener("click", () => {
     if (perPand) {
-      const keuze = invoer.querySelector('input[name=pand_slug][value="' + knop.dataset.pand + '"]');
+      const keuze = invoer.querySelector('input[name=' + tagVeld + '][value="' + knop.dataset.tag + '"]');
       if (keuze) keuze.checked = true;
     } else {
       invoer.querySelector("input[name=wanneer]").value = knop.dataset.wanneer || "vandaag";
@@ -292,9 +308,9 @@
     if (vorige && vorige.classList.contains("todo-item")) data.na = vorige.dataset.id;
     if (!perPand && lijst.dataset.wanneer) data.wanneer = lijst.dataset.wanneer;
     if (perPand) {
-      data.pand_slug = lijst.dataset.pand;
-      if (li.dataset.pand !== lijst.dataset.pand) {
-        li.dataset.pand = lijst.dataset.pand;
+      data[tagVeld] = lijst.dataset.tag;
+      if (li.dataset.tag !== lijst.dataset.tag) {
+        li.dataset.tag = lijst.dataset.tag;
         li.style.setProperty("--tk", lijst.dataset.kleur);
         tel();
       }

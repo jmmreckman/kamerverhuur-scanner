@@ -195,3 +195,25 @@ def test_subpagina_heeft_terug_naar_dashboard_link(app_client):
     client, _config = app_client
     body = client.get("/pand/mahoniestraat/sleutels").get_data(as_text=True)
     assert 'class="terug-dashboard" href="/pand/mahoniestraat/"' in body
+
+
+def test_todo_lijsten_vastgoed_verbouwing_prive(app_client):
+    client, _config = app_client
+    client.post("/todo/nieuw", data={"tekst": "Huur innen", "pand_slug": "mahoniestraat"})
+    resp = client.post("/todo/nieuw", data={"tekst": "Kraan vervangen", "lijst": "verbouwing", "tag": "water"})
+    assert resp.headers["Location"].endswith("/todo?lijst=verbouwing")
+    client.post("/todo/nieuw", data={"tekst": "Boodschappen", "lijst": "prive"})
+
+    vastgoed = client.get("/todo?lijst=vastgoed").get_data(as_text=True)
+    assert "Huur innen" in vastgoed and "Kraan vervangen" not in vastgoed and "Boodschappen" not in vastgoed
+
+    verbouwing = client.get("/todo?lijst=verbouwing&weergave=pand").get_data(as_text=True)
+    assert "Kraan vervangen" in verbouwing and "Huur innen" not in verbouwing
+    assert "Per soort" in verbouwing and "Elektriciteit" in verbouwing and "Timmer" in verbouwing
+
+    # Privé heeft geen labels: geen weergavekeuze en geen chips.
+    prive = client.get("/todo?lijst=prive").get_data(as_text=True)
+    assert "Boodschappen" in prive and "Kraan vervangen" not in prive
+    assert "Per soort" not in prive and "Per pand" not in prive and 'class="todo-chip"' not in prive
+    # De gekozen lijst wordt onthouden.
+    assert "Boodschappen" in client.get("/todo").get_data(as_text=True)
