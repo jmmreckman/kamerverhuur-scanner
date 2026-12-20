@@ -1196,3 +1196,7 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 }
 .meer-menu-lijst a:hover, .meer-menu-lijst button:hover { background: var(--surface-alt); }
 .meer-menu-lijst .gevaar { color: var(--bad); }
+
+/* Losse kaartjes direct op de pagina (geen omhullende kaart). */
+.losse-lijst > .item-box { background: var(--surface); box-shadow: var(--shadow); }
+.losse-lijst > .item-box:last-child { margin-bottom: 0; }

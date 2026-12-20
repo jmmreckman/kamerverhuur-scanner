@@ -19,7 +19,7 @@
   {% endif %}
 </div>
 
-<div class="card">
+<div class="losse-lijst">
   {% if contracten %}
     {% for item in contracten %}
     {% set c = item.bestandsnaam %}
@@ -67,7 +67,7 @@
     </div>
     {% endfor %}
   {% else %}
-    <p class="muted">Nog geen contracten.</p>
+    <div class="card"><p class="muted">Nog geen contracten.</p></div>
   {% endif %}
 </div>
 <style>

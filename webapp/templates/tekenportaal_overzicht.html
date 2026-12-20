@@ -9,7 +9,7 @@
 </div>
 
 {% if documenten %}
-<div class="card">
+<div class="losse-lijst">
   {% for d in documenten %}
   {% set getekend = d.ondertekenaars | selectattr('ondertekend_op') | list | length %}
   {% set kleur = '#8a6d00' if d.status == 'concept' else ('#1d6fb8' if d.status == 'verzonden' else '#1b7a43') %}
