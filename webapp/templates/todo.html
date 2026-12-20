@@ -167,6 +167,8 @@
     background: var(--surface); border-radius: 1.6rem; box-shadow: var(--shadow-lg);
     border: 1px solid var(--border); padding: .35rem .5rem; display: flex; flex-direction: column; gap: .5rem;
   }
+  /* In de app staat onderaan de onderbalk: invoer daarboven. */
+  body.in-app .todo-invoer { bottom: calc(74px + env(safe-area-inset-bottom)); }
   .todo-invoer .todo-chips { padding: .5rem .6rem 0; }
   .todo-invoer-rij { display: flex; align-items: center; gap: .3rem; }
   .todo-verstuur {
