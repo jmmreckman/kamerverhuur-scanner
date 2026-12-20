@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 
 from decimal import Decimal
 
-from . import mail_voorkeuren, state, winst
+from . import mail_voorkeuren, push, state, winst
 from . import bankkoppeling
 from .bunq_client import BunqClient, BunqClientError
 from .config import Config
@@ -613,6 +613,9 @@ def _meld_indien_alles_betaald(config: Config, pand: Pand, results: list[TenantR
         logger.exception("[%s] Versturen van 'alles betaald'-melding is mislukt.", pand.slug)
         return
     state.markeer_email_verzonden(pand.slug, _ALLES_BETAALD_KAMER_SLEUTEL, _ALLES_BETAALD_SOORT, maand, config.state_dir)
+    push.meld(config, "betalingen", f"Alle huur binnen · {pand.naam}",
+              f"De huur van alle kamers is voor {maandtekst} binnen.", f"/pand/{pand.slug}/betalingen",
+              pand_slug=pand.slug)
 
 
 def _voorgaande_maanden(vandaag: date, aantal: int) -> list[tuple[int, int]]:

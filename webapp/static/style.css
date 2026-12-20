@@ -1124,3 +1124,23 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 .tegel-sleept { position: fixed !important; z-index: 1000; pointer-events: none; margin: 0 !important;
   box-shadow: 0 10px 28px rgba(0,0,0,.22); transform: scale(1.03); opacity: .95; }
 .tegel-plek { border: 2px dashed var(--border); border-radius: 12px; background: transparent; }
+
+/* App-weergave (Android-app): onderbalk i.p.v. hamburger/todo-knop bovenin. */
+.app-balk { display: none; }
+body.in-app { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+body.in-app .navbar .nav-toggle-btn, body.in-app .navbar .nav-todo { display: none; }
+body.in-app .app-balk {
+  display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border);
+}
+.app-balk a, .app-balk label {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 0 4px; border-radius: 12px; color: var(--muted); text-decoration: none;
+  font-size: .72rem; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.app-balk svg { width: 24px; height: 24px; }
+.app-balk .actief { color: var(--primary); background: var(--primary-soft); }
+
+.btn[hidden] { display: none; }

@@ -12,3 +12,4 @@ anthropic>=0.117.0
 evohome-async==1.0.6
 Pillow>=10.4.0
 cryptography>=42.0
+pywebpush>=2.0.0

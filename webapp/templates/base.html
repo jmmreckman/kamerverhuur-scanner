@@ -10,6 +10,9 @@
   <title>{% block title %}Steenhub{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="manifest" href="{{ url_for('app_manifest') }}">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='app/icon-maskable-512.png') }}">
   {% if pandkleur %}
   <style>
     :root {
@@ -20,7 +23,7 @@
   </style>
   {% endif %}
 </head>
-<body class="{{ 'pand-thema' if pandkleur }}">
+<body class="{{ 'pand-thema' if pandkleur }} {{ 'in-app' if in_app and current_user.is_authenticated }}">
   {% from "_icons.html" import icon_dashboard, icon_kamers, icon_huurders, icon_betalingen, icon_contracten, icon_documenten, icon_logout, icon_instellingen, icon_inbox, icon_megafoon, icon_panden, icon_baksteen %}
   {# Publieke bezoeker op een aanbodpagina (niet ingelogd): een eigen Steenhub-balk +
      footer, zodat de pagina als die van een echte verhuurder/makelaar oogt. #}
@@ -78,6 +81,12 @@
           <div class="nav-user-menu">
             <span class="nav-user-kop">{{ current_user.id }}</span>
             <a class="nav-link {{ 'actief' if ep == 'mail_voorkeuren_overzicht' }}" href="{{ url_for('mail_voorkeuren_overzicht') }}">{{ icon_instellingen() }} Mailvoorkeuren</a>
+            {% if not current_user.beperkt %}
+            <a class="nav-link {{ 'actief' if ep == 'telefoon_meldingen' }}" href="{{ url_for('telefoon_meldingen') }}">{{ icon_instellingen() }} Telefoonmeldingen</a>
+            {% endif %}
+            {% if not in_app %}
+            <a class="nav-link {{ 'actief' if ep == 'app_download' }}" href="{{ url_for('app_download') }}">{{ icon_instellingen() }} Android-app</a>
+            {% endif %}
             {% if current_user.mag_gebruikers_beheren() %}
             <a class="nav-link {{ 'actief' if ep.startswith('gebruiker') }}" href="{{ url_for('gebruikers_overzicht') }}">{{ icon_instellingen() }} Gebruikers</a>
             {% endif %}
@@ -106,6 +115,34 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% if in_app and current_user.is_authenticated %}
+  {# App-weergave (Android-app): vaste onderbalk met de belangrijkste plekken. #}
+  <nav class="app-balk" aria-label="Hoofdmenu">
+    <a class="{{ 'actief' if ep in ('start', 'dashboard') }}" href="{{ url_for('start') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+      <span>Panden</span>
+    </a>
+    {% if not current_user.beperkt %}
+    <a class="{{ 'actief' if ep.startswith('todo') }}" href="{{ url_for('todo') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+      <span>Todo</span>
+    </a>
+    <a class="{{ 'actief' if ep == 'winst_overzicht' or ep.startswith('huur_overzicht') }}" href="{{ url_for('winst_overzicht') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+      <span>Huur</span>
+    </a>
+    {% else %}
+    <a href="https://kansen.steenhub.nl">
+      {{ icon_baksteen() }}
+      <span>Kansen</span>
+    </a>
+    {% endif %}
+    <label for="nav-toggle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      <span>Menu</span>
+    </label>
+  </nav>
+  {% endif %}
   {% if publiek %}
   <footer class="publiek-footer">
     <div class="publiek-footer-binnen">
@@ -155,6 +192,10 @@
     }
     setTimeout(function () { knop.disabled = true; }, 0);
   }, true);
+  {% if current_user.is_authenticated %}
+  // Service worker: pushmeldingen + een nette offline-pagina (app en browser).
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", {scope: "/"}).catch(function () {});
+  {% endif %}
   </script>
 </body>
 </html>

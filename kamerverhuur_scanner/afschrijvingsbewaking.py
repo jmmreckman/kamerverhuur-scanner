@@ -336,5 +336,9 @@ def controleer_en_meld(config, panden, vandaag: date | None = None, verstuur: bo
             logger.exception("[%s] Afschrijvingsbewaking: mail versturen mislukt.", slug)
             continue
         _markeer_gemeld(config.state_dir, items)
+        from . import push
+        push.meld(config, "afschrijvingen", f"Afschrijving ontbreekt · {op_slug[slug].naam}",
+                  ", ".join(o.omschrijving for o in items), f"/pand/{slug}/winst", pand_slug=slug,
+                  alleen_alle_panden=True)
         logger.info("[%s] Afschrijvingsbewaking: melding gemaild (%s).", slug, ", ".join(o.omschrijving for o in items))
     return nieuw

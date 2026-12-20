@@ -254,6 +254,15 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
 - **Tegels herschikken** (dec 2026): `webapp/static/tegel-slepen.js` = ingedrukt houden + slepen (touch en muis) voor
   een container met `data-volgorde-url` en tegels met `data-sleutel`. Pandkiezer -> `pand_volgorde_opslaan`; grote tegels
   op het pand-dashboard -> `tegel_volgorde_opslaan` (`state.*_tegel_volgorde`, per gebruiker, voor alle panden gelijk).
+- **Android-app + telefoonmeldingen** (dec 2026): `android/` = Trusted Web Activity (androidbrowserhelper, geen eigen
+  Java-code) die steenhub.nl schermvullend in Chrome opent (`?bron=app` -> cookie `steenhub_app` -> body `in-app` + onderbalk
+  in base.html). Gebouwd door `.github/workflows/android.yml` op GitHub (niet op de VPS); de ongetekende APK gaat per scp naar de
+  VPS en wordt daar ondertekend (`android/teken-op-vps.sh`, sleutel ALLEEN in `deploy/data/app/steenhub.keystore` - niet
+  weggooien, anders kan een update niet over de oude heen). Download: `/app`. `/.well-known/assetlinks.json` leest de
+  vingerafdruk uit `<state_dir>/app/fingerprint.txt`. Web Push: `kamerverhuur_scanner/push.py` (pywebpush, VAPID-sleutel in
+  `<state_dir>/push_vapid.pem`, abonnementen per gebruiker in `push_abonnementen.json`, voorkeuren `users.json` ->
+  `push_voorkeuren`), pagina `/meldingen`, service worker `/sw.js` (`webapp/static/app/sw.js`, ook offline-pagina).
+  `push.meld(config, soort, titel, tekst, url, pand_slug=...)` naast de bestaande beheerder-mails; alleen volledige toegang.
 - **Signalen op tegels** (dec 2026; vervangt de vroegere pagina "Wat vraagt aandacht"): `_pand_signalen()` in
   app.py verzamelt per pand wat aandacht vraagt (achterstand, bankkoppeling, aanzeggen, lege kamer, contract
   loopt af, verwarming hoog/vochtig) uit lokale data. Pand-dashboard: oranje stip + korte tekst op de passende

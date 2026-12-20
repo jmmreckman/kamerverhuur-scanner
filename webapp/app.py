@@ -29,7 +29,7 @@ from kamerverhuur_scanner import (
     aanwezigheid, document_ai, drive_browse, drive_sync, huuroverzicht, mail_voorkeuren,
     state, verwarming_db, verwarming_regels, winst,
 )
-from kamerverhuur_scanner import aandacht, bankkoppeling, db, enable_banking, kamer_hernoemen, kamernet_db
+from kamerverhuur_scanner import aandacht, bankkoppeling, db, enable_banking, kamer_hernoemen, kamernet_db, push
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.lokale_media import LokaleMediaClient
 from kamerverhuur_scanner.mailer import MailError, verstuur_email
@@ -78,6 +78,11 @@ HOOFDGEBRUIKER = "jmmreckman"
 # Inlog-throttling (brute-force-rem): de pure teller-logica staat los-testbaar
 # in webapp/throttle.py. Hier één gedeelde instantie voor de login-route.
 _login_throttle = LoginThrottle()
+
+# Cookie die onthoudt dat de site in de Android-app draait (zie _onthoud_app_modus).
+APP_COOKIE = "steenhub_app"
+# Pakketnaam van de Android-app (android/app/build.gradle) - nodig voor assetlinks.json.
+APP_PAKKET = "nl.steenhub.app"
 
 
 def _client_ip() -> str:
@@ -141,6 +146,11 @@ def create_app(config: Config | None = None) -> Flask:
     app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        # Ingelogd blijven (ook in de Android-app, die geen "sessie" kent zoals
+        # een browsertab): de remember-cookie houdt je 90 dagen ingelogd.
+        REMEMBER_COOKIE_DURATION=timedelta(days=90),
+        REMEMBER_COOKIE_HTTPONLY=True,
+        REMEMBER_COOKIE_SAMESITE="Lax",
     )
 
     @app.before_request
@@ -151,6 +161,20 @@ def create_app(config: Config | None = None) -> Flask:
         # krijgt de sessiecookie de Secure-vlag. Onder tests/lokaal (http) blijft
         # 'ie uit, zodat de werkzeug-testclient de cookie niet wegfiltert.
         app.config["SESSION_COOKIE_SECURE"] = request.is_secure
+        app.config["REMEMBER_COOKIE_SECURE"] = request.is_secure
+
+    @app.after_request
+    def _onthoud_app_modus(response: Response) -> Response:
+        """De Android-app opent de site met ?bron=app; dat onthouden we in een
+        cookie, zodat elke pagina daarna in app-weergave komt (onderbalk)."""
+        if request.args.get("bron") == "app" and request.cookies.get(APP_COOKIE) != "1":
+            response.set_cookie(APP_COOKIE, "1", max_age=5 * 365 * 24 * 3600, samesite="Lax",
+                                secure=request.is_secure, httponly=True)
+        return response
+
+    @app.context_processor
+    def _app_modus():
+        return {"in_app": request.cookies.get(APP_COOKIE) == "1" or request.args.get("bron") == "app"}
 
     @app.after_request
     def _beveiligingsheaders(response: Response) -> Response:
@@ -291,7 +315,7 @@ def create_app(config: Config | None = None) -> Flask:
     _BEPERKT_TOEGESTAAN = {
         "start", "dashboard", "kamers_overzicht", "huurders", "winstberekening",
         "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan", "tegel_volgorde_opslaan",
-        "huishouden_mailen", "sleuteloverzicht",
+        "huishouden_mailen", "sleuteloverzicht", "app_download", "app_apk",
     }
 
     @app.before_request
@@ -431,7 +455,7 @@ def create_app(config: Config | None = None) -> Flask:
             users = load_users(config.users_file)
             if verify_login(users, username, password):
                 _login_throttle.wis(ip)
-                login_user(user_uit_gegevens(username, users[username]))
+                login_user(user_uit_gegevens(username, users[username]), remember=True)
                 return redirect(url_for("start"))
             _login_throttle.registreer_mislukt(ip)
             flash("Onjuiste gebruikersnaam of wachtwoord.")
@@ -467,6 +491,120 @@ def create_app(config: Config | None = None) -> Flask:
             "mail_voorkeuren.html", types=mail_voorkeuren.NOTIFICATIE_TYPES, email=gebruiker.get("email") or "",
             voorkeuren={k: mail_voorkeuren.wil_ontvangen(gebruiker, k) for k in mail_voorkeuren.NOTIFICATIE_TYPES},
         )
+
+    # --- Android-app + telefoonmeldingen (Web Push) ---
+
+    def _app_map() -> Path:
+        return Path(config.state_dir) / "app"
+
+    @app.route("/manifest.webmanifest")
+    def app_manifest():
+        icoon = lambda naam: url_for("static", filename=f"app/{naam}")  # noqa: E731
+        manifest = {
+            "name": "Steenhub", "short_name": "Steenhub", "id": "/", "lang": "nl",
+            "start_url": "/?bron=app", "scope": "/", "display": "standalone",
+            "background_color": "#f2f3f7", "theme_color": "#4f46e5",
+            "icons": [
+                {"src": icoon("icon-192.png"), "sizes": "192x192", "type": "image/png"},
+                {"src": icoon("icon-512.png"), "sizes": "512x512", "type": "image/png"},
+                {"src": icoon("icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            ],
+            "shortcuts": [
+                {"name": "Todo", "url": "/todo"},
+                {"name": "Huuroverzicht", "url": "/winst-overzicht"},
+                {"name": "Documenten tekenen", "url": "/documenten-tekenen"},
+            ],
+        }
+        resp = jsonify(manifest)
+        resp.mimetype = "application/manifest+json"
+        return resp
+
+    @app.route("/sw.js")
+    def service_worker():
+        resp = app.send_static_file("app/sw.js")
+        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["Service-Worker-Allowed"] = "/"
+        resp.mimetype = "text/javascript"
+        return resp
+
+    @app.route("/offline")
+    def offline():
+        return render_template("offline.html")
+
+    @app.route("/.well-known/assetlinks.json")
+    def assetlinks():
+        """Bewijst Android dat de app bij steenhub.nl hoort, zodat hij de site
+        schermvullend (zonder adresbalk) mag tonen. De vingerafdruk van de
+        ondertekensleutel staat op de VPS (`<state_dir>/app/fingerprint.txt`)."""
+        pad = _app_map() / "fingerprint.txt"
+        vingerafdrukken = [r.strip() for r in pad.read_text().splitlines() if r.strip()] if pad.exists() else []
+        return jsonify([{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {"namespace": "android_app", "package_name": APP_PAKKET,
+                       "sha256_cert_fingerprints": vingerafdrukken},
+        }] if vingerafdrukken else [])
+
+    @app.route("/app")
+    @login_required
+    def app_download():
+        apk = _app_map() / "steenhub.apk"
+        gebouwd = datetime.fromtimestamp(apk.stat().st_mtime) if apk.exists() else None
+        return render_template("app_download.html", gebouwd=gebouwd,
+                               grootte_mb=round(apk.stat().st_size / 1e6, 1) if apk.exists() else None)
+
+    @app.route("/app/steenhub.apk")
+    @login_required
+    def app_apk():
+        apk = _app_map() / "steenhub.apk"
+        if not apk.exists():
+            abort(404)
+        return Response(apk.read_bytes(), mimetype="application/vnd.android.package-archive",
+                        headers={"Content-Disposition": 'attachment; filename="Steenhub.apk"'})
+
+    @app.route("/meldingen", methods=["GET", "POST"])
+    @login_required
+    def telefoon_meldingen():
+        if current_user.beperkt:
+            return redirect(url_for("start"))
+        users = load_users(config.users_file)
+        if request.method == "POST":
+            users[current_user.id]["push_voorkeuren"] = {
+                k: request.form.get(f"push_{k}") == "on" for k in push.PUSH_TYPES
+            }
+            save_users(config.users_file, users)
+            flash("Meldingen opgeslagen.")
+            return redirect(url_for("telefoon_meldingen"))
+        gebruiker = users.get(current_user.id, {})
+        return render_template(
+            "meldingen.html", types=push.PUSH_TYPES,
+            voorkeuren={k: push.wil_ontvangen(gebruiker, k) for k in push.PUSH_TYPES},
+            toestellen=push.abonnementen_van(config.state_dir, current_user.id),
+            sleutel=push.publieke_sleutel(config.state_dir),
+        )
+
+    @app.route("/push/abonneer", methods=["POST"])
+    @login_required
+    def push_abonneer():
+        data = request.get_json(silent=True) or {}
+        if not push.abonneer(config.state_dir, current_user.id, data.get("abonnement") or {},
+                             str(data.get("toestel") or "")):
+            return jsonify({"ok": False}), 400
+        return jsonify({"ok": True})
+
+    @app.route("/push/opzeggen", methods=["POST"])
+    @login_required
+    def push_opzeggen():
+        endpoint = (request.get_json(silent=True) or {}).get("endpoint", "")
+        if any(a["endpoint"] == endpoint for a in push.abonnementen_van(config.state_dir, current_user.id)):
+            push.zeg_op(config.state_dir, endpoint)
+        return jsonify({"ok": True})
+
+    @app.route("/push/test", methods=["POST"])
+    @login_required
+    def push_test():
+        n = push.stuur_naar(config.state_dir, [current_user.id], "Steenhub",
+                            "Testmelding: meldingen werken op dit toestel.", url_for("telefoon_meldingen"))
+        return jsonify({"ok": n > 0, "afgeleverd": n})
 
     def _ontvangers(pand_slug: str, type_key: str, basis: list[str]) -> list[str]:
         """Past de mailvoorkeuren van gebruikers met een account toe op
@@ -2405,10 +2543,19 @@ def create_app(config: Config | None = None) -> Flask:
         reactie = bezichtiging.REACTIE_BEVESTIGD if actie == "bevestigen" else bezichtiging.REACTIE_AFGEZEGD
         sheet = SheetClient(config, g.pand)
         try:
+            vorige = sheet.get_bezichtiging_via_token(token)
             bez = sheet.zet_reactie_via_token(token, reactie)
         except Exception:
             app.logger.exception("Reactie op bezichtiging verwerken mislukt (pand %s).", pand_slug)
-            bez = None
+            vorige = bez = None
+        if bez is not None and not bez.get("afgewezen_op") and (vorige or {}).get("reactie") != reactie:
+            push.meld_op_achtergrond(
+                config, "bezichtigingen",
+                f"Bezichtiging {'bevestigd' if reactie == bezichtiging.REACTIE_BEVESTIGD else 'afgezegd'}"
+                f" · {korte_pandnaam(g.pand.naam)}",
+                f"{bez.get('naam', '')}, {bez.get('datum', '')} {bez.get('tijd_start', '')}".strip(", "),
+                url_for("bezichtigingen_overzicht", pand_slug=pand_slug), pand_slug=pand_slug,
+            )
         if bez is None:
             return render_template("bezichtiging_reactie.html", pand=g.pand, onbekend=True), 404
         if bez.get("afgewezen_op"):
@@ -2629,7 +2776,14 @@ def create_app(config: Config | None = None) -> Flask:
         if bez is None:
             return render_template("interesse_reactie.html", pand=g.pand, onbekend=True), 404
         if keuze == bezichtiging.INTERESSE_NEE:
+            al_nee = bez["interesse"] == bezichtiging.INTERESSE_NEE
             bez = sheet.zet_interesse_via_token(token, bezichtiging.INTERESSE_NEE)
+            if not al_nee:
+                push.meld_op_achtergrond(
+                    config, "bezichtigingen", f"Wil niet huren · {korte_pandnaam(g.pand.naam)}",
+                    f"{bez.get('naam', '')} heeft geen interesse meer.",
+                    url_for("bezichtigingen_overzicht", pand_slug=pand_slug), pand_slug=pand_slug,
+                )
             return render_template("interesse_reactie.html", pand=g.pand, bez=bez, token=token, nee=True)
         if request.method == "GET":
             return render_template("interesse_reactie.html", pand=g.pand, bez=bez, token=token, formulier=True)
@@ -2638,6 +2792,11 @@ def create_app(config: Config | None = None) -> Flask:
         bez = sheet.zet_interesse_via_token(token, bezichtiging.INTERESSE_JA, request.form.get("opmerking", ""))
         if not al_ja:
             _stuur_documentverzoek_na_interesse(g.pand, bez)
+            push.meld_op_achtergrond(
+                config, "bezichtigingen", f"Wil huren! · {korte_pandnaam(g.pand.naam)}",
+                f"{bez.get('naam', '')}" + (f": {bez.get('interesse_opmerking')}" if bez.get("interesse_opmerking") else ""),
+                url_for("bezichtigingen_overzicht", pand_slug=pand_slug), pand_slug=pand_slug,
+            )
         return render_template("interesse_reactie.html", pand=g.pand, bez=bez, token=token, ja=True)
 
     def _stuur_documentverzoek_na_interesse(pand, bez: dict) -> None:
@@ -3030,6 +3189,12 @@ def create_app(config: Config | None = None) -> Flask:
                     # geslaagde upload nooit laten mislukken): deze thread stopt bij
                     # een herstart van de app, en Drive + AI duren samen een halve
                     # minuut - zo ging er bij een uitrol eens een melding verloren.
+                    push.meld(
+                        config, "documenten", f"Documenten ontvangen · {korte_pandnaam(pand.naam)}",
+                        f"{verzoek['naam']} ({verzoek['kamer']})",
+                        url_for("documentverzoek_status", pand_slug=pand_slug, sleutel=verzoek["sleutel"]),
+                        pand_slug=pand_slug,
+                    )
                     ontvangers = _ontvangers(pand_slug, "contracten", config.email_bcc)
                     if ontvangers:
                         status_url = url_for(
@@ -4065,6 +4230,10 @@ def create_app(config: Config | None = None) -> Flask:
         """Seintje aan de beheerder(s) als een getekend contract niet in Drive is
         gekomen, met de link naar het contractenoverzicht (knop "Naar Drive zetten").
         Best-effort: mag het afronden van de ondertekening nooit laten mislukken."""
+        push.meld_op_achtergrond(
+            config, "storingen", "Let op: contract niet in Drive", f"{huurder_naam} ({pand.naam}): {wat}.",
+            url_for("contracten_overzicht", pand_slug=pand_slug), pand_slug=pand_slug,
+        )
         ontvangers = _ontvangers(pand_slug, "contracten", config.email_bcc)
         if not ontvangers:
             return
@@ -4093,6 +4262,11 @@ def create_app(config: Config | None = None) -> Flask:
         ondertekenen.markeer_afgerond(pand_slug, bestandsnaam, config.state_dir, getekend_bestandsnaam)
         metadata = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir)
         huurder_naam = metadata.get("huurder_naam") or "Onbekend"
+        push.meld_op_achtergrond(
+            config, "contracten", f"Contract getekend · {korte_pandnaam(pand.naam)}",
+            f"{huurder_naam} - door iedereen ondertekend.",
+            url_for("contracten_overzicht", pand_slug=pand_slug), pand_slug=pand_slug,
+        )
         try:
             pdf = contracts.genereer_pdf(pand_slug, getekend_bestandsnaam, config.state_dir)
         except contracts.PdfGenerationError:
@@ -4413,6 +4587,10 @@ def create_app(config: Config | None = None) -> Flask:
             return
         drive_sync.upload_getekend_document(config, bestandsnaam, pdf)
         meta = tekenportaal.lees_meta(config.state_dir, doc_id)
+        push.meld_op_achtergrond(
+            config, "contracten", "Document getekend", f"{meta['titel']} - door iedereen ondertekend.",
+            url_for("tekenportaal_overzicht"), alleen_alle_panden=True,
+        )
         for o in meta["ondertekenaars"]:
             if not o["email"]:
                 continue
@@ -4763,6 +4941,11 @@ def create_app(config: Config | None = None) -> Flask:
                     ),
                 )
             sheet.add_aanmelding(kamer_naam, aanmelding)
+            push.meld_op_achtergrond(
+                config, "aanmeldingen", f"Nieuwe aanmelding · {korte_pandnaam(g.pand.naam)}",
+                f"{aanmelding.naam} voor {kamer_naam}",
+                url_for("aanmeldingen_overzicht", pand_slug=pand_slug), pand_slug=pand_slug,
+            )
             # Meldingsmail (best-effort, mag een geslaagde aanmelding nooit
             # laten mislukken) - bewust alleen naar de beheerder(s) uit
             # EMAIL_BCC_BEHEERDER (standaard alleen het eigen adres van de beheerder),

@@ -136,6 +136,12 @@ class FakeSheetClient:
         a = self.bezichtigingen[rijnummer - 2][1]
         a.update(reactie="afgezegd", reactie_op="12-07-2026 09:00", afgewezen_op="12-07-2026 09:00")
 
+    def get_bezichtiging_via_token(self, token):
+        for idx, (_datum_iso, a) in enumerate(self.bezichtigingen, start=2):
+            if token and a.get("token") == token:
+                return next(r for r in self.get_bezichtigingen_rijk() if r["id"] == idx)
+        return None
+
     def zet_reactie_via_token(self, token, reactie):
         if not token:
             return None
