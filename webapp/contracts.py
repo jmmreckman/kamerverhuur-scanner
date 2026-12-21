@@ -271,19 +271,33 @@ def genereer_contract(pand_slug: str, pand: Pand, form: ImmutableMultiDict, stat
     return bestandsnaam
 
 
-def bewerk_contract(pand_slug: str, pand: Pand, bestandsnaam: str, form: ImmutableMultiDict, state_dir: str = ".") -> None:
-    """Herschrijft een al bestaand concept-contract (zelfde bestandsnaam) met
-    aangepaste gegevens - voor als er iets moet worden gecorrigeerd na het
-    genereren (bv. een fout uitgelezen naam, een andere ingangsdatum). Alleen
-    voor nog niet ondertekende concepten; is_getekend_contract() moet vooraf
-    gecontroleerd zijn door de aanroeper."""
+def bewerk_contract(pand_slug: str, pand: Pand, bestandsnaam: str, form: ImmutableMultiDict, state_dir: str = ".") -> str:
+    """Herschrijft een al bestaand concept-contract met aangepaste gegevens -
+    voor als er iets moet worden gecorrigeerd na het genereren (bv. een fout
+    uitgelezen naam, een andere kamer of ingangsdatum). Alleen voor nog niet
+    ondertekende concepten; is_getekend_contract() moet vooraf gecontroleerd
+    zijn door de aanroeper. Wijzigt kamer of naam, dan krijgt het bestand een
+    passende nieuwe naam (zelfde datum), tenzij er al een ondertekenronde voor
+    loopt. Geeft de (eventueel nieuwe) bestandsnaam terug."""
     output_dir = _output_dir(pand_slug, state_dir)
     context = _bouw_context(pand, form)
-    context["pdf_url"] = f"/pand/{pand_slug}/contracten/{bestandsnaam}/pdf"
 
+    nieuwe_naam = bestandsnaam
+    datum = bestandsnaam.split("_", 1)[0]
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", datum):
+        kandidaat = f"{datum}_{_slugify(context['kamer'])}-{_slugify(context['huurder_naam'])}.html"
+        loopt_ronde = (output_dir / f"{bestandsnaam}.ondertekening.json").exists()
+        if kandidaat != bestandsnaam and not loopt_ronde and not (output_dir / kandidaat).exists():
+            nieuwe_naam = kandidaat
+
+    context["pdf_url"] = f"/pand/{pand_slug}/contracten/{nieuwe_naam}/pdf"
     html = _env.from_string(lees_sjabloon(state_dir)).render(**context)
-    (output_dir / bestandsnaam).write_text(html)
-    _schrijf_metadata(output_dir, bestandsnaam, _metadata_uit_form(form, context))
+    (output_dir / nieuwe_naam).write_text(html)
+    _schrijf_metadata(output_dir, nieuwe_naam, _metadata_uit_form(form, context))
+    if nieuwe_naam != bestandsnaam:
+        (output_dir / bestandsnaam).unlink(missing_ok=True)
+        _metadata_pad(output_dir, bestandsnaam).unlink(missing_ok=True)
+    return nieuwe_naam
 
 
 def _metadata_pad(output_dir: Path, bestandsnaam: str) -> Path:

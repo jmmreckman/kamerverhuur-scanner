@@ -466,7 +466,11 @@ def test_contract_bewerken_kamer_kiezen_uit_kamers_van_het_huis(app_client, monk
               "ingangsdatum": "2026-07-10", "borg": "1000,00", "email": "pieter@example.com"},
     )
     from webapp import contracts
-    assert contracts.lees_metadata("mahoniestraat", bestandsnaam, ".")["kamer"] == "Attic"
+    nieuw = bestandsnaam.split("_", 1)[0] + "_attic-pieter-brouwer.html"
+    assert contracts.lees_metadata("mahoniestraat", nieuw, ".")["kamer"] == "Attic"
+    overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
+    assert f"contracten/{nieuw}/pdf" in overzicht
+    assert f"contracten/{bestandsnaam}/pdf" not in overzicht
 
 
 def test_contract_bewerken_post_werkt_gegevens_bij_zonder_sheet_te_raken(app_client):
@@ -483,6 +487,7 @@ def test_contract_bewerken_post_werkt_gegevens_bij_zonder_sheet_te_raken(app_cli
     assert resp.status_code == 200
     assert "bijgewerkt" in resp.get_data(as_text=True).lower()
 
+    bestandsnaam = bestandsnaam.replace("pieter-brouwer", "pieter-brouwer-gecorrigeerd")
     contract_resp = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}")
     body = contract_resp.get_data(as_text=True)
     assert "Pieter Brouwer - gecorrigeerd" in body

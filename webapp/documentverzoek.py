@@ -105,6 +105,22 @@ def list_verzoeken(pand_slug: str, state_dir: str = ".") -> list[dict]:
     return verzoeken
 
 
+def hernoem_concept_verwijzing(pand_slug: str, oud: str, nieuw: str, state_dir: str = ".") -> None:
+    """Een concept-contract kreeg een nieuwe bestandsnaam (andere kamer/naam):
+    verwijzingen vanuit documentverzoeken meenemen."""
+    map_pad = Path(state_dir) / "documentverzoeken" / _slugify(pand_slug)
+    if not map_pad.is_dir():
+        return
+    for bestand in map_pad.glob("*.json"):
+        try:
+            verzoek = json.loads(bestand.read_text())
+        except json.JSONDecodeError:
+            continue
+        if verzoek.get("concept_contract_bestandsnaam") == oud:
+            verzoek["concept_contract_bestandsnaam"] = nieuw
+            bestand.write_text(json.dumps(verzoek))
+
+
 def _schrijf_verzoek(pand_slug: str, sleutel: str, state_dir: str, verzoek: dict) -> None:
     pad = _verzoek_pad(pand_slug, sleutel, state_dir)
     pad.parent.mkdir(parents=True, exist_ok=True)

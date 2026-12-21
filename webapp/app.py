@@ -4043,7 +4043,10 @@ def create_app(config: Config | None = None) -> Flask:
             abort(404)
         if request.method == "POST":
             oude_naam = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir).get("huurder_naam", "")
-            contracts.bewerk_contract(pand_slug, g.pand, bestandsnaam, request.form, config.state_dir)
+            nieuw = contracts.bewerk_contract(pand_slug, g.pand, bestandsnaam, request.form, config.state_dir)
+            if nieuw != bestandsnaam:
+                documentverzoek.hernoem_concept_verwijzing(pand_slug, bestandsnaam, nieuw, config.state_dir)
+                bestandsnaam = nieuw
             # Corrigeert de beheerder hier de naam (bv. een fout uitgelezen
             # ID-naam), dan de al aangemaakte Drive-map meeverhuizen zodat
             # documenten en contract in dezelfde, juist benoemde map blijven.
