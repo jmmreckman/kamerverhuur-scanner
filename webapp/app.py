@@ -50,7 +50,7 @@ from kamerverhuur_scanner.runner import (
 # nog relevant voor het legacy-veld in het pand-formulier/de back-up).
 from kamerverhuur_scanner.db_client import DbClient as SheetClient
 from kamerverhuur_scanner.sheet_client import sheet_id_uit_invoer
-from kamerverhuur_scanner.utils import format_bedrag_nl, parse_bedrag, straatnaam
+from kamerverhuur_scanner.utils import format_bedrag_nl, parse_bedrag, straatnaam, whatsapp_nummer
 
 from . import (
     ads, afwijzing, bezichtiging, contracts,
@@ -213,6 +213,7 @@ def create_app(config: Config | None = None) -> Flask:
         return woorden[-1] if woorden else (naam or "")
 
     app.add_template_filter(straatnaam, "straatnaam")
+    app.add_template_filter(whatsapp_nummer, "whatsapp_nummer")
 
     @app.template_filter("pand_afkorting")
     def pand_afkorting(pand) -> str:

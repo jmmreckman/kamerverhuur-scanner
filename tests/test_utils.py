@@ -33,3 +33,17 @@ def test_parse_bedrag_onherkenbare_tekst_geeft_duidelijke_fout():
 def test_format_bedrag_nl_omgekeerde_van_parse_bedrag():
     assert format_bedrag_nl(Decimal("1234.56")) == "1.234,56"
     assert format_bedrag_nl(Decimal("725.00")) == "725,00"
+
+
+def test_whatsapp_nummer():
+    from kamerverhuur_scanner.utils import whatsapp_nummer
+
+    assert whatsapp_nummer("06 12345678") == "31612345678"
+    assert whatsapp_nummer("612345678") == "31612345678"
+    assert whatsapp_nummer("+44 7700 900123") == "447700900123"
+    assert whatsapp_nummer("0044 7700 900123") == "447700900123"
+    assert whatsapp_nummer("+31612345678 / +44 7700 900123") == "31612345678"
+    assert whatsapp_nummer("+36301234567(whatsapp)") == "36301234567"
+    assert whatsapp_nummer("") == ""
+    assert whatsapp_nummer(None) == ""
+    assert whatsapp_nummer("123") == ""

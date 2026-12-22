@@ -76,3 +76,23 @@ def volledig_adres(pand) -> str:
     """'Straat 12, 3011 AB Rotterdam' (postcode/plaats alleen als ingevuld)."""
     rest = " ".join(x for x in (getattr(pand, "postcode", ""), getattr(pand, "plaats", "")) if x)
     return f"{pand.naam}, {rest}" if rest else pand.naam
+
+
+def whatsapp_nummer(telefoon: str | None) -> str:
+    """Telefoonnummer als internationaal nummer zonder + voor een wa.me-link
+    ('06 12345678' -> '31612345678', '+44 7700 900123' -> '447700900123').
+    Bij meerdere nummers telt het eerste; leeg als het geen bruikbaar nummer is."""
+    import re
+
+    eerste = re.split(r"[/(,;]| of ", telefoon or "")[0].strip()
+    cijfers = re.sub(r"\D", "", eerste)
+    if not cijfers:
+        return ""
+    if not eerste.startswith("+"):
+        if cijfers.startswith("00"):
+            cijfers = cijfers[2:]
+        elif cijfers.startswith("0") and len(cijfers) == 10:
+            cijfers = "31" + cijfers[1:]
+        elif cijfers.startswith("6") and len(cijfers) == 9:
+            cijfers = "31" + cijfers
+    return cijfers if 10 <= len(cijfers) <= 15 else ""
