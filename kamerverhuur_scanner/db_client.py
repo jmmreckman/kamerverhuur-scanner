@@ -602,6 +602,18 @@ class DbClient:
             conn.close()
         return self._bezichtiging_dict(row) if row else None
 
+    def zet_bezichtiging_manier(self, rijnummer: int, manier: str) -> None:
+        """Wisselt een ingeplande bezichtiging tussen 'In person' en 'Video call'."""
+        conn = self._verbind()
+        try:
+            conn.execute(
+                "UPDATE bezichtigingen SET manier = ? WHERE id = ? AND pand_slug = ?",
+                (manier, rijnummer, self._slug),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
     def verwijder_bezichtiging(self, rijnummer: int) -> None:
         conn = self._verbind()
         try:

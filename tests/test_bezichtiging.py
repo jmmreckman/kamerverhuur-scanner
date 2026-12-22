@@ -560,6 +560,27 @@ def test_bezichtigingen_overzicht_toont_ingeplande_afspraken(app_client):
     assert "14:00" in body and "14:15" in body
 
 
+def test_bezichtiging_manier_wisselen_werkt_door_in_herinnering(app_client, verstuurde_mails):
+    import re
+    _login(app_client)
+    _dien_aanmelding_in(app_client, naam="Jane Doe", email="jane@example.com")
+    _bevestig(app_client, "2026-08-01", ["1|Jane Doe|jane@example.com|+31612345678|In person||14:00|14:15"])
+    body = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen").get_data(as_text=True)
+    bez_id = re.search(r'id="manier-(\d+)"', body).group(1)
+
+    resp = app_client.post(f"/pand/mahoniestraat/aanmeldingen/bezichtigingen/{bez_id}/manier",
+                           data={"manier": "Video call"})
+    assert resp.status_code == 302
+    body = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen").get_data(as_text=True)
+    assert '<option value="Video call" selected>' in body
+    assert app_client.post(f"/pand/mahoniestraat/aanmeldingen/bezichtigingen/{bez_id}/manier",
+                           data={"manier": "Iets"}).status_code == 400
+
+    verstuurde_mails.clear()
+    app_client.post("/pand/mahoniestraat/aanmeldingen/bezichtigingen/herinnering", data={"datum": "2026-08-01"})
+    assert "video call" in verstuurde_mails[0]["tekst"].lower()
+
+
 def test_bezichtigingen_overzicht_leeg(app_client):
     _login(app_client)
     resp = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")

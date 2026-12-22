@@ -2667,6 +2667,18 @@ def create_app(config: Config | None = None) -> Flask:
             flash("Bezichtiging niet gevonden - ververs de pagina en probeer opnieuw.")
         return bez
 
+    @app.route("/pand/<pand_slug>/aanmeldingen/bezichtigingen/<int:bezichtiging_id>/manier", methods=["POST"])
+    @login_required
+    def bezichtiging_manier(pand_slug: str, bezichtiging_id: int):
+        manier = request.form.get("manier", "")
+        if manier not in ("In person", "Video call"):
+            abort(400)
+        sheet = SheetClient(config, g.pand)
+        if sheet.get_bezichtiging(bezichtiging_id) is None:
+            abort(404)
+        sheet.zet_bezichtiging_manier(bezichtiging_id, manier)
+        return redirect(url_for("bezichtigingen_overzicht", pand_slug=pand_slug))
+
     @app.route("/pand/<pand_slug>/aanmeldingen/bezichtigingen/bevestig-reminder", methods=["POST"])
     @login_required
     def bezichtiging_bevestig_reminder(pand_slug: str):

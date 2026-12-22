@@ -335,6 +335,14 @@ def test_bezichtigingen_toevoegen_lezen_verwijderen(client):
     assert [rij[4] for _id, rij in resterend] == ["Lisa"]
 
 
+def test_bezichtiging_manier_wisselen(client):
+    c, _ = client
+    c.add_bezichtiging("2026-08-10", _afspraak("Kees"))
+    bez_id = c.get_bezichtigingen_met_rijnummer()[0][0]
+    c.zet_bezichtiging_manier(bez_id, "Video call")
+    assert c.get_bezichtiging(bez_id)["manier"] == "Video call"
+
+
 def test_bezichtiging_reactie_via_token(client):
     c, _ = client
     c.add_bezichtiging("2026-08-10", _afspraak("Kees"), token="kees-token")

@@ -34,7 +34,13 @@
         <td>{{ b.tijd_start }} - {{ b.tijd_eind }}</td>
         <td>{{ b.naam }}{% if b.interesse_opmerking %}<div class="muted" style="font-size:.82rem;max-width:22rem;white-space:pre-line">&ldquo;{{ b.interesse_opmerking }}&rdquo;</div>{% endif %}</td>
         <td>{{ b.kamer }}</td>
-        <td>{{ b.manier }}</td>
+        <td>
+          <select name="manier" form="manier-{{ b.id }}" onchange="this.form.submit()" style="width:auto">
+            {% for m in ['In person', 'Video call'] %}
+            <option value="{{ m }}" {% if b.manier == m %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+          </select>
+        </td>
         <td>{{ b.bel_nummer }}</td>
         <td>{{ b.email }}</td>
         <td style="white-space:nowrap">
@@ -70,6 +76,9 @@
               onclick="return confirm('Aangevinkte bezichtiging(en) verwijderen? Dat tijdslot komt dan weer vrij.')">Verwijderen</button>
     </div>
   </form>
+  {% for b in actief %}
+  <form id="manier-{{ b.id }}" method="post" action="{{ url_for('bezichtiging_manier', pand_slug=huidig_pand.slug, bezichtiging_id=b.id) }}"></form>
+  {% endfor %}
   {% else %}
   <p class="muted">Nog geen bezichtigingen ingepland.</p>
   {% endif %}

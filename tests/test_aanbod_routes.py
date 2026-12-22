@@ -152,6 +152,9 @@ class FakeSheetClient:
                 return next(r for r in self.get_bezichtigingen_rijk() if r["id"] == idx)
         return None
 
+    def zet_bezichtiging_manier(self, rijnummer, manier):
+        self.bezichtigingen[rijnummer - 2][1]["bezichtiging"] = manier
+
     def verwijder_bezichtiging(self, rijnummer):
         del self.bezichtigingen[rijnummer - 2]
 
