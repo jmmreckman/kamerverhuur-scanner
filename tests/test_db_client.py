@@ -341,6 +341,8 @@ def test_bezichtiging_manier_wisselen(client):
     bez_id = c.get_bezichtigingen_met_rijnummer()[0][0]
     c.zet_bezichtiging_manier(bez_id, "Video call")
     assert c.get_bezichtiging(bez_id)["manier"] == "Video call"
+    c.zet_bezichtiging_notitie(bez_id, "Wil kort huren")
+    assert c.get_bezichtiging(bez_id)["notitie"] == "Wil kort huren"
 
 
 def test_bezichtiging_reactie_via_token(client):

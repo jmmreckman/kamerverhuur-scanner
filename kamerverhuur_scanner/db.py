@@ -238,6 +238,7 @@ _EXTRA_KOLOMMEN = {
         ("interesse", "TEXT NOT NULL DEFAULT ''"),
         ("interesse_op", "TEXT NOT NULL DEFAULT ''"),
         ("interesse_opmerking", "TEXT NOT NULL DEFAULT ''"),
+        ("notitie", "TEXT NOT NULL DEFAULT ''"),  # eigen aantekeningen beheerder
         ("interesse_gevraagd_op", "TEXT NOT NULL DEFAULT ''"),
     ],
     "vertrokken": [("iban", "TEXT"), ("zoekwoord", "TEXT"), ("verwacht_bedrag", "TEXT")],

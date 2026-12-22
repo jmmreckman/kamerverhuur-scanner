@@ -11,7 +11,7 @@
     <table>
       <tr>
         <th>Kies</th><th>Status</th><th>Datum</th><th>Tijdstip</th><th>Naam</th><th>Kamer</th><th>Manier</th>
-        <th>Bel nummer</th><th>Email</th><th>Actie</th>
+        <th>Bel nummer</th><th>Email</th><th>Actie</th><th>Notities</th>
       </tr>
       {% for b in actief %}
       <tr>
@@ -65,6 +65,8 @@
           {% endif %}
           {% endif %}
         </td>
+        <td><textarea name="notitie" form="notitie-{{ b.id }}" rows="1" class="js-notitie"
+                      style="min-width:16rem;width:100%;resize:none;overflow:hidden">{{ b.notitie }}</textarea></td>
       </tr>
       {% endfor %}
     </table>
@@ -77,6 +79,7 @@
     </div>
   </form>
   {% for b in actief %}
+  <form id="notitie-{{ b.id }}" method="post" action="{{ url_for('bezichtiging_notitie', pand_slug=huidig_pand.slug, bezichtiging_id=b.id) }}"></form>
   <form id="manier-{{ b.id }}" method="post" action="{{ url_for('bezichtiging_manier', pand_slug=huidig_pand.slug, bezichtiging_id=b.id) }}"></form>
   {% endfor %}
   {% else %}
@@ -140,6 +143,18 @@
   </form>
 </div>
 {% endif %}
+<script>
+document.querySelectorAll(".js-notitie").forEach(function (veld) {  // groeit mee, slaat op bij verlaten
+  function hoogte() { veld.style.height = "auto"; veld.style.height = veld.scrollHeight + "px"; }
+  hoogte();
+  veld.addEventListener("input", hoogte);
+  veld.addEventListener("change", function () {
+    fetch(veld.form.action, {method: "POST", body: new FormData(veld.form), headers: {"X-Requested-With": "fetch"}})
+      .then(function (r) { veld.style.outline = r.ok ? "" : "2px solid #d73027"; })
+      .catch(function () { veld.style.outline = "2px solid #d73027"; });
+  });
+});
+</script>
 <script>
 if (/Android/i.test(navigator.userAgent)) {  // direct WhatsApp Business openen, niet de gewone WhatsApp
   document.querySelectorAll(".js-wa-business").forEach(function (a) {

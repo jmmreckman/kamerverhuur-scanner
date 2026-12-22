@@ -123,6 +123,7 @@ class FakeSheetClient:
                 "token": a.get("token") or "", "reactie": a.get("reactie") or "",
                 "reactie_op": a.get("reactie_op") or "",
                 "reminder_op": a.get("reminder_op") or "", "afgewezen_op": a.get("afgewezen_op") or "",
+                "notitie": a.get("notitie") or "",
             })
         return rijk
 
@@ -151,6 +152,9 @@ class FakeSheetClient:
                 a["reactie_op"] = "10-07-2026 12:30"
                 return next(r for r in self.get_bezichtigingen_rijk() if r["id"] == idx)
         return None
+
+    def zet_bezichtiging_notitie(self, rijnummer, notitie):
+        self.bezichtigingen[rijnummer - 2][1]["notitie"] = notitie
 
     def zet_bezichtiging_manier(self, rijnummer, manier):
         self.bezichtigingen[rijnummer - 2][1]["bezichtiging"] = manier
@@ -718,3 +722,18 @@ def test_whatsapp_knop_met_tekst_bij_videobezichtiging(app_client):
     body = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen").get_data(as_text=True)
     assert 'href="https://wa.me/31612345678?text=Hi%2C%20I%20will%20give%20you%20a%20video%20call' in body
     assert "for the viewing at " in body
+
+
+def test_notitie_bij_bezichtiger(app_client):
+    app_client.post("/login", data={"username": "beheerder", "password": "geheim123"})
+    app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
+    sheet = _plan_bezichtiging(app_client)
+    resp = app_client.post("/pand/mahoniestraat/aanmeldingen/bezichtigingen/2/notitie",
+                           data={"notitie": "Wil maar drie maanden huren"},
+                           headers={"X-Requested-With": "fetch"})
+    assert resp.status_code == 204
+    assert sheet.get_bezichtiging(2)["notitie"] == "Wil maar drie maanden huren"
+    body = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen").get_data(as_text=True)
+    assert "Wil maar drie maanden huren</textarea>" in body
+    assert app_client.post("/pand/mahoniestraat/aanmeldingen/bezichtigingen/99/notitie",
+                           data={"notitie": "x"}).status_code == 404

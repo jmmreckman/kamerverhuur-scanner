@@ -64,6 +64,18 @@ def test_video_call_vereist_telefoonnummer():
     assert aanmelding.videobel_nummer == "+31687654321"
 
 
+def test_video_call_nummer_moet_landcode_hebben():
+    form = {**VOLLEDIG_FORMULIER, "viewing_preference": "video_call", "video_call_number": "0687654321"}
+    with pytest.raises(AanmeldingFout, match="country code"):
+        valideer_en_bouw(form, heeft_bestand=True)
+    for goed in ("+44 7700 900123", "0044 7700 900123", "+55 (11) 91234-5678"):
+        form["video_call_number"] = goed
+        assert valideer_en_bouw(form, heeft_bestand=True).videobel_nummer == goed
+    form["video_call_number"] = "+31 123"
+    with pytest.raises(AanmeldingFout):
+        valideer_en_bouw(form, heeft_bestand=True)
+
+
 def test_zonder_bewijs_van_inschrijving_geeft_fout():
     with pytest.raises(AanmeldingFout):
         valideer_en_bouw(VOLLEDIG_FORMULIER, heeft_bestand=False)

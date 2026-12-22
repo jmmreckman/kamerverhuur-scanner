@@ -89,8 +89,9 @@
         <option value="video_call" {{ 'selected' if request.form.get('viewing_preference') == 'video_call' }}>Video call</option>
       </select>
     </label>
-    <label id="video_call_number_label">Phone number for the video call
-      <input type="tel" name="video_call_number" id="video_call_number" value="{{ request.form.get('video_call_number', '') }}">
+    <label id="video_call_number_label">Phone number for the video call, with country code
+      <input type="tel" name="video_call_number" id="video_call_number" placeholder="+31 6 12345678"
+             pattern="\s*(\+|00)[0-9\s\-\(\)\.]{8,}" title="Include the country code, e.g. +31 6 12345678" value="{{ request.form.get('video_call_number', '') }}">
     </label>
     <label id="study_proof_label">Proof of study enrollment (PDF or photo)
       <input type="file" name="study_proof" id="study_proof" accept="image/*,.pdf" {{ 'required' if kamer.studenten_verplicht }}>
@@ -106,7 +107,10 @@
 <script>
   const pref = document.getElementById('viewing_preference');
   const label = document.getElementById('video_call_number_label');
-  function toggleVideoField() { label.style.display = pref.value === 'video_call' ? 'block' : 'none'; }
+  function toggleVideoField() {
+    label.style.display = pref.value === 'video_call' ? 'block' : 'none';
+    document.getElementById('video_call_number').required = pref.value === 'video_call';
+  }
   pref.addEventListener('change', toggleVideoField);
   toggleVideoField();
 

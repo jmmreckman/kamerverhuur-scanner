@@ -508,7 +508,7 @@ class DbClient:
         d["reactie_op"] = str(row["reactie_op"] or "")
         d["reminder_op"] = str(row["reminder_op"] or "")
         d["afgewezen_op"] = str(row["afgewezen_op"] or "")
-        for k in ("interesse", "interesse_op", "interesse_opmerking", "interesse_gevraagd_op"):
+        for k in ("interesse", "interesse_op", "interesse_opmerking", "interesse_gevraagd_op", "notitie"):
             d[k] = str(row[k] or "")
         return d
 
@@ -624,6 +624,18 @@ class DbClient:
             conn.execute(
                 "UPDATE bezichtigingen SET manier = ? WHERE id = ? AND pand_slug = ?",
                 (manier, rijnummer, self._slug),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def zet_bezichtiging_notitie(self, rijnummer: int, notitie: str) -> None:
+        """Eigen aantekening van de beheerder bij een bezichtiger."""
+        conn = self._verbind()
+        try:
+            conn.execute(
+                "UPDATE bezichtigingen SET notitie = ? WHERE id = ? AND pand_slug = ?",
+                (notitie, rijnummer, self._slug),
             )
             conn.commit()
         finally:

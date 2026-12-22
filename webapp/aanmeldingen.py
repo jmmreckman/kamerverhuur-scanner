@@ -3,6 +3,8 @@ aanbodpagina). De site is voor de aanmelders in het Engels, vandaar Engelse
 foutmeldingen hier."""
 from __future__ import annotations
 
+import re
+
 from kamerverhuur_scanner.models import Aanmelding, Pand
 from kamerverhuur_scanner.utils import straatnaam
 
@@ -40,6 +42,17 @@ class AanmeldingFout(ValueError):
     pass
 
 
+def heeft_landcode(nummer: str) -> bool:
+    """Begint met + of 00 en bevat daarna 8-15 cijfers (bv. '+31 6 12345678')."""
+    nummer = nummer.strip()
+    cijfers = re.sub(r"\D", "", nummer)
+    if nummer.startswith("00"):
+        cijfers = cijfers[2:]
+    elif not nummer.startswith("+"):
+        return False
+    return 8 <= len(cijfers) <= 15 and not re.search(r"[^\d\s+()\-.]", nummer)
+
+
 def valideer_en_bouw(form, heeft_bestand: bool, studenten_verplicht: bool = True) -> Aanmelding:
     """Valideert het formulier en bouwt een Aanmelding op (zonder de link naar
     het geuploade bewijs - die wordt er na de upload aan toegevoegd).
@@ -56,8 +69,14 @@ def valideer_en_bouw(form, heeft_bestand: bool, studenten_verplicht: bool = True
         for veld, label in VEREISTE_STUDENT_VELDEN.items():
             if not form.get(veld, "").strip():
                 ontbrekend.append(label)
-    if form.get("viewing_preference") == "video_call" and not form.get("video_call_number", "").strip():
-        ontbrekend.append("Video call phone number")
+    video_nummer = form.get("video_call_number", "").strip()
+    if form.get("viewing_preference") == "video_call":
+        if not video_nummer:
+            ontbrekend.append("Video call phone number")
+        elif not heeft_landcode(video_nummer):
+            raise AanmeldingFout(
+                "Please enter the video call phone number with its country code, e.g. +31 6 12345678."
+            )
     heeft_borgsteller = form.get("guarantor") == "Yes"
     if heeft_borgsteller:
         for veld, label in VEREISTE_BORGSTELLER_VELDEN.items():
