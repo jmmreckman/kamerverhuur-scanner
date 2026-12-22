@@ -73,6 +73,37 @@ class Tenant:
     # formulier vraagt eerst "are you a student?"; kiest de aanmelder "No", dan
     # vervallen de studievragen (studie, studentnummer) én het inschrijvingsbewijs.
     studenten_verplicht: bool = True
+    # Huur van de KAMER (voor de volgende huurder): de invulbasis in "Kamers
+    # bewerken". Totale huur en borg volgen daaruit (zie vraag_*). Leeg = val
+    # terug op de huidige advertentieprijs / de huur van de huidige huurder.
+    kamer_kale_huurprijs: Decimal | None = None
+    kamer_servicekosten: Decimal | None = None
+
+    @property
+    def vraag_servicekosten(self) -> Decimal | None:
+        return self.kamer_servicekosten if self.kamer_servicekosten is not None else self.servicekosten
+
+    @property
+    def vraag_kale_huurprijs(self) -> Decimal | None:
+        if self.kamer_kale_huurprijs is not None:
+            return self.kamer_kale_huurprijs
+        service = self.vraag_servicekosten
+        if self.advertentie_prijs is not None and service is not None and self.advertentie_prijs > service:
+            return self.advertentie_prijs - service
+        return self.kale_huurprijs
+
+    @property
+    def vraag_totaal(self) -> Decimal | None:
+        kale, service = self.vraag_kale_huurprijs, self.vraag_servicekosten
+        if kale is not None:
+            return kale + (service or Decimal("0"))
+        return self.advertentie_prijs if self.advertentie_prijs is not None else self.verwacht_bedrag
+
+    @property
+    def vraag_borg(self) -> Decimal | None:
+        """Waarborgsom = tweemaal de kale huur."""
+        kale = self.vraag_kale_huurprijs
+        return kale * 2 if kale is not None else self.advertentie_borg
 
 
 @dataclass(frozen=True)

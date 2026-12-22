@@ -136,6 +136,8 @@ class DbClient:
             aanbod_verhuurd=bool(row["aanbod_verhuurd"]),
             aanbod_optie=bool(row["aanbod_optie"]),
             studenten_verplicht=bool(row["studenten_verplicht"]),
+            kamer_kale_huurprijs=_bedrag_uit(row["kamer_kale_huurprijs"]),
+            kamer_servicekosten=_bedrag_uit(row["kamer_servicekosten"]),
         )
 
     def get_kamers(self) -> list[Tenant]:
@@ -276,6 +278,19 @@ class DbClient:
                     "borg": _bedrag_db(borg), "studenten": 1 if studenten_verplicht else 0,
                     "id": row_index, "slug": self._slug,
                 },
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def zet_kamer_huur(self, row_index: int, kale: Decimal | None, service: Decimal | None) -> None:
+        """De huur van de kamer zelf (invulbasis voor aanbod en nieuwe contracten)."""
+        conn = self._verbind()
+        try:
+            conn.execute(
+                "UPDATE huurders SET kamer_kale_huurprijs = ?, kamer_servicekosten = ? "
+                "WHERE id = ? AND pand_slug = ?",
+                (_bedrag_db(kale), _bedrag_db(service), row_index, self._slug),
             )
             conn.commit()
         finally:

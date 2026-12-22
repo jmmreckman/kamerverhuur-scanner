@@ -51,9 +51,10 @@
         {% for k in kamers %}
         <option value="{{ k.kamer }}" {% if k.kamer == metadata.kamer %}selected{% endif %}
           data-omschrijving="{{ k.kamer[:1]|lower }}{{ k.kamer[1:] }}"
-          data-kale="{{ k.kale_huurprijs|eur if k.kale_huurprijs is not none else '' }}"
-          data-service="{{ k.servicekosten|eur if k.servicekosten is not none else '' }}"
-          data-totaal="{{ k.verwacht_bedrag|eur if k.verwacht_bedrag is not none else '' }}">{{ k.kamer }}</option>
+          data-kale="{{ k.vraag_kale_huurprijs|eur if k.vraag_kale_huurprijs is not none else '' }}"
+          data-service="{{ k.vraag_servicekosten|eur if k.vraag_servicekosten is not none else '' }}"
+          data-totaal="{{ k.vraag_totaal|eur if k.vraag_totaal is not none else '' }}"
+          data-borg="{{ k.vraag_borg|eur if k.vraag_borg is not none else '' }}">{{ k.kamer }}</option>
         {% endfor %}
       </select>
     </label>
@@ -70,7 +71,7 @@
       <input type="text" name="huurprijs" id="veld-totaal" value="{{ metadata.huurprijs or '' }}" required>
     </label>
     <label>Waarborgsom (EUR)
-      <input type="text" name="borg" value="{{ metadata.borg or '' }}">
+      <input type="text" name="borg" id="veld-borg" value="{{ metadata.borg or '' }}">
     </label>
     <label>Aantal bewoners waarover de servicekosten verdeeld worden
       <input type="number" name="aantal_bewoners" min="1" value="{{ metadata.aantal_bewoners or 1 }}">
@@ -93,17 +94,19 @@
     <a class="btn btn-secondary" href="{{ url_for('contracten_overzicht', pand_slug=huidig_pand.slug) }}">Annuleren</a>
   </form>
 </div>
+<script src="{{ url_for('static', filename='huur-rekenen.js') }}"></script>
 <script>
 (function () {
   var select = document.getElementById("kamer-select");
   select.addEventListener("change", function () {
     var optie = select.options[select.selectedIndex];
-    ["omschrijving", "kale", "service", "totaal"].forEach(function (attr) {
+    ["omschrijving", "kale", "service", "totaal", "borg"].forEach(function (attr) {
       var waarde = optie.getAttribute("data-" + attr);
       var input = document.getElementById("veld-" + attr);
       if (waarde && input) input.value = waarde;
     });
   });
+  huurRekenen("veld-kale", "veld-service", "veld-totaal", "veld-borg");
 })();
 </script>
 {% endblock %}

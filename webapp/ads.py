@@ -19,7 +19,7 @@ def weergave_prijs(kamer: Tenant) -> Decimal:
     ingevulde advertentieprijs (kan afwijken van de huur van de huidige/
     vorige huurder, en is vaak al bekend vóórdat er een huurder is), anders
     de gewone "Totale huur"."""
-    return kamer.advertentie_prijs if kamer.advertentie_prijs is not None else kamer.verwacht_bedrag
+    return kamer.vraag_totaal if kamer.vraag_totaal is not None else kamer.verwacht_bedrag
 
 
 def genereer_advertentie(pand: Pand, kamer: Tenant) -> dict[str, str]:
@@ -34,7 +34,7 @@ def genereer_advertentie(pand: Pand, kamer: Tenant) -> dict[str, str]:
         + "\n"
         if kamer.advertentie_beschikbaar_per else "- Beschikbaar per: [vul datum in]\n"
     )
-    borg = kamer.advertentie_borg if kamer.advertentie_borg is not None else kamer.borg_bedrag
+    borg = kamer.vraag_borg if kamer.vraag_borg is not None else kamer.borg_bedrag
     borg_regel = f"- Waarborgsom: EUR {borg:.2f}\n" if borg is not None else ""
     beschrijving = (
         f"Te huur: gestoffeerde kamer ({kamer.kamer}) in een gedeeld studentenhuis aan de {straatnaam(pand.naam)}.\n\n"

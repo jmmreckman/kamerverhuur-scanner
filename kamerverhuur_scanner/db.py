@@ -225,7 +225,8 @@ def verbind(config: Config) -> sqlite3.Connection:
 # productie-database zichzelf bij de eerstvolgende start.
 _EXTRA_KOLOMMEN = {
     "huurders": [("studenten_verplicht", "INTEGER NOT NULL DEFAULT 1"),
-                 ("aanbod_optie", "INTEGER NOT NULL DEFAULT 0")],
+                 ("aanbod_optie", "INTEGER NOT NULL DEFAULT 0"),
+                 ("kamer_kale_huurprijs", "TEXT"), ("kamer_servicekosten", "TEXT")],
     "panden": [("hypotheek_schuld", "TEXT"), ("afkorting", "TEXT NOT NULL DEFAULT ''")],
     "bezichtigingen": [
         ("token", "TEXT"),

@@ -5,8 +5,9 @@
 <div class="page-header"><h1>Kamers bewerken</h1></div>
 
 {% set rijen = [
-  ("kamer", "Kamer"), ("status", "Status aanbod"), ("prijs", "Prijs per maand"), ("oppervlakte", "Oppervlakte"),
-  ("beschikbaar_per", "Beschikbaar per"), ("beschikbaar_tot", "Beschikbaar tot"), ("borg", "Waarborgsom"),
+  ("kamer", "Kamer"), ("status", "Status aanbod"), ("kale", "Kale huur"), ("service", "Servicekosten"),
+  ("totaal", "Totale huur"), ("borg", "Waarborgsom"), ("oppervlakte", "Oppervlakte"),
+  ("beschikbaar_per", "Beschikbaar per"), ("beschikbaar_tot", "Beschikbaar tot"),
   ("studenten", "Alleen studenten"), ("verwijder", "Verwijderen")] %}
 
 {% macro cel(veld, i, k) -%}
@@ -14,11 +15,13 @@
   {%- elif veld == "status" -%}<select name="k_{{ i }}_status">
     {%- for code, label in statussen %}<option value="{{ code }}" {{ 'selected' if k and aanbod_status(k) == code }}>{{ label }}</option>{% endfor -%}
   </select>
-  {%- elif veld == "prijs" -%}<input type="text" inputmode="decimal" name="k_{{ i }}_prijs" value="{{ bedrag(k.advertentie_prijs) if k else '' }}" size="8">
+  {%- elif veld == "kale" -%}<input type="text" inputmode="decimal" name="k_{{ i }}_kale" class="kg-kale" value="{{ bedrag(k.vraag_kale_huurprijs) if k else '' }}" size="8">
+  {%- elif veld == "service" -%}<input type="text" inputmode="decimal" name="k_{{ i }}_service" class="kg-service" value="{{ bedrag(k.vraag_servicekosten) if k else '' }}" size="8">
+  {%- elif veld == "totaal" -%}<span class="kg-totaal">{{ bedrag(k.vraag_totaal) if k else '' }}</span>
   {%- elif veld == "oppervlakte" -%}<input type="text" name="k_{{ i }}_oppervlakte" value="{{ (k.advertentie_oppervlakte or '') if k else '' }}" size="8">
   {%- elif veld == "beschikbaar_per" -%}<input type="text" name="k_{{ i }}_beschikbaar_per" value="{{ (k.advertentie_beschikbaar_per or '') if k else '' }}" size="11">
   {%- elif veld == "beschikbaar_tot" -%}<input type="text" name="k_{{ i }}_beschikbaar_tot" value="{{ (k.advertentie_beschikbaar_tot or '') if k else '' }}" size="11">
-  {%- elif veld == "borg" -%}<input type="text" inputmode="decimal" name="k_{{ i }}_borg" value="{{ bedrag(k.advertentie_borg) if k else '' }}" size="8">
+  {%- elif veld == "borg" -%}<span class="kg-borg">{{ bedrag(k.vraag_borg) if k else '' }}</span>
   {%- elif veld == "studenten" -%}<input type="checkbox" name="k_{{ i }}_studenten" style="width:auto" {{ 'checked' if (not k or k.studenten_verplicht) }}>
   {%- elif veld == "verwijder" -%}<input type="checkbox" name="k_{{ i }}_verwijder" style="width:auto"
          {% if k and k.naam %}disabled title="Er woont nog iemand - maak de kamer eerst leeg bij Huurders"{% endif %}>
@@ -64,6 +67,29 @@
     });
     kolommen.value = kolommen.value ? kolommen.value + "," + idx : idx;
     th.scrollIntoView({inline: "end", block: "nearest"});
+  });
+  // Totale huur = kale huur + servicekosten, waarborgsom = 2x kale huur.
+  function lees(v) {
+    v = (v || "").replace(/[€\s]/g, "");
+    if (v.indexOf(",") !== -1) v = v.replace(/\./g, "").replace(",", ".");
+    const n = parseFloat(v);
+    return isNaN(n) ? null : n;
+  }
+  function geld(n) {
+    return n.toLocaleString("nl-NL", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+  tabel.addEventListener("input", function (e) {
+    if (!e.target.matches(".kg-kale, .kg-service")) return;
+    const m = e.target.name.match(/^k_(.+)_(kale|service)$/);
+    if (!m) return;
+    const kale = lees((tabel.querySelector('[name="k_' + m[1] + '_kale"]') || {}).value);
+    const service = lees((tabel.querySelector('[name="k_' + m[1] + '_service"]') || {}).value);
+    const kolom = [...e.target.closest("tr").children].indexOf(e.target.closest("td"));
+    const cel = function (veld) {
+      return tabel.querySelector('tr[data-veld="' + veld + '"]').children[kolom].querySelector("span");
+    };
+    cel("totaal").textContent = kale === null ? "" : geld(kale + (service || 0));
+    cel("borg").textContent = kale === null ? "" : geld(kale * 2);
   });
 })();
 </script>

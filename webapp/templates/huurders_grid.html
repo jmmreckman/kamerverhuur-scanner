@@ -20,7 +20,7 @@
           <th>{{ label }}</th>
           {% for k in kamers %}
           {% set w = k[veld] %}
-          <td><input type="text" name="r_{{ k.row_index }}_{{ veld }}"
+          <td><input type="text" name="r_{{ k.row_index }}_{{ veld }}" id="r_{{ k.row_index }}_{{ veld }}"
                      value="{{ bedrag(w) if soort == 'bedrag' else (w or '') }}"
                      {% if veld == 'naam' %}data-oud="{{ k.naam }}" data-kamer="{{ k.kamer }}"{% endif %}
                      {% if soort == 'bedrag' %}inputmode="decimal" size="7"{% else %}size="16"{% endif %}></td>
@@ -35,7 +35,10 @@
   </p>
   {% if not kamers %}<p class="muted">Nog geen kamers.</p>{% endif %}
 </form>
+<script src="{{ url_for('static', filename='huur-rekenen.js') }}"></script>
 <script>
+{% for k in kamers %}huurRekenen("r_{{ k.row_index }}_kale_huurprijs", "r_{{ k.row_index }}_servicekosten", "r_{{ k.row_index }}_verwacht_bedrag", "r_{{ k.row_index }}_borg_bedrag", true);
+{% endfor %}
 function vgridCheckWissel(form) {
   const wissels = Array.from(form.querySelectorAll("input[data-oud]"))
     .filter(function (i) { return i.value.trim() !== i.dataset.oud; })

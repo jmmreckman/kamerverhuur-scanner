@@ -117,7 +117,8 @@ def test_kamers_grid_toevoegen_hernoemen_aanbod_en_verwijderen(ctx, monkeypatch)
     assert f'name="k_{bewoond}_status"' in body and "+ Kamer toevoegen" in body
     c.post("/pand/mahoniestraat/kamers/grid", data={
         "kolommen": f"{bewoond},{leeg},new0",
-        f"k_{bewoond}_kamer": "Attic", f"k_{bewoond}_status": "optie", f"k_{bewoond}_prijs": "725",
+        f"k_{bewoond}_kamer": "Attic", f"k_{bewoond}_status": "optie", f"k_{bewoond}_kale": "600",
+        f"k_{bewoond}_service": "125",
         f"k_{bewoond}_oppervlakte": "18 m²",
         f"k_{leeg}_kamer": "Kamer 2", f"k_{leeg}_verwijder": "on",
         "k_new0_kamer": "Kamer 3", "k_new0_status": "beschikbaar", "k_new0_studenten": "on",
@@ -127,5 +128,32 @@ def test_kamers_grid_toevoegen_hernoemen_aanbod_en_verwijderen(ctx, monkeypatch)
     assert hernoemd == [("Kamer 1", "Attic")]
     a = kamers["Attic"]
     assert a.naam == "Jan" and a.aanbod_optie and a.beschikbaar and a.advertentie_prijs == Decimal("725.00")
+    assert a.kamer_kale_huurprijs == Decimal("600.00") and a.kamer_servicekosten == Decimal("125.00")
+    assert a.vraag_totaal == Decimal("725.00") and a.vraag_borg == Decimal("1200.00")
+    assert a.advertentie_borg == Decimal("1200.00")
     assert a.advertentie_oppervlakte == "18 m²"
     assert kamers["Kamer 3"].beschikbaar and kamers["Kamer 3"].studenten_verplicht
+
+
+def test_kamerhuur_valt_terug_op_advertentie_en_huidige_huurder():
+    from kamerverhuur_scanner.models import Tenant
+    k = Tenant(row_index=1, naam="Jan", kamer="Attic", verwacht_bedrag=Decimal("900"),
+               kale_huurprijs=Decimal("700"), servicekosten=Decimal("200"))
+    assert (k.vraag_kale_huurprijs, k.vraag_totaal, k.vraag_borg) == (Decimal("700"), Decimal("900"), Decimal("1400"))
+    from dataclasses import replace
+    k = replace(k, advertentie_prijs=Decimal("950"))  # geadverteerde prijs wint van de huidige huurder
+    assert (k.vraag_kale_huurprijs, k.vraag_totaal, k.vraag_borg) == (Decimal("750"), Decimal("950"), Decimal("1500"))
+    k = replace(k, kamer_kale_huurprijs=Decimal("800"), kamer_servicekosten=Decimal("210"))  # invulbasis wint
+    assert (k.vraag_totaal, k.vraag_borg) == (Decimal("1010"), Decimal("1600"))
+
+
+def test_nieuw_contract_vult_kamerhuur_en_borg_voor(ctx):
+    c, config = ctx
+    client = DbClient(config, _pand())
+    rid = client.voeg_kamer_toe("Attic")
+    client.zet_kamer_huur(rid, Decimal("600"), Decimal("125"))
+    _login(c)
+    body = c.get("/pand/mahoniestraat/contracten/nieuw").get_data(as_text=True)
+    assert 'data-kale="€600,00"' in body and 'data-service="€125,00"' in body
+    assert 'data-totaal="€725,00"' in body and 'data-borg="€1.200,00"' in body
+    assert "huur-rekenen.js" in body

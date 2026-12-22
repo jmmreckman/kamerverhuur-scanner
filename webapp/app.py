@@ -1926,10 +1926,12 @@ def create_app(config: Config | None = None) -> Flask:
             for idx in idxs:
                 f = lambda veld: request.form.get(f"k_{idx}_{veld}", "").strip()  # noqa: E731
                 status = f("status") if f("status") in dict(AANBOD_STATUSSEN) else "verborgen"
+                kale, service = bedrag(f("kale")), bedrag(f("service"))
                 aanbod = dict(
-                    prijs=bedrag(f("prijs")), oppervlakte=f("oppervlakte") or None,
+                    prijs=None if kale is None else kale + (service or Decimal("0")),
+                    oppervlakte=f("oppervlakte") or None,
                     beschikbaar_per=f("beschikbaar_per") or None, beschikbaar_tot=f("beschikbaar_tot") or None,
-                    borg=bedrag(f("borg")), aanbod_verhuurd=status == "verhuurd",
+                    borg=None if kale is None else kale * 2, aanbod_verhuurd=status == "verhuurd",
                     studenten_verplicht=f("studenten") == "on", aanbod_optie=status == "optie",
                 )
                 beschikbaar = status in ("beschikbaar", "optie")
@@ -1938,6 +1940,7 @@ def create_app(config: Config | None = None) -> Flask:
                     if naam and f("verwijder") != "on":
                         rid = sheet.voeg_kamer_toe(naam)
                         sheet.update_aanbod(rid, beschikbaar, None, None, **aanbod)
+                        sheet.zet_kamer_huur(rid, kale, service)
                         toegevoegd += 1
                     continue
                 kamer = next((k for k in kamers if str(k.row_index) == idx), None)
@@ -1965,9 +1968,13 @@ def create_app(config: Config | None = None) -> Flask:
                 nieuw = (beschikbaar, aanbod["prijs"], aanbod["oppervlakte"], aanbod["beschikbaar_per"],
                          aanbod["beschikbaar_tot"], aanbod["borg"], aanbod["aanbod_verhuurd"],
                          aanbod["studenten_verplicht"], aanbod["aanbod_optie"])
+                huur_gewijzigd = (kamer.kamer_kale_huurprijs, kamer.kamer_servicekosten) != (kale, service)
+                if huur_gewijzigd:
+                    sheet.zet_kamer_huur(kamer.row_index, kale, service)
                 if oud != nieuw:
                     sheet.update_aanbod(kamer.row_index, beschikbaar, kamer.advertentie_omschrijving,
                                         kamer.advertentie_map_id, **aanbod)
+                if oud != nieuw or huur_gewijzigd:
                     bijgewerkt += 1
         except ValueError:
             flash("Een bedrag kon niet gelezen worden - vul bv. 725,00 of 725 in. Niet alles is opgeslagen.")
@@ -2363,14 +2370,15 @@ def create_app(config: Config | None = None) -> Flask:
                 aanbod_optie = False
             studenten_verplicht = request.form.get("studenten_verplicht") == "on"
             omschrijving = request.form.get("omschrijving", "").strip() or None
-            prijs = request.form.get("advertentie_prijs", "").strip()
+            prijs = request.form.get("advertentie_prijs", "").strip() if "advertentie_prijs" in request.form else None
             oppervlakte = request.form.get("advertentie_oppervlakte", "").strip() or None
             beschikbaar_per = request.form.get("advertentie_beschikbaar_per", "").strip() or None
             beschikbaar_tot = request.form.get("advertentie_beschikbaar_tot", "").strip() or None
-            borg = request.form.get("advertentie_borg", "").strip()
+            borg = request.form.get("advertentie_borg", "").strip() if "advertentie_borg" in request.form else None
             try:
-                prijs_bedrag = parse_bedrag(prijs) if prijs else None
-                borg_bedrag = parse_bedrag(borg) if borg else None
+                # Prijs en borg komen uit "Kamers bewerken" (kale huur + servicekosten).
+                prijs_bedrag = kamer.advertentie_prijs if prijs is None else (parse_bedrag(prijs) if prijs else None)
+                borg_bedrag = kamer.advertentie_borg if borg is None else (parse_bedrag(borg) if borg else None)
             except ValueError:
                 flash("Kon de prijs of waarborgsom niet lezen - vul een bedrag in zoals 725,00 of 725.")
                 media = _lees_aanbod_media_veilig(kamer_naam)
@@ -2935,10 +2943,10 @@ def create_app(config: Config | None = None) -> Flask:
             "borgsteller_naam": _uit_aanmelding(16) or gegevens.get("borgsteller_naam", ""),
             "borgsteller_relatie": _uit_aanmelding(17) or gegevens.get("borgsteller_relatie", ""),
             "borgsteller_email": _uit_aanmelding(18) or gegevens.get("borgsteller_email", ""),
-            "kale_huurprijs": _geld(kamer_tenant.kale_huurprijs) if kamer_tenant else "",
-            "servicekosten": _geld(kamer_tenant.servicekosten) if kamer_tenant else "",
-            "huurprijs": _geld(kamer_tenant.verwacht_bedrag) if kamer_tenant else "",
-            "borg": "",
+            "kale_huurprijs": _geld(kamer_tenant.vraag_kale_huurprijs) if kamer_tenant else "",
+            "servicekosten": _geld(kamer_tenant.vraag_servicekosten) if kamer_tenant else "",
+            "huurprijs": _geld(kamer_tenant.vraag_totaal) if kamer_tenant else "",
+            "borg": _geld(kamer_tenant.vraag_borg) if kamer_tenant else "",
             "aantal_bewoners": str(aantal_bewoners),
             "ingangsdatum": _uit_aanmelding(8) or gegevens.get("gewenste_ingangsdatum") or date.today().isoformat(),
             "einddatum": "",

@@ -14,9 +14,10 @@
           {% if k.kamer == request.args.get('kamer') %}selected{% endif %}
           data-naam="{{ k.naam }}"
           data-omschrijving="{{ k.kamer[:1]|lower }}{{ k.kamer[1:] }}"
-          data-kale="{{ k.kale_huurprijs|eur if k.kale_huurprijs is not none else '' }}"
-          data-service="{{ k.servicekosten|eur if k.servicekosten is not none else '' }}"
-          data-totaal="{{ k.verwacht_bedrag|eur }}"
+          data-kale="{{ k.vraag_kale_huurprijs|eur if k.vraag_kale_huurprijs is not none else '' }}"
+          data-service="{{ k.vraag_servicekosten|eur if k.vraag_servicekosten is not none else '' }}"
+          data-totaal="{{ k.vraag_totaal|eur if k.vraag_totaal is not none else '' }}"
+          data-borg="{{ k.vraag_borg|eur if k.vraag_borg is not none else '' }}"
           data-einddatum="{{ k.contract_einddatum or '' }}"
           data-startdatum="{{ k.contract_startdatum or '' }}"
           data-geboortedatum="{{ k.geboortedatum or '' }}"
@@ -78,7 +79,7 @@
       <input type="text" name="huurprijs" id="veld-totaal" required>
     </label>
     <label>Waarborgsom (EUR)
-      <input type="text" name="borg">
+      <input type="text" name="borg" id="veld-borg">
     </label>
     <label>Aantal bewoners waarover de servicekosten verdeeld worden
       <input type="number" name="aantal_bewoners" min="1" value="{{ aantal_bewoners }}">
@@ -107,6 +108,7 @@
   </form>
 </div>
 
+<script src="{{ url_for('static', filename='huur-rekenen.js') }}"></script>
 <script>
 (function () {
   var select = document.getElementById("kamer-select");
@@ -114,7 +116,7 @@
     naam: "veld-naam", geboortedatum: "veld-geboortedatum", geboorteplaats: "veld-geboorteplaats",
     studentnummer: "veld-studentnummer", studierichting: "veld-studierichting", email: "veld-email",
     borgstellernaam: "veld-borgstellernaam", borgstellerrelatie: "veld-borgstellerrelatie",
-    kale: "veld-kale", service: "veld-service", totaal: "veld-totaal",
+    kale: "veld-kale", service: "veld-service", totaal: "veld-totaal", borg: "veld-borg",
     startdatum: "veld-startdatum", einddatum: "veld-einddatum",
     omschrijving: "veld-kameromschrijving"
   };
@@ -136,6 +138,7 @@
     });
   }
   select.addEventListener("change", vulIn);
+  huurRekenen("veld-kale", "veld-service", "veld-totaal", "veld-borg");
   if (select.value) vulIn();
 })();
 </script>
