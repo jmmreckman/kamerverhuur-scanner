@@ -93,6 +93,9 @@
             {% if not in_app %}
             <a class="nav-link {{ 'actief' if ep == 'app_download' }}" href="{{ url_for('app_download') }}">{{ icon_instellingen() }} Android-app</a>
             {% endif %}
+            {% if current_user.mag_gebruikers_beheren() and not current_user.is_test_account() %}
+            <a class="nav-link {{ 'actief' if ep.startswith('google_contacten') }}" href="{{ url_for('google_contacten_pagina') }}">{{ icon_instellingen() }} Google Contacten</a>
+            {% endif %}
             {% if current_user.mag_gebruikers_beheren() %}
             <a class="nav-link {{ 'actief' if ep.startswith('gebruiker') }}" href="{{ url_for('gebruikers_overzicht') }}">{{ icon_instellingen() }} Gebruikers</a>
             {% endif %}

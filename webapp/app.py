@@ -29,7 +29,7 @@ from kamerverhuur_scanner import (
     aanwezigheid, document_ai, drive_sync, huuroverzicht, mail_voorkeuren,
     state, verwarming_db, verwarming_regels, winst,
 )
-from kamerverhuur_scanner import aandacht, bankkoppeling, db, enable_banking, kamer_hernoemen, kamernet_db, push
+from kamerverhuur_scanner import aandacht, bankkoppeling, db, enable_banking, google_contacten, kamer_hernoemen, kamernet_db, push
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.lokale_media import LokaleMediaClient
 from kamerverhuur_scanner.mailer import MailError, verstuur_email
@@ -466,6 +466,72 @@ def create_app(config: Config | None = None) -> Flask:
     def logout():
         logout_user()
         return redirect(url_for("login"))
+
+    # --- Google Contacten: huurders automatisch als contact ---
+
+    @app.route("/google-contacten")
+    @login_required
+    def google_contacten_pagina():
+        if not _volledige_toegang():
+            abort(403)
+        return render_template(
+            "google_contacten.html", ingesteld=google_contacten.is_ingesteld(),
+            gekoppeld=google_contacten.is_gekoppeld(config.state_dir),
+        )
+
+    @app.route("/google-contacten/koppelen")
+    @login_required
+    def google_contacten_koppelen():
+        if not _volledige_toegang() or not google_contacten.is_ingesteld():
+            abort(403)
+        session["google_contacten_state"] = secrets.token_urlsafe(24)
+        return redirect(google_contacten.autorisatie_url(
+            url_for("google_contacten_callback", _external=True), session["google_contacten_state"]))
+
+    @app.route("/google-contacten/callback")
+    @login_required
+    def google_contacten_callback():
+        if not _volledige_toegang():
+            abort(403)
+        verwacht = session.pop("google_contacten_state", None)
+        if not verwacht or request.args.get("state") != verwacht or not request.args.get("code"):
+            flash("Koppelen met Google Contacten is niet gelukt.", "error")
+        else:
+            try:
+                google_contacten.wissel_code_in(
+                    request.args["code"], url_for("google_contacten_callback", _external=True), config.state_dir)
+                flash("Google Contacten is gekoppeld.", "success")
+            except google_contacten.ContactenFout as exc:
+                flash(f"Koppelen met Google Contacten is niet gelukt: {exc}", "error")
+        return redirect(url_for("google_contacten_pagina"))
+
+    @app.route("/google-contacten/ontkoppelen", methods=["POST"])
+    @login_required
+    def google_contacten_ontkoppelen():
+        if not _volledige_toegang():
+            abort(403)
+        google_contacten.ontkoppel(config.state_dir)
+        flash("Google Contacten is ontkoppeld.", "success")
+        return redirect(url_for("google_contacten_pagina"))
+
+    @app.route("/google-contacten/huidige-huurders", methods=["POST"])
+    @login_required
+    def google_contacten_huidige_huurders():
+        if not _volledige_toegang():
+            abort(403)
+        contacten = []
+        for p in db.laad_panden(config):
+            for k in SheetClient(config, p).get_kamers():
+                if k.naam:
+                    contacten.append((google_contacten.contactnaam(pand_afkorting(p), k.naam, k.kamer),
+                                      k.telefoonnummer or "", k.email or ""))
+        try:
+            t = google_contacten.zet_contacten(config.state_dir, contacten)
+            flash(f"{t['aangemaakt']} contact(en) toegevoegd, {t['bijgewerkt']} hernoemd, "
+                  f"{t['ongewijzigd']} al goed, {t['geen_nummer']} zonder bruikbaar nummer.", "success")
+        except google_contacten.ContactenFout as exc:
+            flash(f"Contacten bijwerken mislukt: {exc}", "error")
+        return redirect(url_for("google_contacten_pagina"))
 
     # --- Meldingen: mailvoorkeuren + telefoonmeldingen op één pagina ---
 
@@ -3875,6 +3941,9 @@ def create_app(config: Config | None = None) -> Flask:
 
         einddatum_in = contracts._datum_lang(_veld("einddatum", "einddatum_iso"))
         ingangsdatum_in = contracts._datum_lang(_veld("ingangsdatum", "ingangsdatum_iso"))
+        telefoon_in = _veld("telefoonnummer")
+        if nieuwe_huurder and not telefoon_in:
+            telefoon_in = _telefoon_van_kandidaat(sheet, nieuwe_naam, velden.get("email", "").strip())
         # Huur uit het contract (kale huur + servicekosten) is wat er vanaf nu
         # binnen moet komen; zonder beide bedragen de totale huurprijs.
         nieuw_verwacht = None
@@ -3907,7 +3976,7 @@ def create_app(config: Config | None = None) -> Flask:
             contract_einddatum=nieuwe_einddatum,
             opmerking=getattr(oud, "opmerking", None),
             email=velden.get("email", "").strip() or getattr(oud, "email", None),
-            telefoonnummer=(velden.get("telefoonnummer") or "").strip() or getattr(oud, "telefoonnummer", None),
+            telefoonnummer=telefoon_in or getattr(oud, "telefoonnummer", None),
             geboortedatum=velden.get("geboortedatum", "").strip() or getattr(oud, "geboortedatum", None),
             geboorteplaats=velden.get("geboorteplaats", "").strip() or getattr(oud, "geboorteplaats", None),
             studentnummer=velden.get("studentnummer", "").strip() or getattr(oud, "studentnummer", None),
@@ -3917,6 +3986,40 @@ def create_app(config: Config | None = None) -> Flask:
             contract_startdatum=ingangsdatum_in or getattr(oud, "contract_startdatum", None),
             borg_bedrag=parse_bedrag(borg) if borg else getattr(oud, "borg_bedrag", None),
         )
+        if nieuwe_huurder:
+            _zet_google_contact(pand, nieuwe_naam, kamer_naam, telefoon_in, velden.get("email", "").strip())
+
+    def _telefoon_van_kandidaat(sheet, naam: str, email: str) -> str:
+        """Het nummer van een kandidaat uit zijn bezichtiging of aanmelding (op
+        e-mail of naam), bij voorkeur een met landcode; '' als er geen is."""
+        def past(n, e):
+            return (email and (e or "").strip().lower() == email.lower()) or (naam and (n or "").strip() == naam)
+        nummers = []
+        try:
+            for b in sheet.get_bezichtigingen_rijk():
+                if past(b.get("naam"), b.get("email")):
+                    nummers += [b.get("bel_nummer"), b.get("telefoon")]
+            for rij in sheet.get_aanmeldingen():
+                if len(rij) > 14 and past(rij[2], rij[3]):
+                    nummers += [rij[14], rij[4]]
+        except Exception:  # noqa: BLE001 - geen nummer is geen ramp
+            app.logger.exception("Telefoonnummer van kandidaat opzoeken mislukt")
+        nummers = [n.strip() for n in nummers if n and n.strip()]
+        return next((google_contacten.internationaal(n) for n in nummers if google_contacten.internationaal(n)),
+                    nummers[0] if nummers else "")
+
+    def _zet_google_contact(pand, naam: str, kamer: str, telefoon: str, email: str) -> None:
+        """Nieuwe huurder als contact in Google Contacten (op de achtergrond)."""
+        if not (telefoon and google_contacten.is_ingesteld() and google_contacten.is_gekoppeld(config.state_dir)):
+            return
+        contact = (google_contacten.contactnaam(pand_afkorting(pand), naam, kamer), telefoon, email)
+
+        def _doe():
+            try:
+                google_contacten.zet_contacten(config.state_dir, [contact])
+            except Exception:  # noqa: BLE001
+                app.logger.exception("Google-contact aanmaken mislukt")
+        threading.Thread(target=_doe, daemon=True).start()
 
     def _iso_datum(waarde) -> str:
         """dd-mm-jjjj -> jjjj-mm-dd (zoals het contractformulier het verwacht)."""

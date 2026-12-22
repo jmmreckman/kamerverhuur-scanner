@@ -571,3 +571,36 @@ def test_concept_van_kandidaat_op_de_kamer_volgt_de_grids(app_client, monkeypatc
     assert meta["huurder_naam"] == "Pieter Brouwer" and meta["ingangsdatum_iso"] == "2026-09-01"
     assert meta["huurprijs"] == "930,00" and meta["borg"] == "1.400,00"
     assert meta["bijzonderheden"] == "Fiets in de schuur"
+
+
+def test_nieuwe_huurder_komt_in_google_contacten(app_client, monkeypatch):
+    import webapp.app as appmodule
+    from kamerverhuur_scanner import google_contacten
+
+    class DirectThread:
+        def __init__(self, target, daemon=None):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    aangeroepen = []
+    monkeypatch.setattr(appmodule.threading, "Thread", DirectThread)
+    monkeypatch.setattr(google_contacten, "is_ingesteld", lambda: True)
+    monkeypatch.setattr(google_contacten, "is_gekoppeld", lambda _sd: True)
+    monkeypatch.setattr(google_contacten, "zet_contacten", lambda _sd, c: aangeroepen.extend(c))
+    monkeypatch.setattr(FakeSheetClient, "get_bezichtigingen_rijk", lambda self: [
+        {"naam": "Jan Jansen", "email": "jij@example.com", "bel_nummer": "06 12345678", "telefoon": ""},
+    ], raising=False)
+    monkeypatch.setattr(FakeSheetClient, "get_aanmeldingen", lambda self: [], raising=False)
+    app_client.post("/pand/mahoniestraat/contracten/nieuw", data={
+        "kamer": "1", "huurder_naam": "Jan Jansen", "huurprijs": "919,00", "ingangsdatum": "2026-07-01",
+        "borg": "1000,00", "email": "jij@example.com", "schrijf_terug_naar_sheet": "on",
+    })
+    assert aangeroepen == [("RDAM MAH Jan 1", "+31612345678", "jij@example.com")]
+    assert FakeSheetClient.laatste_update["telefoonnummer"] == "+31612345678"
+
+
+def test_google_contacten_pagina(app_client):
+    body = app_client.get("/google-contacten").get_data(as_text=True)
+    assert "Nog niet ingesteld" in body

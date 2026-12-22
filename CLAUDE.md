@@ -216,6 +216,12 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   Oude huurders), behalve een proefcontract. Opslaan van een grid bouwt de open concepten van die kamer opnieuw op
   (`_ververs_open_concepten`; niet als er al een ondertekenronde loopt). In "Concept bewerken" zijn bedragen altijd en
   huurdergegevens/datums (als de kandidaat op de kamer staat) alleen-lezen; een andere kamer kiezen verhuist de kandidaat.
+- **Google Contacten** (dec 2026, `kamerverhuur_scanner/google_contacten.py`, pagina `/google-contacten` in het accountmenu):
+  een nieuwe huurder (concept zet kandidaat op de kamer, `_schrijf_contract_terug_naar_sheet`) wordt op de achtergrond contact
+  "RDAM <afkorting> <voornaam> <kamer>" in de Google Contacten van de beheerder; bestaat het nummer al, dan alleen hernoemen.
+  Nummer uit het formulier, anders uit bezichtiging/aanmelding (met landcode, ook in de huurdersrij gezet). OAuth-webclient via
+  env `GOOGLE_CONTACTS_CLIENT_ID/SECRET` (project van de Drive-client, People API aan, redirect `/google-contacten/callback`);
+  token in `<state_dir>/google_contacten_token.json`, nooit in git. Knop "Huidige huurders toevoegen" doet alle panden in één keer.
 - **Kamers vs Huurders** (dec 2026): één DB-rij per kamer (kamer + huidige huurder), maar twee gescheiden
   pagina's. **Kamers** = de kamer + aanbod (tegel -> Kamer adverteren; Bewerken = verticale grid `kamers_grid`:
   naam/status/**kale huur + servicekosten** (= invulbasis, `Tenant.kamer_kale_huurprijs`/`kamer_servicekosten`; totale huur en borg = 2x kale volgen automatisch via `Tenant.vraag_*`, ook in aanbod, advertentie en het voorinvullen van nieuwe contracten; `static/huur-rekenen.js` rekent live mee in contract- en huurdersformulieren)/m²/beschikbaar/studenten; kamers toevoegen/hernoemen/verwijderen, bewoonde kamer niet).
