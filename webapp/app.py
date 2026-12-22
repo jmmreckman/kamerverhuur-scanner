@@ -65,7 +65,7 @@ from .aanmeldingen import (
 from .aanzegging import bereken_aanzeg_status
 from .auth import User, load_users, save_users, user_uit_gegevens, verify_login, zet_gebruiker, zet_mail_voorkeuren
 from .reliability import bereken_betrouwbaarheid, voeg_actuele_maand_toe
-from .reminders import bouw_herinnering, bouw_ingebrekestelling
+from .reminders import AFZENDER_NAAM, bouw_herinnering, bouw_ingebrekestelling
 from .throttle import LoginThrottle
 
 load_dotenv()
@@ -2579,6 +2579,11 @@ def create_app(config: Config | None = None) -> Flask:
             actieve_datums=actieve_datums,
             REACTIE_BEVESTIGD=bezichtiging.REACTIE_BEVESTIGD,
             vandaag=date.today().isoformat(),
+            wa_tekst=(
+                "Hi, I will give you a video call shortly from this number for the viewing at "
+                + " ".join(x for x in (g.pand.naam, getattr(g.pand, "plaats", "")) if x)
+                + ". Greetings, " + (AFZENDER_NAAM.split() or ["Steenhub"])[0]
+            ),
         )
 
     @app.route("/pand/<pand_slug>/bezichtiging/<token>/<actie>")

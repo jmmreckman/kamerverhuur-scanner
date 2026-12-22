@@ -704,3 +704,17 @@ def test_geen_reminder_als_al_bevestigd(app_client, verstuurde_mails):
                     data={"bezichtiging_id": "2"})
     assert verstuurde_mails == []
     assert sheet.get_bezichtiging(2)["reactie"] == "bevestigd"
+
+
+def test_whatsapp_knop_met_tekst_bij_videobezichtiging(app_client):
+    app_client.post("/login", data={"username": "beheerder", "password": "geheim123"})
+    app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen")
+    sheet = _fake_sheet_singleton["mahoniestraat"]
+    sheet.add_bezichtiging("2026-12-17", {
+        "tijd_start": "13:45", "tijd_eind": "14:00", "kamer": "Attic", "naam": "Jan Jansen",
+        "email": "jan@example.com", "telefoon": "", "bezichtiging": "Video call",
+        "bel_nummer": "06 12345678",
+    }, token="tok-wa")
+    body = app_client.get("/pand/mahoniestraat/aanmeldingen/bezichtigingen").get_data(as_text=True)
+    assert 'href="https://wa.me/31612345678?text=Hi%2C%20I%20will%20give%20you%20a%20video%20call' in body
+    assert "for the viewing at " in body

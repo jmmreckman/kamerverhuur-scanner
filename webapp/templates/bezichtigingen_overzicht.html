@@ -41,7 +41,7 @@
             {% endfor %}
           </select>
         </td>
-        <td style="white-space:nowrap">{{ b.bel_nummer }}{% set wa = b.bel_nummer|whatsapp_nummer %}{% if wa %} <a class="btn btn-secondary btn-xs js-wa-business" href="https://wa.me/{{ wa }}" data-nummer="{{ wa }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}</td>
+        <td style="white-space:nowrap">{{ b.bel_nummer }}{% set wa = b.bel_nummer|whatsapp_nummer %}{% if wa %} <a class="btn btn-secondary btn-xs js-wa-business" href="https://wa.me/{{ wa }}{% if b.manier == 'Video call' %}?text={{ wa_tekst|urlencode }}{% endif %}" data-nummer="{{ wa }}"{% if b.manier == 'Video call' %} data-tekst="{{ wa_tekst }}"{% endif %} target="_blank" rel="noopener">WhatsApp</a>{% endif %}</td>
         <td>{{ b.email }}</td>
         <td style="white-space:nowrap">
           {% if b.token and b.email and b.datum <= vandaag and b.interesse != 'ja' %}
@@ -143,7 +143,7 @@
 <script>
 if (/Android/i.test(navigator.userAgent)) {  // direct WhatsApp Business openen, niet de gewone WhatsApp
   document.querySelectorAll(".js-wa-business").forEach(function (a) {
-    a.href = "intent://send/?phone=" + a.dataset.nummer + "#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=" + encodeURIComponent(a.href) + ";end";
+    a.href = "intent://send/?phone=" + a.dataset.nummer + (a.dataset.tekst ? "&text=" + encodeURIComponent(a.dataset.tekst) : "") + "#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=" + encodeURIComponent(a.href) + ";end";
     a.removeAttribute("target");
   });
 }
