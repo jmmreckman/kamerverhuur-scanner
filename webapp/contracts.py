@@ -385,8 +385,12 @@ def bouw_bevestigingsmail(pand: Pand, metadata: dict, bold_link: str = "") -> di
 
 
 def _bouw_context(pand: Pand, form: ImmutableMultiDict) -> dict:
-    kale = form.get("kale_huurprijs", "").strip()
-    service = form.get("servicekosten", "").strip()
+    def bedrag(veld: str) -> str:
+        # In het contract staat al "EUR" voor het bedrag: geen dubbele valuta.
+        return form.get(veld, "").replace("€", "").strip()
+
+    kale = bedrag("kale_huurprijs")
+    service = bedrag("servicekosten")
     try:
         aantal_bewoners = int(form.get("aantal_bewoners", "").strip() or "1")
     except ValueError:
@@ -404,8 +408,8 @@ def _bouw_context(pand: Pand, form: ImmutableMultiDict) -> dict:
         "borgsteller_relatie": form.get("borgsteller_relatie", "").strip(),
         "kale_huurprijs": kale,
         "servicekosten": service,
-        "huurprijs": form.get("huurprijs", "").strip(),
-        "borg": form.get("borg", "").strip(),
+        "huurprijs": bedrag("huurprijs"),
+        "borg": bedrag("borg"),
         "aantal_bewoners": aantal_bewoners,
         "ingangsdatum": _datum_lang(form.get("ingangsdatum", "").strip()),
         "einddatum": _datum_lang(form.get("einddatum", "").strip()),

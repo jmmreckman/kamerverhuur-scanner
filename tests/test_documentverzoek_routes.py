@@ -477,7 +477,7 @@ def test_concept_contract_bevat_kamerprijs_en_ai_gegevens(app_client, fake_ai):
     contract = app_client.get(f"/pand/mahoniestraat/contracten/{match.group(1)}")
     body = contract.get_data(as_text=True)
     assert "Jane Doe" in body
-    assert "€930,00" in body
+    assert "EUR 930,00" in body and "EUR €" not in body
     assert "Rotterdam" in body  # geboorteplaats, uit de AI-uitlezing
 
 

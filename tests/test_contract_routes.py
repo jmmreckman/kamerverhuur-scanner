@@ -535,3 +535,11 @@ def test_contract_bewerken_van_getekend_contract_wordt_geweigerd(app_client):
 def test_contract_bewerken_onbekend_bestand_geeft_404(app_client):
     resp = app_client.get("/pand/mahoniestraat/contracten/onbekend.html/bewerken")
     assert resp.status_code == 404
+
+
+def test_contract_bedragen_zonder_dubbele_valuta(app_client):
+    bestandsnaam = _genereer_en_haal_bestandsnaam(
+        app_client, kale_huurprijs="€700,00", servicekosten="€230,00", huurprijs="€930,00", borg="€1.400,00")
+    body = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}").get_data(as_text=True)
+    assert "EUR 700,00" in body and "EUR 230,00" in body and "EUR 930,00" in body and "EUR 1.400,00" in body
+    assert "EUR €" not in body
