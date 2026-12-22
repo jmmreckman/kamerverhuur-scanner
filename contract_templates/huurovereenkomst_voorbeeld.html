@@ -139,9 +139,10 @@
 <h2>Article 6 - Deposit</h2>
 <p>{% if borg %}Upon signing, the tenant must pay a security deposit of EUR {{ borg }}.{% else %}[Fill
    in the security deposit amount, or state that no deposit applies.]{% endif %} The deposit will be
-   refunded within one month after the end of the rental agreement, provided there are no rent
-   arrears or damages. The deposit will only be refunded after proof of deregistration from this
-   address or proof of registration at a new address is provided.</p>
+   refunded within 14 days after the end of the rental agreement, or within 30 days if outstanding
+   rent, costs or damages are deducted from it. The tenant must deregister from this address in the
+   municipal register (BRP) when the rental agreement ends; the deposit will be refunded once proof of
+   deregistration from this address or proof of registration at a new address has been provided.</p>
 
 <h2>Article 7 - Service Charges &amp; Annual Settlement</h2>
 <p><strong>Annual settlement:</strong> If actual service charges are lower than the advance payment,
@@ -222,8 +223,9 @@
 </ul>
 
 {% if bijzonderheden %}
-<h2>Additional Agreements</h2>
-<p>{{ bijzonderheden }}</p>
+<h2>Article 17 - Additional Agreements</h2>
+{% for regel in bijzonderheden.splitlines() %}{% if regel.strip() %}<p>{{ regel.strip() }}</p>
+{% endif %}{% endfor %}
 {% endif %}
 <!-- ARTIKELEN:EINDE -->
 

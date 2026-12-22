@@ -2950,7 +2950,7 @@ def create_app(config: Config | None = None) -> Flask:
         sheet = SheetClient(config, pand)
         kamers = sheet.get_kamers()
         kamer_tenant = next((k for k in kamers if k.kamer == verzoek["kamer"]), None)
-        aantal_bewoners = len([k for k in kamers if k.naam]) or len(kamers) or 1
+        aantal_bewoners = len(kamers) or 1  # servicekosten worden over alle kamers verdeeld
 
         def _geld(bedrag):
             return f"€{format_bedrag_nl(bedrag)}" if bedrag is not None else ""
@@ -4185,7 +4185,7 @@ def create_app(config: Config | None = None) -> Flask:
             if request.form.get("schrijf_terug_naar_sheet") == "on" and not request.form.get("proefcontract"):
                 _schrijf_contract_terug_naar_sheet(sheet, kamers, kamer_naam, form)
             return redirect(url_for("contract_mailen", pand_slug=pand_slug, bestandsnaam=bestandsnaam))
-        aantal_bewoners = len([k for k in kamers if k.naam]) or len(kamers) or 1
+        aantal_bewoners = len(kamers) or 1  # servicekosten worden over alle kamers verdeeld
         # Query-param -> JS-attribuutnaam (zie de "velden"-map in contract_nieuw.html) van
         # velden die al zijn vooringevuld vanuit een aanmelding (Aanmeldingen > "Contract
         # maken") - die mogen niet worden overschreven door de gegevens van de kamer zelf.
