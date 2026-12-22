@@ -36,7 +36,7 @@
 
 <div class="todo-kop">
   <h1>{{ lijsten[lijst] }}</h1>
-  {% if tags %}
+  {% if tags and lijst != 'kopen' %}
   <div class="todo-weergave">
     <a href="{{ url_for('todo', lijst=lijst, weergave='prioriteit') }}" class="{{ 'actief' if weergave == 'prioriteit' }}">Prioriteit</a>
     <a href="{{ url_for('todo', lijst=lijst, weergave='pand') }}" class="{{ 'actief' if weergave == 'pand' }}">{{ per_label }}</a>

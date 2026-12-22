@@ -754,6 +754,8 @@ def create_app(config: Config | None = None) -> Flask:
         tags = _todo_tags(lijst, panden)
         if not tags:
             weergave = "prioriteit"  # prive: geen labels, dus alleen de prioriteitlijst
+        if lijst == "kopen":
+            weergave = "pand"  # kopen: alleen per winkel
         slugs = {p.slug for p in panden}
         zichtbaar = [t for t in aandacht.laad(config.state_dir)["taken"]
                      if _is_mijn_taak(t) and aandacht.lijst_van(t) == lijst

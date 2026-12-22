@@ -226,6 +226,10 @@ def test_todo_lijst_kopen_met_winkels(app_client):
     client.post("/todo/nieuw", data={"tekst": "Schroeven", "lijst": "kopen", "tag": "bouwmarkt"})
     body = client.get("/todo?lijst=kopen&weergave=pand").get_data(as_text=True)
     assert ">Kopen</a>" in body
-    assert "Per winkel" in body and "IKEA" in body and "Bouwmarkt" in body and "Overig" in body
+    assert "IKEA" in body and "Bouwmarkt" in body and "Overig" in body
     assert "Kastje" in body and "Schroeven" in body
     assert "Kastje" not in client.get("/todo?lijst=verbouwing").get_data(as_text=True)
+    # Kopen kent alleen de weergave per winkel.
+    standaard = client.get("/todo?lijst=kopen&weergave=prioriteit").get_data(as_text=True)
+    assert "Per winkel" not in standaard and ">Prioriteit</a>" not in standaard
+    assert 'data-tag="ikea"' in standaard
