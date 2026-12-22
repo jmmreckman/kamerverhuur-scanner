@@ -29,10 +29,10 @@ def genereer_advertentie(pand: Pand, kamer: Tenant) -> dict[str, str]:
         f"- Oppervlakte: {kamer.advertentie_oppervlakte}\n" if kamer.advertentie_oppervlakte else ""
     )
     beschikbaar_regel = (
-        f"- Beschikbaar per: {kamer.advertentie_beschikbaar_per}"
-        + (f" t/m {kamer.advertentie_beschikbaar_tot}" if kamer.advertentie_beschikbaar_tot else "")
+        f"- Beschikbaar per: {kamer.huur_vanaf}"
+        + (f" t/m {kamer.huur_tot_datum}" if kamer.huur_tot_datum else "")
         + "\n"
-        if kamer.advertentie_beschikbaar_per else "- Beschikbaar per: [vul datum in]\n"
+        if kamer.huur_vanaf else "- Beschikbaar per: [vul datum in]\n"
     )
     borg = kamer.vraag_borg if kamer.vraag_borg is not None else kamer.borg_bedrag
     borg_regel = f"- Waarborgsom: EUR {borg:.2f}\n" if borg is not None else ""

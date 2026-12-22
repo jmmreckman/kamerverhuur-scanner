@@ -1855,6 +1855,7 @@ def create_app(config: Config | None = None) -> Flask:
         sheet = SheetClient(config, g.pand)
         if request.method == "POST":
             bijgewerkt, gewisseld = 0, []
+            te_verversen: dict[str, str] = {}
             try:
                 for kamer in sheet.get_kamers():
                     sleutel = f"r_{kamer.row_index}_"
@@ -1873,6 +1874,8 @@ def create_app(config: Config | None = None) -> Flask:
                             velden[veld] = waarde.replace(" ", "").upper() or None
                         elif veld == "naam":
                             velden[veld] = waarde
+                        elif veld in ("contract_startdatum", "contract_einddatum"):
+                            velden[veld] = contracts._datum_lang(waarde) or None
                         else:
                             velden[veld] = waarde or None
                     if velden["naam"] != kamer.naam:
@@ -1881,10 +1884,12 @@ def create_app(config: Config | None = None) -> Flask:
                     if velden != _kamer_snapshot_velden(kamer):
                         sheet.update_kamer(row_index=kamer.row_index, **velden)
                         bijgewerkt += 1
+                        te_verversen[kamer.kamer] = kamer.naam
             except ValueError:
                 flash("Een bedrag kon niet gelezen worden - vul bv. 725,00 of 725 in. Niet alles is opgeslagen.")
                 return redirect(url_for("huurders_grid", pand_slug=pand_slug))
             flash(f"Opgeslagen: {bijgewerkt} kamer(s) bijgewerkt.")
+            _ververs_open_concepten(sheet, list(te_verversen), te_verversen)
             if gewisseld:
                 flash("Huurderwissel (vorige huurder gearchiveerd): " + "; ".join(gewisseld))
             return redirect(url_for("huurders", pand_slug=pand_slug))
@@ -1921,6 +1926,7 @@ def create_app(config: Config | None = None) -> Flask:
         kamers = sheet.get_kamers()
         bijgewerkt = toegevoegd = verwijderd = 0
         hernoemd, niet_weg = [], []
+        te_verversen: set[str] = set()
         idxs = [i for i in request.form.get("kolommen", "").split(",") if i]
         try:
             for idx in idxs:
@@ -1930,7 +1936,7 @@ def create_app(config: Config | None = None) -> Flask:
                 aanbod = dict(
                     prijs=None if kale is None else kale + (service or Decimal("0")),
                     oppervlakte=f("oppervlakte") or None,
-                    beschikbaar_per=f("beschikbaar_per") or None, beschikbaar_tot=f("beschikbaar_tot") or None,
+                    beschikbaar_per=None, beschikbaar_tot=None,
                     borg=None if kale is None else kale * 2, aanbod_verhuurd=status == "verhuurd",
                     studenten_verplicht=f("studenten") == "on", aanbod_optie=status == "optie",
                 )
@@ -1961,6 +1967,15 @@ def create_app(config: Config | None = None) -> Flask:
                     velden["kamer"] = naam
                     sheet.update_kamer(row_index=kamer.row_index, **velden)
                     hernoemd.append(f"{kamer.kamer} → {naam}")
+                    kamer = dataclasses.replace(kamer, kamer=naam)
+                # Begin/einde huur: hetzelfde veld als in de Huurders-grid.
+                start_in = contracts._datum_lang(f("start")) or None
+                eind_in = contracts._datum_lang(f("eind")) or None
+                datums_gewijzigd = (start_in, eind_in) != (kamer.contract_startdatum, kamer.contract_einddatum)
+                if datums_gewijzigd:
+                    velden = _kamer_snapshot_velden(kamer)
+                    velden.update(contract_startdatum=start_in, contract_einddatum=eind_in)
+                    sheet.update_kamer(row_index=kamer.row_index, **velden)
                 oud = (kamer.beschikbaar, kamer.advertentie_prijs, kamer.advertentie_oppervlakte,
                        kamer.advertentie_beschikbaar_per, kamer.advertentie_beschikbaar_tot,
                        kamer.advertentie_borg, kamer.aanbod_verhuurd, kamer.studenten_verplicht,
@@ -1974,12 +1989,15 @@ def create_app(config: Config | None = None) -> Flask:
                 if oud != nieuw:
                     sheet.update_aanbod(kamer.row_index, beschikbaar, kamer.advertentie_omschrijving,
                                         kamer.advertentie_map_id, **aanbod)
-                if oud != nieuw or huur_gewijzigd:
+                if oud != nieuw or huur_gewijzigd or datums_gewijzigd:
                     bijgewerkt += 1
+                if huur_gewijzigd or datums_gewijzigd:
+                    te_verversen.add(kamer.kamer)
         except ValueError:
             flash("Een bedrag kon niet gelezen worden - vul bv. 725,00 of 725 in. Niet alles is opgeslagen.")
             return redirect(url_for("kamers_grid", pand_slug=pand_slug))
         flash(f"Opgeslagen: {bijgewerkt} bijgewerkt, {toegevoegd} toegevoegd, {verwijderd} verwijderd.")
+        _ververs_open_concepten(sheet, te_verversen)
         if hernoemd:
             flash("Kamer hernoemd (ook in historie, aanmeldingen, foto's en WWSO-rapporten): " + ", ".join(hernoemd))
         if niet_weg:
@@ -2372,8 +2390,11 @@ def create_app(config: Config | None = None) -> Flask:
             omschrijving = request.form.get("omschrijving", "").strip() or None
             prijs = request.form.get("advertentie_prijs", "").strip() if "advertentie_prijs" in request.form else None
             oppervlakte = request.form.get("advertentie_oppervlakte", "").strip() or None
-            beschikbaar_per = request.form.get("advertentie_beschikbaar_per", "").strip() or None
-            beschikbaar_tot = request.form.get("advertentie_beschikbaar_tot", "").strip() or None
+            # Begin/einde huur vul je in bij Kamers of Huurders (contract_startdatum/-einddatum).
+            beschikbaar_per = (request.form.get("advertentie_beschikbaar_per", "").strip() or None
+                               if "advertentie_beschikbaar_per" in request.form else kamer.advertentie_beschikbaar_per)
+            beschikbaar_tot = (request.form.get("advertentie_beschikbaar_tot", "").strip() or None
+                               if "advertentie_beschikbaar_tot" in request.form else kamer.advertentie_beschikbaar_tot)
             borg = request.form.get("advertentie_borg", "").strip() if "advertentie_borg" in request.form else None
             try:
                 # Prijs en borg komen uit "Kamers bewerken" (kale huur + servicekosten).
@@ -2952,7 +2973,14 @@ def create_app(config: Config | None = None) -> Flask:
             "einddatum": "",
             "bijzonderheden": "",
         }
-        return contracts.genereer_contract(pand_slug, pand, ImmutableMultiDict(form_data), config.state_dir)
+        bestandsnaam = contracts.genereer_contract(pand_slug, pand, ImmutableMultiDict(form_data), config.state_dir)
+        # De kandidaat meteen op de kamer zetten (Huurders), zodat zijn gegevens
+        # op één plek staan; een huidige huurder gaat naar Oude huurders.
+        try:
+            _schrijf_contract_terug_naar_sheet(sheet, kamers, verzoek["kamer"], form_data, pand=pand)
+        except Exception:
+            app.logger.exception("Kandidaat op de kamer zetten mislukt (pand %s, kamer %s).", pand_slug, verzoek["kamer"])
+        return bestandsnaam
 
     def _verwerk_documenten_met_ai(pand, pand_slug: str, verzoek: dict) -> None:
         """De "magie": leest de zojuist geuploade documenten (+ het eerder
@@ -3788,7 +3816,7 @@ def create_app(config: Config | None = None) -> Flask:
 
     # --- Contracten ---
 
-    def _schrijf_contract_terug_naar_sheet(sheet: SheetClient, kamers, kamer_naam: str, velden) -> None:
+    def _schrijf_contract_terug_naar_sheet(sheet: SheetClient, kamers, kamer_naam: str, velden, pand=None) -> None:
         """Schrijft contractgegevens terug naar de Huurders-sheet voor deze
         kamer (archiveert eerst de vertrekkende huurder als de naam wijzigt) -
         `velden` ondersteunt .get() net als request.form (huurder_naam, email,
@@ -3799,6 +3827,7 @@ def create_app(config: Config | None = None) -> Flask:
         contractmetadata i.p.v. een live formulier), zodat een proefcontract
         dat pas bij het tekenverzoek definitief wordt alsnog kan worden
         teruggeschreven. Doet niets als de kamer niet (meer) bestaat."""
+        pand = pand or g.pand
         bestaande = next((k for k in kamers if k.kamer == kamer_naam), None)
         if bestaande is None:
             return
@@ -3807,10 +3836,12 @@ def create_app(config: Config | None = None) -> Flask:
             # een andere huurder komt voor deze kamer in de plaats - bewaar de
             # vertrekkende huurder nog even (zie Huurders-pagina).
             sheet.archiveer_vertrokken_huurder(bestaande)
-            drive_sync.verhuis_naar_oude_huurders(config, g.pand, bestaande.naam)
+            drive_sync.verhuis_naar_oude_huurders(config, pand, bestaande.naam)
         nieuwe_huurder = bool(nieuwe_naam) and nieuwe_naam != bestaande.naam
         if nieuwe_huurder:
-            drive_sync.maak_huurder_map(config, g.pand, nieuwe_naam)
+            drive_sync.maak_huurder_map(config, pand, nieuwe_naam)
+        # Nieuwe huurder: niets van de vorige huurder overnemen.
+        oud = None if nieuwe_huurder else bestaande
         kale = velden.get("kale_huurprijs", "").strip()
         service = velden.get("servicekosten", "").strip()
         borg = velden.get("borg", "").strip()
@@ -3857,18 +3888,114 @@ def create_app(config: Config | None = None) -> Flask:
             kale_huurprijs=parse_bedrag(kale) if kale else bestaande.kale_huurprijs,
             servicekosten=parse_bedrag(service) if service else bestaande.servicekosten,
             contract_einddatum=nieuwe_einddatum,
-            opmerking=bestaande.opmerking,
-            email=velden.get("email", "").strip() or bestaande.email,
-            telefoonnummer=bestaande.telefoonnummer,
-            geboortedatum=velden.get("geboortedatum", "").strip() or bestaande.geboortedatum,
-            geboorteplaats=velden.get("geboorteplaats", "").strip() or bestaande.geboorteplaats,
-            studentnummer=velden.get("studentnummer", "").strip() or bestaande.studentnummer,
-            studierichting=velden.get("studierichting", "").strip() or bestaande.studierichting,
-            borgsteller_naam=velden.get("borgsteller_naam", "").strip() or bestaande.borgsteller_naam,
-            borgsteller_relatie=velden.get("borgsteller_relatie", "").strip() or bestaande.borgsteller_relatie,
-            contract_startdatum=ingangsdatum_in or bestaande.contract_startdatum,
-            borg_bedrag=parse_bedrag(borg) if borg else bestaande.borg_bedrag,
+            opmerking=getattr(oud, "opmerking", None),
+            email=velden.get("email", "").strip() or getattr(oud, "email", None),
+            telefoonnummer=(velden.get("telefoonnummer") or "").strip() or getattr(oud, "telefoonnummer", None),
+            geboortedatum=velden.get("geboortedatum", "").strip() or getattr(oud, "geboortedatum", None),
+            geboorteplaats=velden.get("geboorteplaats", "").strip() or getattr(oud, "geboorteplaats", None),
+            studentnummer=velden.get("studentnummer", "").strip() or getattr(oud, "studentnummer", None),
+            studierichting=velden.get("studierichting", "").strip() or getattr(oud, "studierichting", None),
+            borgsteller_naam=velden.get("borgsteller_naam", "").strip() or getattr(oud, "borgsteller_naam", None),
+            borgsteller_relatie=velden.get("borgsteller_relatie", "").strip() or getattr(oud, "borgsteller_relatie", None),
+            contract_startdatum=ingangsdatum_in or getattr(oud, "contract_startdatum", None),
+            borg_bedrag=parse_bedrag(borg) if borg else getattr(oud, "borg_bedrag", None),
         )
+
+    def _iso_datum(waarde) -> str:
+        """dd-mm-jjjj -> jjjj-mm-dd (zoals het contractformulier het verwacht)."""
+        try:
+            return datetime.strptime((waarde or "").strip(), "%d-%m-%Y").strftime("%Y-%m-%d")
+        except ValueError:
+            return (waarde or "").strip()
+
+    def _geld_nl(bedrag) -> str:
+        return f"€{format_bedrag_nl(bedrag)}" if bedrag is not None else ""
+
+    def _concept_velden_uit_grids(kamer: Tenant | None, basis: dict, huurder_ook: bool) -> dict:
+        """De velden van een concept-huurcontract, met de gegevens uit de grids
+        als enige bron: bedragen uit Kamers (kale huur + servicekosten, totale
+        huur en borg = 2x kale) en - als `huurder_ook` - de huurdergegevens en
+        begin/einde huur uit Huurders. Overige velden (kameromschrijving,
+        bijzonderheden, ...) komen uit `basis`."""
+        velden = dict(basis)
+        if kamer is None:
+            return velden
+        for veld, waarde in (("kale_huurprijs", kamer.vraag_kale_huurprijs),
+                             ("servicekosten", kamer.vraag_servicekosten),
+                             ("huurprijs", kamer.vraag_totaal), ("borg", kamer.vraag_borg)):
+            if waarde is not None:
+                velden[veld] = _geld_nl(waarde)
+        if huurder_ook and kamer.naam:
+            velden.update(
+                huurder_naam=kamer.naam, email=kamer.email or "",
+                geboortedatum=kamer.geboortedatum or "", geboorteplaats=kamer.geboorteplaats or "",
+                studentnummer=kamer.studentnummer or "", studierichting=kamer.studierichting or "",
+                borgsteller_naam=kamer.borgsteller_naam or "", borgsteller_relatie=kamer.borgsteller_relatie or "",
+                ingangsdatum=_iso_datum(kamer.contract_startdatum), einddatum=_iso_datum(kamer.contract_einddatum),
+            )
+        return velden
+
+    def _open_concepten(pand_slug: str, kamer_naam: str) -> list[str]:
+        """Nog niet ondertekende concepten van deze kamer waarvoor (nog) geen
+        ondertekenronde loopt - die mogen automatisch worden bijgewerkt."""
+        return [
+            b for b in contracts.list_contracten_voor_kamer(pand_slug, kamer_naam, config.state_dir)
+            if not contracts.is_getekend_contract(b)
+            and ondertekenen.lees_ondertekenronde(pand_slug, b, config.state_dir) is None
+            and contracts.lees_metadata(pand_slug, b, config.state_dir).get("kamer") == kamer_naam
+        ]
+
+    def _ververs_open_concepten(sheet, kamernamen, oude_huurders: dict | None = None) -> int:
+        """Bouwt de open concepten van deze kamers opnieuw op uit de grids (na het
+        opslaan van Kamers of Huurders). `oude_huurders` = kamer -> huurdernaam
+        vóór het opslaan, zodat een gecorrigeerde naam ook meegaat."""
+        if not kamernamen:
+            return 0
+        pand_slug = g.pand.slug
+        kamers = {k.kamer: k for k in sheet.get_kamers()}
+        bijgewerkt = 0
+        for kamer_naam in kamernamen:
+            kamer = kamers.get(kamer_naam)
+            if kamer is None:
+                continue
+            for bestandsnaam in _open_concepten(pand_slug, kamer_naam):
+                metadata = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir)
+                basis = contracts._form_uit_metadata(metadata).to_dict()
+                huurder = metadata.get("huurder_naam", "")
+                huurder_ook = bool(kamer.naam) and huurder in (kamer.naam, (oude_huurders or {}).get(kamer_naam))
+                velden = _concept_velden_uit_grids(kamer, basis, huurder_ook)
+                if velden == basis:
+                    continue
+                nieuw = contracts.bewerk_contract(pand_slug, g.pand, bestandsnaam, ImmutableMultiDict(velden), config.state_dir)
+                if nieuw != bestandsnaam:
+                    documentverzoek.hernoem_concept_verwijzing(pand_slug, bestandsnaam, nieuw, config.state_dir)
+                bijgewerkt += 1
+                if huurder_ook:
+                    _zet_huurder_bedragen_naar_kamer(sheet, kamer)
+        if bijgewerkt:
+            flash(f"{bijgewerkt} concept-huurcontract(en) bijgewerkt.")
+        return bijgewerkt
+
+    def _maak_kamer_leeg(sheet, kamer: Tenant) -> None:
+        """Haalt de huurder van de kamer (zonder archiveren: hij verhuist naar
+        een andere kamer). De huur van de kamer blijft staan."""
+        velden = _kamer_snapshot_velden(kamer)
+        for veld in ("iban", "zoekwoord", "contract_einddatum", "opmerking", "email", "telefoonnummer",
+                     "geboortedatum", "geboorteplaats", "studentnummer", "studierichting",
+                     "borgsteller_naam", "borgsteller_relatie", "contract_startdatum", "borg_bedrag"):
+            velden[veld] = None
+        velden["naam"] = ""
+        sheet.update_kamer(row_index=kamer.row_index, **velden)
+
+    def _zet_huurder_bedragen_naar_kamer(sheet, kamer: Tenant) -> None:
+        """De huurder van een open concept betaalt de huur van de kamer."""
+        if kamer.vraag_kale_huurprijs is None:
+            return
+        velden = _kamer_snapshot_velden(kamer)
+        velden.update(kale_huurprijs=kamer.vraag_kale_huurprijs, servicekosten=kamer.vraag_servicekosten,
+                      verwacht_bedrag=kamer.vraag_totaal, borg_bedrag=kamer.vraag_borg)
+        if velden != _kamer_snapshot_velden(kamer):
+            sheet.update_kamer(row_index=kamer.row_index, **velden)
 
     def _bevestiging_metadata(pand_slug: str, getekend_bestandsnaam: str, sheet_kamers) -> dict:
         """Metadata (huurder_naam, kamer, email) voor de bevestigingsmail bij
@@ -4029,14 +4156,17 @@ def create_app(config: Config | None = None) -> Flask:
         sheet = SheetClient(config, g.pand)
         kamers = sheet.get_kamers()
         if request.method == "POST":
-            bestandsnaam = contracts.genereer_contract(pand_slug, g.pand, request.form, config.state_dir)
+            # Bedragen komen altijd uit de Kamers-grid (vaste uitkomsten).
+            kamer_rij = next((k for k in kamers if k.kamer == request.form.get("kamer", "").strip()), None)
+            form = ImmutableMultiDict(_concept_velden_uit_grids(kamer_rij, request.form.to_dict(), False))
+            bestandsnaam = contracts.genereer_contract(pand_slug, g.pand, form, config.state_dir)
             # Gegevens ook terugschrijven naar de Huurders-sheet, zodat ze bij een
             # volgend contract (of op de Huurders-pagina) meteen weer klaarstaan -
             # optioneel, sommige contracten zijn een proefversie waarvoor dat nog
             # niet gewenst is (zie het vinkje op het formulier).
             kamer_naam = request.form.get("kamer", "").strip()
             if request.form.get("schrijf_terug_naar_sheet") == "on" and not request.form.get("proefcontract"):
-                _schrijf_contract_terug_naar_sheet(sheet, kamers, kamer_naam, request.form)
+                _schrijf_contract_terug_naar_sheet(sheet, kamers, kamer_naam, form)
             return redirect(url_for("contract_mailen", pand_slug=pand_slug, bestandsnaam=bestandsnaam))
         aantal_bewoners = len([k for k in kamers if k.naam]) or len(kamers) or 1
         # Query-param -> JS-attribuutnaam (zie de "velden"-map in contract_nieuw.html) van
@@ -4063,27 +4193,51 @@ def create_app(config: Config | None = None) -> Flask:
             contracts.lees_contract(pand_slug, bestandsnaam, config.state_dir)
         except FileNotFoundError:
             abort(404)
+        sheet = SheetClient(config, g.pand)
+        metadata = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir)
+        kamers = sheet.get_kamers()
+        per_naam = {k.kamer: k for k in kamers}
+        huidige = per_naam.get(metadata.get("kamer", ""))
+        # Staat de kandidaat al op de kamer (Huurders), dan zijn de Huurders- en
+        # Kamers-grid de enige bron; hier alleen nog de contract-eigen velden.
+        vast = bool(huidige and huidige.naam and huidige.naam == metadata.get("huurder_naam"))
         if request.method == "POST":
-            oude_naam = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir).get("huurder_naam", "")
-            nieuw = contracts.bewerk_contract(pand_slug, g.pand, bestandsnaam, request.form, config.state_dir)
+            basis = request.form.to_dict()
+            nieuwe_kamer = per_naam.get(basis.get("kamer", ""))
+            if vast and nieuwe_kamer is not None and nieuwe_kamer.kamer != huidige.kamer:
+                # Kiest de kandidaat toch een andere kamer: hij verhuist mee.
+                kandidaat = _concept_velden_uit_grids(huidige, basis, True)
+                kandidaat["telefoonnummer"] = huidige.telefoonnummer or ""
+                _schrijf_contract_terug_naar_sheet(sheet, kamers, nieuwe_kamer.kamer, kandidaat)
+                _maak_kamer_leeg(sheet, huidige)
+                nieuwe_kamer = next(k for k in sheet.get_kamers() if k.kamer == nieuwe_kamer.kamer)
+                velden = _concept_velden_uit_grids(nieuwe_kamer, kandidaat, True)
+            elif vast:
+                velden = _concept_velden_uit_grids(huidige, basis, True)
+            else:
+                velden = _concept_velden_uit_grids(nieuwe_kamer, basis, False)
+            oude_naam = metadata.get("huurder_naam", "")
+            nieuw = contracts.bewerk_contract(pand_slug, g.pand, bestandsnaam, ImmutableMultiDict(velden), config.state_dir)
             if nieuw != bestandsnaam:
                 documentverzoek.hernoem_concept_verwijzing(pand_slug, bestandsnaam, nieuw, config.state_dir)
                 bestandsnaam = nieuw
-            # Corrigeert de beheerder hier de naam (bv. een fout uitgelezen
-            # ID-naam), dan de al aangemaakte Drive-map meeverhuizen zodat
-            # documenten en contract in dezelfde, juist benoemde map blijven.
-            nieuwe_naam = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir).get("huurder_naam", "")
-            drive_sync.hernoem_huurder_map(config, g.pand, oude_naam, nieuwe_naam)
+            if vast:
+                kamer_nu = next((k for k in sheet.get_kamers() if k.kamer == velden.get("kamer")), None)
+                if kamer_nu is not None:
+                    _zet_huurder_bedragen_naar_kamer(sheet, kamer_nu)
+            else:
+                # Corrigeert de beheerder hier de naam (bv. een fout uitgelezen
+                # ID-naam), dan de al aangemaakte Drive-map meeverhuizen.
+                drive_sync.hernoem_huurder_map(config, g.pand, oude_naam, velden.get("huurder_naam", ""))
             flash("Concept-huurcontract bijgewerkt.")
             return redirect(url_for("contracten_overzicht", pand_slug=pand_slug))
-        metadata = contracts.lees_metadata(pand_slug, bestandsnaam, config.state_dir)
-        try:
-            kamers = SheetClient(config, g.pand).get_kamers()
-        except Exception:
-            app.logger.exception("Kamers ophalen voor contract bewerken mislukt.")
-            kamers = []
+        velden = _concept_velden_uit_grids(huidige, contracts._form_uit_metadata(metadata).to_dict(), vast)
+        weergave = dict(metadata, **velden)
+        weergave["ingangsdatum_iso"] = velden.get("ingangsdatum", "")
+        weergave["einddatum_iso"] = velden.get("einddatum", "")
         return render_template(
-            "contract_bewerken.html", bestandsnaam=bestandsnaam, metadata=metadata, kamers=kamers
+            "contract_bewerken.html", bestandsnaam=bestandsnaam, metadata=weergave, kamers=kamers,
+            vast=vast, rij=huidige.row_index if huidige else None,
         )
 
     @app.route("/pand/<pand_slug>/contracten/<bestandsnaam>")

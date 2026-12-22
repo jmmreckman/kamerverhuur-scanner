@@ -1200,3 +1200,4 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 /* Losse kaartjes direct op de pagina (geen omhullende kaart). */
 .losse-lijst > .item-box { background: var(--surface); box-shadow: var(--shadow); }
 .losse-lijst > .item-box:last-child { margin-bottom: 0; }
+input[readonly] { background: var(--surface-alt); color: var(--muted); cursor: default; }

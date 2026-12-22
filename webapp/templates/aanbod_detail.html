@@ -6,7 +6,7 @@
   <p class="muted">
     {{ (kamer.vraag_totaal if kamer.vraag_totaal is not none else kamer.verwacht_bedrag)|eur }} / month
     {%- if kamer.advertentie_oppervlakte %} · {{ kamer.advertentie_oppervlakte }}{% endif %}
-    {%- if kamer.advertentie_beschikbaar_per %} · available from {{ kamer.advertentie_beschikbaar_per }}{% if kamer.advertentie_beschikbaar_tot %} to {{ kamer.advertentie_beschikbaar_tot }}{% endif %}{% endif %}
+    {%- if kamer.huur_vanaf %} · available from {{ kamer.huur_vanaf }}{% if kamer.huur_tot_datum %} to {{ kamer.huur_tot_datum }}{% endif %}{% endif %}
   </p>
   {% set borg = kamer.vraag_borg if kamer.vraag_borg is not none else kamer.borg_bedrag %}
   {% if borg is not none %}

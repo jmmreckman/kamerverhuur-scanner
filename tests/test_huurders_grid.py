@@ -156,4 +156,41 @@ def test_nieuw_contract_vult_kamerhuur_en_borg_voor(ctx):
     body = c.get("/pand/mahoniestraat/contracten/nieuw").get_data(as_text=True)
     assert 'data-kale="€600,00"' in body and 'data-service="€125,00"' in body
     assert 'data-totaal="€725,00"' in body and 'data-borg="€1.200,00"' in body
-    assert "huur-rekenen.js" in body
+
+
+def test_concept_volgt_kamers_en_huurders_grid(ctx, monkeypatch):
+    """Concept maken zet de kandidaat op de kamer; opslaan van Kamers (huur) of
+    Huurders (begin huur) werkt het open concept direct bij."""
+    import webapp.app as appmodule
+    from webapp import contracts
+    monkeypatch.setattr(appmodule.drive_sync, "maak_huurder_map", lambda *a, **k: None)
+    c, config = ctx
+    client = DbClient(config, _pand())
+    rid = client.voeg_kamer_toe("Attic")
+    client.zet_kamer_huur(rid, Decimal("600"), Decimal("125"))
+    _login(c)
+    c.post("/pand/mahoniestraat/contracten/nieuw", data={
+        "kamer": "Attic", "huurder_naam": "Jan Jansen", "email": "jij@example.com",
+        "ingangsdatum": "2027-02-01", "huurprijs": "1", "schrijf_terug_naar_sheet": "on",
+    })
+    kamer = DbClient(config, _pand()).get_kamers()[0]
+    assert kamer.naam == "Jan Jansen" and kamer.contract_startdatum == "01-02-2027"
+    assert kamer.verwacht_bedrag == Decimal("725.00") and kamer.borg_bedrag == Decimal("1200.00")
+    (bestand,) = [b for b in contracts.list_contracten("mahoniestraat", config.state_dir)]
+
+    c.post("/pand/mahoniestraat/kamers/grid", data={
+        "kolommen": str(rid), f"k_{rid}_kamer": "Attic", f"k_{rid}_status": "verborgen",
+        f"k_{rid}_kale": "650", f"k_{rid}_service": "125", f"k_{rid}_start": "01-03-2027", f"k_{rid}_eind": "",
+    })
+    meta = contracts.lees_metadata("mahoniestraat", bestand, config.state_dir)
+    assert meta["kale_huurprijs"] == "€650,00" and meta["borg"] == "1.300,00" and meta["huurprijs"] == "775,00"
+    assert meta["ingangsdatum_iso"] == "2027-03-01"
+    kamer = DbClient(config, _pand()).get_kamers()[0]
+    assert kamer.verwacht_bedrag == Decimal("775.00") and kamer.contract_startdatum == "01-03-2027"
+
+    c.post("/pand/mahoniestraat/huurders/grid", data={
+        f"r_{rid}_naam": "Jan Jansen", f"r_{rid}_contract_startdatum": "15-03-2027",
+        f"r_{rid}_studentnummer": "123456",
+    })
+    meta = contracts.lees_metadata("mahoniestraat", bestand, config.state_dir)
+    assert meta["ingangsdatum_iso"] == "2027-03-15" and meta["studentnummer"] == "123456"

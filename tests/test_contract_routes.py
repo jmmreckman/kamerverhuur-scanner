@@ -441,11 +441,13 @@ def test_contractsjabloon_vereist_alle_panden_toegang(app_client, tmp_path):
 
 
 def test_contract_bewerken_toont_ingevulde_velden(app_client):
-    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client, geboorteplaats="Rotterdam", studentnummer="123456")
+    # Kandidaat staat (nog) niet op de kamer: gegevens uit het concept zelf.
+    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client, huurder_naam="Anna de Vries",
+                                                  geboorteplaats="Rotterdam", studentnummer="123456")
     resp = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken")
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
-    assert 'value="Pieter Brouwer"' in body
+    assert 'value="Anna de Vries"' in body
     assert 'value="Rotterdam"' in body
     assert 'value="123456"' in body
     assert 'value="2026-07-01"' in body  # ingangsdatum
@@ -474,12 +476,12 @@ def test_contract_bewerken_kamer_kiezen_uit_kamers_van_het_huis(app_client, monk
 
 
 def test_contract_bewerken_post_werkt_gegevens_bij_zonder_sheet_te_raken(app_client):
+    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client, huurder_naam="Anna de Vries")
     FakeSheetClient.laatste_update = None
-    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
     resp = app_client.post(
         f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken",
         data={
-            "kamer": "1", "huurder_naam": "Pieter Brouwer - gecorrigeerd", "huurprijs": "919,00",
+            "kamer": "1", "huurder_naam": "Anna de Vries - gecorrigeerd", "huurprijs": "919,00",
             "ingangsdatum": "2026-08-01", "borg": "1000,00", "email": "pieter@example.com",
         },
         follow_redirects=True,
@@ -487,10 +489,10 @@ def test_contract_bewerken_post_werkt_gegevens_bij_zonder_sheet_te_raken(app_cli
     assert resp.status_code == 200
     assert "bijgewerkt" in resp.get_data(as_text=True).lower()
 
-    bestandsnaam = bestandsnaam.replace("pieter-brouwer", "pieter-brouwer-gecorrigeerd")
+    bestandsnaam = bestandsnaam.replace("anna-de-vries", "anna-de-vries-gecorrigeerd")
     contract_resp = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}")
     body = contract_resp.get_data(as_text=True)
-    assert "Pieter Brouwer - gecorrigeerd" in body
+    assert "Anna de Vries - gecorrigeerd" in body
     assert "01-08-2026" in body  # nieuwe ingangsdatum
 
     # De sheet wordt hierbij niet aangeraakt - dat gebeurt pas bij "Verzoek tot tekenen"
@@ -512,16 +514,16 @@ def test_contract_bewerken_gecorrigeerde_naam_hernoemt_drive_map(app_client, mon
         appmodule.drive_sync, "hernoem_huurder_map",
         lambda config, pand, oude, nieuwe: hernoemingen.append((oude, nieuwe)) or True,
     )
-    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
+    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client, huurder_naam="Anna de Vries")
     app_client.post(
         f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken",
         data={
-            "kamer": "1", "huurder_naam": "Pieter Andras Brouwer", "huurprijs": "919,00",
-            "ingangsdatum": "2026-07-01", "borg": "1000,00", "email": "pieter@example.com",
+            "kamer": "1", "huurder_naam": "Anna Maria de Vries", "huurprijs": "919,00",
+            "ingangsdatum": "2026-07-01", "borg": "1000,00", "email": "anna@example.com",
         },
         follow_redirects=True,
     )
-    assert ("Pieter Brouwer", "Pieter Andras Brouwer") in hernoemingen
+    assert ("Anna de Vries", "Anna Maria de Vries") in hernoemingen
 
 
 def test_contract_bewerken_van_getekend_contract_wordt_geweigerd(app_client):
@@ -537,9 +539,35 @@ def test_contract_bewerken_onbekend_bestand_geeft_404(app_client):
     assert resp.status_code == 404
 
 
-def test_contract_bedragen_zonder_dubbele_valuta(app_client):
+def test_contract_bedragen_zonder_dubbele_valuta(app_client, monkeypatch):
+    from dataclasses import replace
+    kamer = replace(KAMER_1, kamer_kale_huurprijs=Decimal("700"), kamer_servicekosten=Decimal("230"))
+    monkeypatch.setattr(FakeSheetClient, "get_kamers", lambda self: [kamer])
+    # Ook als er andere bedragen worden ingestuurd: de Kamers-grid is de bron.
     bestandsnaam = _genereer_en_haal_bestandsnaam(
-        app_client, kale_huurprijs="€700,00", servicekosten="€230,00", huurprijs="€930,00", borg="€1.400,00")
+        app_client, kale_huurprijs="€1,00", servicekosten="€2,00", huurprijs="€3,00", borg="€4,00")
     body = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}").get_data(as_text=True)
     assert "EUR 700,00" in body and "EUR 230,00" in body and "EUR 930,00" in body and "EUR 1.400,00" in body
     assert "EUR €" not in body
+
+
+
+def test_concept_van_kandidaat_op_de_kamer_volgt_de_grids(app_client, monkeypatch):
+    from dataclasses import replace
+    kamer = replace(KAMER_1, email="pieter@example.com", contract_startdatum="01-09-2026",
+                    kamer_kale_huurprijs=Decimal("700"), kamer_servicekosten=Decimal("230"))
+    monkeypatch.setattr(FakeSheetClient, "get_kamers", lambda self: [kamer])
+    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)  # Pieter Brouwer = huurder op kamer 1
+    body = app_client.get(f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken").get_data(as_text=True)
+    assert 'name="huurder_naam" readonly' in body and 'name="borg" readonly' in body
+    assert 'value="2026-09-01"' in body  # begin huur uit de Huurders-grid
+    # Ingestuurde huurdergegevens en bedragen tellen niet: de grids zijn de bron.
+    app_client.post(f"/pand/mahoniestraat/contracten/{bestandsnaam}/bewerken", data={
+        "kamer": "1", "huurder_naam": "Iemand Anders", "huurprijs": "1,00", "borg": "1,00",
+        "ingangsdatum": "2030-01-01", "bijzonderheden": "Fiets in de schuur",
+    })
+    from webapp import contracts
+    meta = contracts.lees_metadata("mahoniestraat", bestandsnaam, ".")
+    assert meta["huurder_naam"] == "Pieter Brouwer" and meta["ingangsdatum_iso"] == "2026-09-01"
+    assert meta["huurprijs"] == "930,00" and meta["borg"] == "1.400,00"
+    assert meta["bijzonderheden"] == "Fiets in de schuur"

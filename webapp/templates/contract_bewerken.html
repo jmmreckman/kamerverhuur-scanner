@@ -8,38 +8,38 @@
 
 <div class="card">
   <form method="post">
-    <h2>Huurder</h2>
+    <h2>Huurder{% if vast %} <a class="btn btn-secondary btn-xs" href="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}#k-{{ rij }}">Aanpassen</a>{% endif %}</h2>
     <label>Naam huurder
-      <input type="text" name="huurder_naam" value="{{ metadata.huurder_naam or '' }}" required>
+      <input type="text" name="huurder_naam"{% if vast %} readonly{% endif %} value="{{ metadata.huurder_naam or '' }}" required>
     </label>
     <label>Geboortedatum
-      <input type="text" name="geboortedatum" placeholder="dd-mm-jjjj" value="{{ metadata.geboortedatum or '' }}">
+      <input type="text" name="geboortedatum"{% if vast %} readonly{% endif %} placeholder="dd-mm-jjjj" value="{{ metadata.geboortedatum or '' }}">
     </label>
     <label>Geboorteplaats / land
-      <input type="text" name="geboorteplaats" placeholder="bv. Tatabánya, Hongarije" value="{{ metadata.geboorteplaats or '' }}">
+      <input type="text" name="geboorteplaats"{% if vast %} readonly{% endif %} placeholder="bv. Tatabánya, Hongarije" value="{{ metadata.geboorteplaats or '' }}">
     </label>
     <label>Studentnummer
-      <input type="text" name="studentnummer" value="{{ metadata.studentnummer or '' }}">
+      <input type="text" name="studentnummer"{% if vast %} readonly{% endif %} value="{{ metadata.studentnummer or '' }}">
     </label>
     <label>Studierichting
-      <input type="text" name="studierichting" value="{{ metadata.studierichting or '' }}">
+      <input type="text" name="studierichting"{% if vast %} readonly{% endif %} value="{{ metadata.studierichting or '' }}">
     </label>
     <label>E-mailadres huurder (voor het versturen van het concept-contract)
-      <input type="email" name="email" value="{{ metadata.email or '' }}" multiple>
+      <input type="email" name="email"{% if vast %} readonly{% endif %} value="{{ metadata.email or '' }}" multiple>
     </label>
 
     <h2>Borgsteller (optioneel)</h2>
     <label>Naam borgsteller
-      <input type="text" name="borgsteller_naam" value="{{ metadata.borgsteller_naam or '' }}">
+      <input type="text" name="borgsteller_naam"{% if vast %} readonly{% endif %} value="{{ metadata.borgsteller_naam or '' }}">
     </label>
     <label>Relatie tot huurder
-      <input type="text" name="borgsteller_relatie" placeholder="bv. Vader" value="{{ metadata.borgsteller_relatie or '' }}">
+      <input type="text" name="borgsteller_relatie"{% if vast %} readonly{% endif %} placeholder="bv. Vader" value="{{ metadata.borgsteller_relatie or '' }}">
     </label>
     <label>E-mailadres borgsteller (voor het verzoek tot ondertekenen, alleen nodig als er een borgsteller is)
       <input type="email" name="borgsteller_email" value="{{ metadata.borgsteller_email or '' }}" multiple>
     </label>
 
-    <h2>Kamer en huurprijs</h2>
+    <h2>Kamer en huurprijs{% if rij %} <a class="btn btn-secondary btn-xs" href="{{ url_for('kamers_grid', pand_slug=huidig_pand.slug) }}#k-{{ rij }}">Huur aanpassen</a>{% endif %}</h2>
     <label>Kamer
       {% set kamernamen = kamers | map(attribute='kamer') | list %}
       <select name="kamer" id="kamer-select" required>
@@ -62,27 +62,27 @@
       <input type="text" name="kamer_omschrijving" id="veld-omschrijving" value="{{ metadata.kamer_omschrijving or '' }}">
     </label>
     <label>Kale huurprijs per maand (EUR)
-      <input type="text" name="kale_huurprijs" id="veld-kale" value="{{ metadata.kale_huurprijs or '' }}">
+      <input type="text" name="kale_huurprijs" readonly id="veld-kale" value="{{ metadata.kale_huurprijs or '' }}">
     </label>
     <label>Servicekosten per maand (EUR)
-      <input type="text" name="servicekosten" id="veld-service" value="{{ metadata.servicekosten or '' }}">
+      <input type="text" name="servicekosten" readonly id="veld-service" value="{{ metadata.servicekosten or '' }}">
     </label>
     <label>Totale huur per maand (EUR)
-      <input type="text" name="huurprijs" id="veld-totaal" value="{{ metadata.huurprijs or '' }}" required>
+      <input type="text" name="huurprijs" readonly id="veld-totaal" value="{{ metadata.huurprijs or '' }}" required>
     </label>
     <label>Waarborgsom (EUR)
-      <input type="text" name="borg" id="veld-borg" value="{{ metadata.borg or '' }}">
+      <input type="text" name="borg" readonly id="veld-borg" value="{{ metadata.borg or '' }}">
     </label>
     <label>Aantal bewoners waarover de servicekosten verdeeld worden
       <input type="number" name="aantal_bewoners" min="1" value="{{ metadata.aantal_bewoners or 1 }}">
     </label>
 
-    <h2>Duur</h2>
+    <h2>Duur{% if vast %} <a class="btn btn-secondary btn-xs" href="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}#k-{{ rij }}">Aanpassen</a>{% endif %}</h2>
     <label>Ingangsdatum
-      <input type="date" name="ingangsdatum" value="{{ metadata.ingangsdatum_iso or '' }}" required>
+      <input type="date" name="ingangsdatum"{% if vast %} readonly{% endif %} value="{{ metadata.ingangsdatum_iso or '' }}" required>
     </label>
     <label>Einddatum (leeg = onbepaalde tijd)
-      <input type="date" name="einddatum" value="{{ metadata.einddatum_iso or '' }}">
+      <input type="date" name="einddatum"{% if vast %} readonly{% endif %} value="{{ metadata.einddatum_iso or '' }}">
     </label>
 
     <h2>Overig</h2>
@@ -94,7 +94,6 @@
     <a class="btn btn-secondary" href="{{ url_for('contracten_overzicht', pand_slug=huidig_pand.slug) }}">Annuleren</a>
   </form>
 </div>
-<script src="{{ url_for('static', filename='huur-rekenen.js') }}"></script>
 <script>
 (function () {
   var select = document.getElementById("kamer-select");
@@ -106,7 +105,6 @@
       if (waarde && input) input.value = waarde;
     });
   });
-  huurRekenen("veld-kale", "veld-service", "veld-totaal", "veld-borg");
 })();
 </script>
 {% endblock %}

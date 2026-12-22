@@ -80,6 +80,22 @@ class Tenant:
     kamer_servicekosten: Decimal | None = None
 
     @property
+    def huur_vanaf(self) -> str | None:
+        """Begin huur: één veld (contract_startdatum), zelfde in Kamers en Huurders.
+        Oude advertentiedatum alleen nog als terugval."""
+        return self.contract_startdatum or self.advertentie_beschikbaar_per
+
+    @property
+    def huur_tot(self) -> str | None:
+        return self.contract_einddatum or self.advertentie_beschikbaar_tot
+
+    @property
+    def huur_tot_datum(self) -> str | None:
+        """Einde huur als datum (geen "onbepaalde tijd" e.d.), voor het aanbod."""
+        tot = self.huur_tot
+        return tot if tot and any(c.isdigit() for c in tot) else None
+
+    @property
     def vraag_servicekosten(self) -> Decimal | None:
         return self.kamer_servicekosten if self.kamer_servicekosten is not None else self.servicekosten
 

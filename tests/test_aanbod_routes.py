@@ -533,8 +533,7 @@ def test_kamer_aanbod_beheren_toont_advertentievelden(app_client):
     resp = app_client.get("/pand/mahoniestraat/kamers/3/aanbod")
     body = resp.get_data(as_text=True)
     assert 'value="18 m²"' in body
-    assert 'value="01-09-2026"' in body
-    assert 'value="01-07-2027"' in body
+    assert 'name="advertentie_beschikbaar_per"' not in body
     # Prijs en borg vul je in bij "Kamers bewerken" (kale huur + servicekosten).
     assert 'name="advertentie_prijs"' not in body and 'name="advertentie_borg"' not in body
 

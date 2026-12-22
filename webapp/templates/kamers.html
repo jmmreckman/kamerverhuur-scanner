@@ -25,7 +25,7 @@
       <div><dt>Huurder</dt><dd>{% if k.naam %}{% if current_user.beperkt %}{{ k.naam }}{% else %}<a href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">{{ k.naam }}</a>{% endif %}{% else %}Leeg{% endif %}</dd></div>
       <div><dt>Prijs</dt><dd>{{ k.vraag_totaal|eur if k.vraag_totaal is not none else "-" }}</dd></div>
       <div><dt>Oppervlakte</dt><dd>{{ k.advertentie_oppervlakte or "-" }}</dd></div>
-      <div><dt>Beschikbaar per</dt><dd>{{ k.advertentie_beschikbaar_per or "-" }}</dd></div>
+      <div><dt>Beschikbaar per</dt><dd>{{ k.huur_vanaf or "-" }}</dd></div>
     </dl>
   </div>
   {% endfor %}

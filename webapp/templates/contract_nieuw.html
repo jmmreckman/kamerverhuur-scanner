@@ -70,16 +70,16 @@
       <input type="text" name="kamer_omschrijving" id="veld-kameromschrijving">
     </label>
     <label>Kale huurprijs per maand (EUR)
-      <input type="text" name="kale_huurprijs" id="veld-kale">
+      <input type="text" name="kale_huurprijs" readonly id="veld-kale">
     </label>
     <label>Servicekosten per maand (EUR)
-      <input type="text" name="servicekosten" id="veld-service">
+      <input type="text" name="servicekosten" readonly id="veld-service">
     </label>
     <label>Totale huur per maand (EUR)
-      <input type="text" name="huurprijs" id="veld-totaal" required>
+      <input type="text" name="huurprijs" readonly id="veld-totaal" required>
     </label>
     <label>Waarborgsom (EUR)
-      <input type="text" name="borg" id="veld-borg">
+      <input type="text" name="borg" readonly id="veld-borg">
     </label>
     <label>Aantal bewoners waarover de servicekosten verdeeld worden
       <input type="number" name="aantal_bewoners" min="1" value="{{ aantal_bewoners }}">
@@ -108,7 +108,6 @@
   </form>
 </div>
 
-<script src="{{ url_for('static', filename='huur-rekenen.js') }}"></script>
 <script>
 (function () {
   var select = document.getElementById("kamer-select");
@@ -138,7 +137,6 @@
     });
   }
   select.addEventListener("change", vulIn);
-  huurRekenen("veld-kale", "veld-service", "veld-totaal", "veld-borg");
   if (select.value) vulIn();
 })();
 </script>

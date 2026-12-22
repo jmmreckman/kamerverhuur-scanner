@@ -209,6 +209,13 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   (`<state_dir>/kamer_aliassen.json`): oude links sturen door, oude contracten (bewust ongewijzigd)
   blijven bij de kamer zichtbaar, WWSO vindt ook een rapport onder een oude naam. Tado/evohome-
   zonenamen (de knoppen zelf) houden hun oude naam; de koppeling in Steenhub is wat telt.
+- **Eén bron voor contractgegevens** (dec 2026): huurdergegevens staan in de Huurders-grid, huur in de Kamers-grid
+  (kale + servicekosten; totaal en borg = 2x kale), begin/einde huur = `contract_startdatum/-einddatum`, bewerkbaar in
+  béide grids (vervangt "beschikbaar per/tot"; `Tenant.huur_vanaf/huur_tot`). Een concept maken (handmatig of via het
+  documentverzoek) zet de kandidaat direct op de kamer (`_schrijf_contract_terug_naar_sheet`; zittende huurder ->
+  Oude huurders), behalve een proefcontract. Opslaan van een grid bouwt de open concepten van die kamer opnieuw op
+  (`_ververs_open_concepten`; niet als er al een ondertekenronde loopt). In "Concept bewerken" zijn bedragen altijd en
+  huurdergegevens/datums (als de kandidaat op de kamer staat) alleen-lezen; een andere kamer kiezen verhuist de kandidaat.
 - **Kamers vs Huurders** (dec 2026): één DB-rij per kamer (kamer + huidige huurder), maar twee gescheiden
   pagina's. **Kamers** = de kamer + aanbod (tegel -> Kamer adverteren; Bewerken = verticale grid `kamers_grid`:
   naam/status/**kale huur + servicekosten** (= invulbasis, `Tenant.kamer_kale_huurprijs`/`kamer_servicekosten`; totale huur en borg = 2x kale volgen automatisch via `Tenant.vraag_*`, ook in aanbod, advertentie en het voorinvullen van nieuwe contracten; `static/huur-rekenen.js` rekent live mee in contract- en huurdersformulieren)/m²/beschikbaar/studenten; kamers toevoegen/hernoemen/verwijderen, bewoonde kamer niet).
