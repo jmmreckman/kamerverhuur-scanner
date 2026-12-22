@@ -722,7 +722,7 @@ def create_app(config: Config | None = None) -> Flask:
             abort(403)
         return slug
 
-    _TODO_LIJST_NAMEN = {"vastgoed": "Vastgoed", "verbouwing": "Verbouwing", "prive": "Privé"}
+    _TODO_LIJST_NAMEN = {"vastgoed": "Vastgoed", "verbouwing": "Verbouwing", "prive": "Privé", "kopen": "Kopen"}
 
     def _todo_lijst(waarde=None) -> str:
         lijst = waarde or request.cookies.get("todo_lijst") or "vastgoed"
@@ -734,9 +734,9 @@ def create_app(config: Config | None = None) -> Flask:
             tags = [{"waarde": p.slug, "kort": pand_afkorting(p), "titel": korte_pandnaam(p.naam),
                      "kleur": hexkleur(p.kleur) or "#94a3b8"} for p in panden]
             return tags + [{"waarde": "", "kort": "Algemeen", "titel": "Algemeen", "kleur": "#94a3b8"}]
-        if lijst == "verbouwing":
+        if lijst in aandacht.TAGS_PER_LIJST:
             return [{"waarde": k, "kort": naam, "titel": naam, "kleur": kleur}
-                    for k, (naam, kleur) in aandacht.VERBOUWING_TAGS.items()]
+                    for k, (naam, kleur) in aandacht.TAGS_PER_LIJST[lijst].items()]
         return []
 
     def _todo_terug(lijst: str):
@@ -807,7 +807,7 @@ def create_app(config: Config | None = None) -> Flask:
                                  _todo_pand(request.form.get("pand_slug")))
         else:
             aandacht.wijzig_taak(config.state_dir, taak_id, request.form.get("tekst"),
-                                 tag=request.form.get("tag") if lijst == "verbouwing" else None)
+                                 tag=request.form.get("tag") if lijst in aandacht.TAGS_PER_LIJST else None)
         return _todo_terug(lijst)
 
     @app.route("/todo/<taak_id>/verwijder", methods=["POST"])
@@ -823,7 +823,7 @@ def create_app(config: Config | None = None) -> Flask:
         taak = _todo_taak_of_404(taak_id)
         data = request.get_json(silent=True) or {}
         slug = data.get("pand_slug") if aandacht.lijst_van(taak) == "vastgoed" else None
-        tag = data.get("tag") if aandacht.lijst_van(taak) == "verbouwing" else None
+        tag = data.get("tag") if aandacht.lijst_van(taak) in aandacht.TAGS_PER_LIJST else None
         aandacht.verplaats(config.state_dir, taak_id, voor=data.get("voor") or None, na=data.get("na") or None,
                            pand_slug=None if slug is None else _todo_pand(slug), wanneer=data.get("wanneer"),
                            tag=tag)

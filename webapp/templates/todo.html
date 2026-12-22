@@ -2,9 +2,9 @@
 {% block title %}Todo{% endblock %}
 {% block content %}
 {# Labels per lijst (zie _todo_tags in app.py): vastgoed = panden + Algemeen,
-   verbouwing = soort werk, prive = geen. Onbekend label = grijs. #}
+   verbouwing = soort werk, kopen = winkel, prive = geen. Onbekend label = grijs. #}
 {% set tag_veld = "pand_slug" if lijst == "vastgoed" else "tag" %}
-{% set per_label = "Per pand" if lijst == "vastgoed" else "Per soort" %}
+{% set per_label = "Per pand" if lijst == "vastgoed" else ("Per winkel" if lijst == "kopen" else "Per soort") %}
 
 {% macro taak_item(t) -%}
 <li class="todo-item" data-id="{{ t.id }}" data-tag="{{ t._tag }}" style="--tk: {{ kleur_per_tag.get(t._tag, '#94a3b8') if tags else 'transparent' }}">

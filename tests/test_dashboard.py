@@ -218,3 +218,14 @@ def test_todo_lijsten_vastgoed_verbouwing_prive(app_client):
     assert "Per soort" not in prive and "Per pand" not in prive and 'class="todo-chip"' not in prive
     # De gekozen lijst wordt onthouden.
     assert "Boodschappen" in client.get("/todo").get_data(as_text=True)
+
+
+def test_todo_lijst_kopen_met_winkels(app_client):
+    client, _config = app_client
+    client.post("/todo/nieuw", data={"tekst": "Kastje", "lijst": "kopen", "tag": "ikea"})
+    client.post("/todo/nieuw", data={"tekst": "Schroeven", "lijst": "kopen", "tag": "bouwmarkt"})
+    body = client.get("/todo?lijst=kopen&weergave=pand").get_data(as_text=True)
+    assert ">Kopen</a>" in body
+    assert "Per winkel" in body and "IKEA" in body and "Bouwmarkt" in body and "Overig" in body
+    assert "Kastje" in body and "Schroeven" in body
+    assert "Kastje" not in client.get("/todo?lijst=verbouwing").get_data(as_text=True)

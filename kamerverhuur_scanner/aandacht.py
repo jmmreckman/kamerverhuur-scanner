@@ -1,4 +1,4 @@
-"""Todo-lijst (nav "Todo"): taken in drie lijsten, met optioneel een label.
+"""Todo-lijst (nav "Todo"): taken in vier lijsten, met optioneel een label.
 
 Opslag in `<state_dir>/aandacht.json` (gedeeld door alle beheerders; de
 bestandsnaam is historisch):
@@ -8,7 +8,8 @@ bestandsnaam is historisch):
 
 Lijsten (`LIJSTEN`): "vastgoed" (label = pand, `pand_slug`; taken zonder veld
 "lijst" horen hier), "verbouwing" (label = soort werk, `tag`, zie
-`VERBOUWING_TAGS`) en "prive" (geen labels, alleen prioriteit).
+`VERBOUWING_TAGS`), "prive" (geen labels, alleen prioriteit) en "kopen"
+(label = winkel, `tag`, zie `KOPEN_TAGS`).
 
 De lijst is per gebruiker (`eigenaar`); de filtering gebeurt in webapp/app.py.
 
@@ -55,7 +56,7 @@ def _nu() -> str:
     return nu_amsterdam().isoformat(timespec="minutes")
 
 
-LIJSTEN = ("vastgoed", "verbouwing", "prive")
+LIJSTEN = ("vastgoed", "verbouwing", "prive", "kopen")
 
 # Labels van de lijst "verbouwing": key -> (naam, kleur).
 VERBOUWING_TAGS: dict[str, tuple[str, str]] = {
@@ -63,6 +64,19 @@ VERBOUWING_TAGS: dict[str, tuple[str, str]] = {
     "water": ("Water", "#0284c7"),
     "elektra": ("Elektriciteit", "#d97706"),
     "overig": ("Overig", "#94a3b8"),
+}
+
+# Labels (sublijsten) van de lijst "kopen".
+KOPEN_TAGS: dict[str, tuple[str, str]] = {
+    "ikea": ("IKEA", "#0058a3"),
+    "bouwmarkt": ("Bouwmarkt", "#ea580c"),
+    "overig": ("Overig", "#94a3b8"),
+}
+
+# Lijsten met vaste labels (het label staat in veld `tag`).
+TAGS_PER_LIJST: dict[str, dict[str, tuple[str, str]]] = {
+    "verbouwing": VERBOUWING_TAGS,
+    "kopen": KOPEN_TAGS,
 }
 
 
@@ -77,9 +91,9 @@ def tag_van(taak: dict) -> str:
     lijst = lijst_van(taak)
     if lijst == "vastgoed":
         return taak.get("pand_slug") or ""
-    if lijst == "verbouwing":
+    if lijst in TAGS_PER_LIJST:
         tag = taak.get("tag")
-        return tag if tag in VERBOUWING_TAGS else "overig"
+        return tag if tag in TAGS_PER_LIJST[lijst] else "overig"
     return ""
 
 
@@ -87,8 +101,8 @@ def _zet_tag(taak: dict, tag: str) -> None:
     lijst = lijst_van(taak)
     if lijst == "vastgoed":
         taak["pand_slug"] = tag or ""
-    elif lijst == "verbouwing":
-        taak["tag"] = tag if tag in VERBOUWING_TAGS else "overig"
+    elif lijst in TAGS_PER_LIJST:
+        taak["tag"] = tag if tag in TAGS_PER_LIJST[lijst] else "overig"
 
 
 def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "", wanneer: str = "vandaag",

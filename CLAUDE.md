@@ -248,7 +248,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   testaccount) is de toegangscheck die o.a. Kamernet gebruikt.
 - `kamerverhuur_scanner/utils.py` — o.a. `is_bunq_iban()`, `straatnaam()` (adres zonder huisnummer) en `volledig_adres()`.
 - **Todo** (dec 2026, nav "Todo", route `/todo`, `webapp/templates/todo.html`): any.do-achtige takenlijst in drie
-  lijsten (tabs, cookie `todo_lijst`; veld `lijst`, leeg = vastgoed): **Vastgoed** (label = pand, `pand_slug`),
+  lijsten (tabs, cookie `todo_lijst`; veld `lijst`, leeg = vastgoed; ook **Kopen** met winkels IKEA/Bouwmarkt/Overig, `aandacht.KOPEN_TAGS`): **Vastgoed** (label = pand, `pand_slug`),
   **Verbouwing** (label = soort werk Timmer/Water/Elektriciteit/Overig, veld `tag`, `aandacht.VERBOUWING_TAGS`) en
   **Privé** (geen labels, alleen Prioriteit). Opslag: zelfde als de eigen taken (`aandacht.json` -> `taken`; volgorde van de lijst = prioriteit, nieuw =
   bovenaan, afgevinkt = `klaar_op`, max 50 afgerond bewaard). Weergave Prioriteit (blokken Vandaag/Binnenkort/Ooit, veld `wanneer`) of Per pand (cookie
