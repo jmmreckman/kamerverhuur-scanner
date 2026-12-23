@@ -176,6 +176,22 @@ def create_app(config: Config | None = None) -> Flask:
     def _app_modus():
         return {"in_app": request.cookies.get(APP_COOKIE) == "1" or request.args.get("bron") == "app"}
 
+    @app.context_processor
+    def _opmaak():
+        """Gekozen opmaak (menu > account). "natuur" geldt voor alle ingelogde pagina's,
+        behalve de openbare aanbodpagina's. Dag/nacht volgt het bewaarde weer (anders de klok);
+        het weer wordt op de achtergrond ververst, een pagina wacht er nooit op."""
+        ep = request.endpoint or ""
+        if not current_user.is_authenticated or ep.startswith("aanbod") or ep == "static":
+            return {"opmaak": "basis"}
+        opmaak = state.laad_opmaak(current_user.id, config.state_dir)
+        if opmaak != "natuur":
+            return {"opmaak": opmaak}
+        w = weer.uit_cache()
+        weer.ververs_op_achtergrond()
+        dag = w["dag"] if w else 8 <= datetime.now(ZoneInfo("Europe/Amsterdam")).hour < 17
+        return {"opmaak": opmaak, "weer": w, "natuur_dag": dag}
+
     @app.after_request
     def _beveiligingsheaders(response: Response) -> Response:
         """Een paar standaard beveiligingsheaders die de browser aanzetten.
@@ -183,6 +199,9 @@ def create_app(config: Config | None = None) -> Flask:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.path.startswith("/static/opmaak/"):
+            # Bestandsnamen dragen een versienummer: de browser mag ze een jaar bewaren.
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         if request.is_secure:
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
@@ -692,12 +711,7 @@ def create_app(config: Config | None = None) -> Flask:
         eigen_panden = state.sorteer_op_volgorde(eigen_panden, volgorde)
         # Beperkte toegang: geen meldingen, wel een tegel naar Kansen.
         signalen = {} if current_user.beperkt else _pand_signalen(eigen_panden)
-        opmaak = state.laad_opmaak(current_user.id, config.state_dir)
-        w = weer.uit_cache() if opmaak == "natuur" else None
-        # Zonder (bewaard) weer: dag of nacht op de klok, de pagina haalt het weer zelf na.
-        dag = w["dag"] if w else 8 <= datetime.now(ZoneInfo("Europe/Amsterdam")).hour < 17
-        return render_template("pand_kiezer.html", panden=eigen_panden, signalen=signalen,
-                               opmaak=opmaak, weer=w, natuur_dag=dag)
+        return render_template("pand_kiezer.html", panden=eigen_panden, signalen=signalen)
 
     @app.route("/opmaak", methods=["POST"])
     @login_required
@@ -705,7 +719,8 @@ def create_app(config: Config | None = None) -> Flask:
         keuze = request.form.get("opmaak", "")
         if keuze in state.OPMAKEN:
             state.bewaar_opmaak(current_user.id, keuze, config.state_dir)
-        return redirect(url_for("start"))
+        terug = request.form.get("terug", "")
+        return redirect(terug if terug.startswith("/") and not terug.startswith("//") else url_for("start"))
 
     @app.route("/opmaak/weer")
     @login_required

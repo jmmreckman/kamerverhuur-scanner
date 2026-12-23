@@ -55,6 +55,13 @@ def uit_cache() -> dict | None:
     return _cache["weer"]
 
 
+def ververs_op_achtergrond() -> None:
+    """Haalt het weer op in een losse thread als het bewaarde weer verlopen is,
+    zodat een paginaweergave nooit op het netwerk hoeft te wachten."""
+    if time.time() >= _cache["tot"] and not _slot.locked():
+        threading.Thread(target=huidig, daemon=True).start()
+
+
 def huidig(nu: float | None = None) -> dict | None:
     """{"temp": 7, "dag": True, "omschrijving": "bewolkt"}, of None als het weer
     (nog) niet op te halen is."""

@@ -12,6 +12,11 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="manifest" href="{{ url_for('app_manifest') }}">
   <meta name="theme-color" content="#4f46e5">
+  {% if opmaak == 'natuur' %}
+  {% set foto = 'meer' if natuur_dag else 'nacht' %}
+  <link rel="preload" as="image" type="image/webp" href="{{ url_for('static', filename='opmaak/' ~ foto ~ '-staand-1.webp') }}" media="(max-width: 860px)">
+  <link rel="preload" as="image" type="image/webp" href="{{ url_for('static', filename='opmaak/' ~ foto ~ '-breed-1.webp') }}" media="(min-width: 861px)">
+  {% endif %}
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='app/icon-maskable-512.png') }}">
   {% if pandkleur %}
   <style>
@@ -23,7 +28,8 @@
   </style>
   {% endif %}
 </head>
-<body class="{% block body_klasse %}{% endblock %} {{ 'pand-thema' if pandkleur }} {{ 'in-app' if in_app and current_user.is_authenticated }}">
+<body class="{{ ('opmaak-natuur ' ~ ('natuur-dag' if natuur_dag else 'natuur-nacht')) if opmaak == 'natuur' }} {{ 'pand-thema' if pandkleur }} {{ 'in-app' if in_app and current_user.is_authenticated }}">
+  {% if opmaak == 'natuur' %}<div class="natuur-achtergrond" aria-hidden="true"></div>{% endif %}
   {% from "_icons.html" import icon_dashboard, icon_kamers, icon_huurders, icon_betalingen, icon_contracten, icon_documenten, icon_logout, icon_instellingen, icon_inbox, icon_megafoon, icon_panden, icon_baksteen %}
   {# Publieke bezoeker op een aanbodpagina (niet ingelogd): een eigen Steenhub-balk +
      footer, zodat de pagina als die van een echte verhuurder/makelaar oogt. #}
@@ -99,6 +105,13 @@
             {% if current_user.mag_gebruikers_beheren() %}
             <a class="nav-link {{ 'actief' if ep.startswith('gebruiker') }}" href="{{ url_for('gebruikers_overzicht') }}">{{ icon_instellingen() }} Gebruikers</a>
             {% endif %}
+            <form class="nav-opmaak" method="post" action="{{ url_for('opmaak_kiezen') }}">
+              <input type="hidden" name="terug" value="{{ request.full_path if request.method == 'GET' else url_for('start') }}">
+              <span>Opmaak</span>
+              <button type="submit" name="opmaak" value="basis" class="{{ 'actief' if opmaak != 'natuur' }}">Basis</button>
+              <button type="submit" name="opmaak" value="natuur" class="{{ 'actief' if opmaak == 'natuur' }}">Natuur</button>
+            </form>
+            {% if opmaak == 'natuur' %}<p class="opmaak-bron">Foto's: Jakub Fryš, Juliancolton · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>{% endif %}
             <a class="nav-link" href="{{ url_for('logout') }}">{{ icon_logout() }} Uitloggen</a>
           </div>
         </details>

@@ -225,12 +225,14 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   token in `<state_dir>/google_contacten_token.json`, nooit in git. Knop "Huidige huurders toevoegen" doet alle panden in één keer.
   Consent screen staat op **In production** (anders verloopt de koppeling na 7 dagen); daarvoor eist Google de openbare
   privacypagina `/privacy` (`aanbod_privacy`, `privacy.html`).
-- **Opmaak startpagina** (dec 2026): palet-icoontje rechtsboven op de pandkiezer -> keuze per gebruiker (`state.laad_opmaak`,
-  `<state_dir>/opmaak.json`, `state.OPMAKEN`): **Basis** (standaard) of **Natuur** = foto als achtergrond (bergmeer overdag,
-  sterrenhemel 's nachts; `webapp/static/opmaak/*-staand.jpg` telefoon / `*-breed.jpg` computer, CC BY-SA 4.0, naamsvermelding
-  in het keuzemenu), glazen tegels en het actuele weer in Rotterdam (`kamerverhuur_scanner/weer.py`, Open-Meteo zonder sleutel,
-  15 min cache; de pagina haalt het na via `/opmaak/weer`). Alleen de startpagina verandert; kapstok en andere pagina's gelijk.
-  Nieuwe opmaak = waarde in `OPMAKEN` + body-klasse via `{% block body_klasse %}` + CSS.
+- **Opmaak** (dec 2026): keuze per gebruiker in het menu (accountblok, `.nav-opmaak`, POST `/opmaak` met `terug`),
+  opgeslagen in `<state_dir>/opmaak.json` (`state.laad_opmaak`, `state.OPMAKEN`). **Basis** = standaard. **Natuur** geldt voor alle
+  ingelogde pagina's (niet /aanbod): contextprocessor `_opmaak` zet body-klasse `opmaak-natuur natuur-dag|natuur-nacht`, base.html
+  een vaste fotolaag (`webapp/static/opmaak/{meer,nacht}-{staand,breed}-1.webp`, versie in de naam, 1 jaar cache; CC BY-SA 4.0,
+  naamsvermelding in het menu). Alles via de kleurvariabelen (doorschijnende vlakken; overdag losse tekst wit, binnen vlakken
+  donker); geen blur op kaarten (snelheid), alleen op balken en rij-tegels. Dag/nacht + weer uit `kamerverhuur_scanner/weer.py`
+  (Open-Meteo, 15 min cache, ververst op de achtergrond; pagina wacht nooit); startpagina toont temperatuur. Nieuwe opmaak =
+  waarde in `OPMAKEN` + CSS onder de eigen body-klasse.
 - **Kamers vs Huurders** (dec 2026): één DB-rij per kamer (kamer + huidige huurder), maar twee gescheiden
   pagina's. **Kamers** = de kamer + aanbod (tegel -> Kamer adverteren; Bewerken = verticale grid `kamers_grid`:
   naam/status/**kale huur + servicekosten** (= invulbasis, `Tenant.kamer_kale_huurprijs`/`kamer_servicekosten`; totale huur en borg = 2x kale volgen automatisch via `Tenant.vraag_*`, ook in aanbod, advertentie en het voorinvullen van nieuwe contracten; `static/huur-rekenen.js` rekent live mee in contract- en huurdersformulieren)/m²/beschikbaar/studenten; kamers toevoegen/hernoemen/verwijderen, bewoonde kamer niet).

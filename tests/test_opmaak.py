@@ -25,26 +25,34 @@ def leeg_weer(monkeypatch):
     monkeypatch.setattr(weer, "_haal_op", lambda: (_ for _ in ()).throw(OSError("geen netwerk")))
 
 
-def test_opmaak_standaard_basis_met_kiezer(twee_panden):
+def test_opmaak_kiezen_staat_in_menu_niet_op_pagina(twee_panden):
     client, _ = twee_panden
     html = client.get("/").get_data(as_text=True)
-    assert 'class="opmaak-kiezer"' in html
+    assert 'class="nav-opmaak"' in html
+    assert "opmaak-kiezer" not in html
     assert "opmaak-natuur" not in html
     assert 'value="basis" class="actief"' in html
 
 
-def test_opmaak_natuur_kiezen_en_onthouden(twee_panden):
+def test_opmaak_natuur_geldt_voor_hele_site(twee_panden):
     client, config = twee_panden
-    resp = client.post("/opmaak", data={"opmaak": "natuur"})
-    assert resp.status_code == 302
+    resp = client.post("/opmaak", data={"opmaak": "natuur", "terug": "/todo"})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/todo")
     assert state.laad_opmaak("beheerder", config.state_dir) == "natuur"
-    html = client.get("/").get_data(as_text=True)
-    assert "opmaak-natuur" in html
-    assert "natuur-achtergrond" in html
-    assert "Rotterdam" in html
-    assert 'value="natuur" class="actief"' in html
+    start = client.get("/").get_data(as_text=True)
+    assert "opmaak-natuur" in start and "natuur-achtergrond" in start and "Rotterdam" in start
+    todo = client.get("/todo").get_data(as_text=True)
+    assert "opmaak-natuur" in todo and "natuur-achtergrond" in todo
+    assert 'value="natuur" class="actief"' in todo
     client.post("/opmaak", data={"opmaak": "basis"})
-    assert "opmaak-natuur" not in client.get("/").get_data(as_text=True)
+    assert "opmaak-natuur" not in client.get("/todo").get_data(as_text=True)
+
+
+def test_terug_alleen_naar_eigen_site(twee_panden):
+    client, _ = twee_panden
+    resp = client.post("/opmaak", data={"opmaak": "natuur", "terug": "//kwaad.example.com/"})
+    assert resp.headers["Location"].endswith("/")
+    assert "kwaad" not in resp.headers["Location"]
 
 
 def test_onbekende_opmaak_genegeerd(twee_panden):
@@ -58,8 +66,15 @@ def test_natuur_toont_bewaard_weer_en_nacht(twee_panden, monkeypatch):
     client.post("/opmaak", data={"opmaak": "natuur"})
     monkeypatch.setattr(weer, "_cache", {"weer": {"temp": 3, "dag": False, "omschrijving": "heldere nacht"}, "tot": 9e12})
     html = client.get("/").get_data(as_text=True)
-    assert "natuur-nacht" in html
+    assert "natuur-nacht" in html and "nacht-staand-1.webp" in html
     assert "3°" in html and "heldere nacht" in html
+
+
+def test_fotos_lang_in_cache(twee_panden):
+    client, _ = twee_panden
+    resp = client.get("/static/opmaak/meer-staand-1.webp")
+    assert resp.status_code == 200
+    assert "immutable" in resp.headers["Cache-Control"]
 
 
 def test_weer_endpoint(twee_panden, monkeypatch):
