@@ -3101,17 +3101,18 @@ def create_app(config: Config | None = None) -> Flask:
             mismatch_tekst = ("\n\nLet op, mogelijk afwijkende gegevens:\n- " + "\n- ".join(mismatches)) if mismatches else ""
             # Naar de beheerder uit de env (EMAIL_BCC_BEHEERDER, valt terug op EMAIL_BCC) -
             # geen adres in de code: deze repository is openbaar.
-            beheerder_adres = next(iter(config.email_bcc_beheerder or config.email_bcc or []), "")
+            # Mailvoorkeur 'contracten' geldt ook hier: uitgevinkt = geen mail.
+            beheerders = _ontvangers(pand_slug, "contracten", config.email_bcc_beheerder or config.email_bcc)
             try:
-                if not beheerder_adres:
-                    raise MailError("geen beheerder-adres ingesteld (EMAIL_BCC_BEHEERDER)")
+                if not beheerders:
+                    raise MailError("geen beheerder-adres (EMAIL_BCC_BEHEERDER) of mailvoorkeur 'contracten' uit")
                 verstuur_email(
-                    config, beheerder_adres,
+                    config, beheerders[0],
                     f"Concept-huurcontract klaar - kamer {verzoek['kamer']}, {pand.naam}",
                     f"Het concept-huurcontract voor {verzoek['naam']} (kamer {verzoek['kamer']}, {pand.naam}) "
                     f"staat klaar, automatisch opgesteld op basis van de aangeleverde documenten:\n{contract_url}"
                     f"{mismatch_tekst}",
-                    bcc=[],
+                    bcc=beheerders[1:],
                 )
             except MailError:  # de Drive-map hieronder moet dan toch nog hernoemd worden
                 app.logger.exception("Mail 'concept-huurcontract klaar' (sleutel %s) is mislukt.", verzoek["sleutel"])
@@ -4867,7 +4868,7 @@ def create_app(config: Config | None = None) -> Flask:
                 f"Met vriendelijke groet,\nSteenhub"
             )
             try:
-                verstuur_email(config, o["email"], onderwerp, tekst, bcc=config.email_bcc)
+                verstuur_email(config, o["email"], onderwerp, tekst, bcc=_ontvangers("", "contracten", config.email_bcc))
                 verstuurd += 1
             except MailError:
                 app.logger.exception("Tekenverzoek naar %s is mislukt.", o["email"])
@@ -4902,7 +4903,7 @@ def create_app(config: Config | None = None) -> Flask:
             )
             try:
                 verstuur_email(
-                    config, o["email"], onderwerp, tekst, bcc=config.email_bcc,
+                    config, o["email"], onderwerp, tekst, bcc=_ontvangers("", "contracten", config.email_bcc),
                     bijlagen=[(bestandsnaam, "application/pdf", pdf)],
                 )
             except MailError:

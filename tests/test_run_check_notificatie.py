@@ -84,7 +84,7 @@ def verstuurde_mails(monkeypatch):
     verstuurd = []
 
     def _fake_verstuur_email(config, aan, onderwerp, tekst, bcc=None):
-        verstuurd.append({"aan": aan, "onderwerp": onderwerp, "tekst": tekst})
+        verstuurd.append({"aan": aan, "onderwerp": onderwerp, "tekst": tekst, "bcc": bcc})
 
     monkeypatch.setattr(runner, "verstuur_email", _fake_verstuur_email)
     return verstuurd
@@ -98,6 +98,8 @@ def test_stuurt_melding_als_alle_kamers_betaald(monkeypatch, tmp_path, verstuurd
 
     assert len(verstuurde_mails) == 1
     assert verstuurde_mails[0]["aan"] == "eigenaar@example.com"
+    # geen stille BCC naar EMAIL_BCC: wie de melding uitvinkt krijgt 'm echt niet
+    assert verstuurde_mails[0]["bcc"] == []
     assert "Mahoniestraat 15" in verstuurde_mails[0]["onderwerp"]
     assert "volledig ontvangen" in verstuurde_mails[0]["tekst"].lower()
 

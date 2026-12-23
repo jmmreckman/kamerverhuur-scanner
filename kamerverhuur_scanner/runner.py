@@ -608,7 +608,7 @@ def _meld_indien_alles_betaald(config: Config, pand: Pand, results: list[TenantR
         f"- Steenhub (automatisch bericht)"
     )
     try:
-        verstuur_email(config, ", ".join(ontvangers), onderwerp, tekst)
+        verstuur_email(config, ", ".join(ontvangers), onderwerp, tekst, bcc=[])
     except MailError:
         logger.exception("[%s] Versturen van 'alles betaald'-melding is mislukt.", pand.slug)
         return
