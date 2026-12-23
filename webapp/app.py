@@ -3230,9 +3230,8 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/pand/<pand_slug>/documentverzoeken")
     @login_required
     def documentverzoeken_overzicht(pand_slug: str):
-        return render_template(
-            "documentverzoeken_overzicht.html", verzoeken=documentverzoek.list_verzoeken(pand_slug, config.state_dir)
-        )
+        # Weggehaald (documenten staan in Drive, meldingen komen per mail); oude links -> Verhuur.
+        return redirect(url_for("aanmeldingen_overzicht", pand_slug=pand_slug))
 
     @app.route("/pand/<pand_slug>/documentverzoek/<sleutel>")
     @login_required

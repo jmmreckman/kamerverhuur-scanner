@@ -79,27 +79,6 @@
   </table>
   </div>
 
-  {% if net_gecontroleerd["unmatched"] %}
-  <h2>Niet-gekoppelde inkomende betalingen</h2>
-  <div class="tabel-scroll tabel-responsief">
-  <table>
-    <thead><tr><th>Datum</th><th>Van</th><th>Bedrag</th><th>Omschrijving</th></tr></thead>
-    <tbody>
-    {% for p in net_gecontroleerd["unmatched"] %}
-    {% set oud = herken_oud_huurder(p.tegenpartij_naam, p.omschrijving) %}
-    <tr>
-      <td data-label="Datum">{{ p.datum.strftime("%d-%m-%Y") }}</td>
-      <td data-label="Van">{{ p.tegenpartij_naam }}
-        {% if oud %}<span class="pil" style="background: var(--warn-soft); color: var(--warn);" title="Lijkt op oud-huurder {{ oud.naam }} (kamer {{ oud.kamer }})">{{ icon_alert() }} oud-huurder?</span>{% endif %}
-      </td>
-      <td data-label="Bedrag">{{ p.bedrag|eur }}</td>
-      <td data-label="Omschrijving" class="tabel-cel-stapel">{{ p.omschrijving }}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% endif %}
 </div>
 {% elif cache %}
 <div class="card">
@@ -122,27 +101,6 @@
   </table>
   </div>
 
-  {% if cache["niet_gekoppelde_betalingen_lijst"] %}
-  <h2>Niet-gekoppelde inkomende betalingen</h2>
-  <div class="tabel-scroll tabel-responsief">
-  <table>
-    <thead><tr><th>Datum</th><th>Van</th><th>Bedrag</th><th>Omschrijving</th></tr></thead>
-    <tbody>
-    {% for p in cache["niet_gekoppelde_betalingen_lijst"] %}
-    {% set oud = herken_oud_huurder(p["tegenpartij_naam"], p["omschrijving"]) %}
-    <tr>
-      <td data-label="Datum">{{ p["datum"] }}</td>
-      <td data-label="Van">{{ p["tegenpartij_naam"] }}
-        {% if oud %}<span class="pil" style="background: var(--warn-soft); color: var(--warn);" title="Lijkt op oud-huurder {{ oud.naam }} (kamer {{ oud.kamer }})">{{ icon_alert() }} oud-huurder?</span>{% endif %}
-      </td>
-      <td data-label="Bedrag">{{ p["bedrag"]|eur }}</td>
-      <td data-label="Omschrijving" class="tabel-cel-stapel">{{ p["omschrijving"] }}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% endif %}
 </div>
 {% endif %}
 

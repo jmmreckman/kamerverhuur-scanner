@@ -52,7 +52,7 @@ def app_client(tmp_path, monkeypatch):
     return client, config
 
 
-def test_niet_gekoppelde_betaling_zichtbaar_bij_gewoon_bezoek(app_client):
+def test_niet_gekoppelde_betalingen_niet_getoond(app_client):
     client, config = app_client
     tenant = Tenant(row_index=2, naam="Mila", kamer="bg-straatkant", verwacht_bedrag=Decimal("650.00"))
     resultaat = TenantResult(tenant=tenant, ontvangen_bedrag=Decimal("0"), status=Status.NIET_ONTVANGEN)
@@ -65,10 +65,9 @@ def test_niet_gekoppelde_betaling_zichtbaar_bij_gewoon_bezoek(app_client):
 
     resp = client.get("/pand/mahoniestraat/betalingen")
     tekst = resp.get_data(as_text=True)
-    assert "Niet-gekoppelde inkomende betalingen" in tekst
-    assert "M Smit Visser" in tekst
-    assert "Huur juli bg-straatkant" in tekst
-    assert "24-07-2026" in tekst
+    # bewust niet meer getoond (gebruiker hoeft ze niet te zien)
+    assert "Niet-gekoppelde inkomende betalingen" not in tekst
+    assert "Huur juli bg-straatkant" not in tekst
 
 
 def test_oude_cache_zonder_lijst_geeft_geen_fout(app_client):

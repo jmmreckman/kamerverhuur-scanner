@@ -1,11 +1,10 @@
-{# Kop + tabs van Verhuur (pand): Aanmeldingen, Bezichtigingen, Documenten. #}
+{# Kop + tabs van Verhuur (pand): Aanmeldingen, Bezichtigingen. #}
 {% macro verhuur_tabs(actief) %}
 <div class="page-header financien-kop">
   <h1>Verhuur</h1>
   <nav class="tabs">
     <a href="{{ url_for('aanmeldingen_overzicht', pand_slug=huidig_pand.slug) }}" class="{{ 'actief' if actief == 'aanmeldingen' }}">Aanmeldingen</a>
     <a href="{{ url_for('bezichtigingen_overzicht', pand_slug=huidig_pand.slug) }}" class="{{ 'actief' if actief == 'bezichtigingen' }}">Bezichtigingen</a>
-    <a href="{{ url_for('documentverzoeken_overzicht', pand_slug=huidig_pand.slug) }}" class="{{ 'actief' if actief == 'documenten' }}">Documenten</a>
   </nav>
 </div>
 {% endmacro %}
