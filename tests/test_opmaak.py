@@ -75,6 +75,7 @@ def test_fotos_lang_in_cache(twee_panden):
     resp = client.get("/static/opmaak/meer-staand-1.webp")
     assert resp.status_code == 200
     assert "immutable" in resp.headers["Cache-Control"]
+    assert resp.mimetype == "image/webp"
 
 
 def test_weer_endpoint(twee_panden, monkeypatch):

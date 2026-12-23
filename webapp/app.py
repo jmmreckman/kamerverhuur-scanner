@@ -53,6 +53,9 @@ from kamerverhuur_scanner.db_client import DbClient as SheetClient
 from kamerverhuur_scanner.sheet_client import sheet_id_uit_invoer
 from kamerverhuur_scanner.utils import format_bedrag_nl, parse_bedrag, straatnaam, whatsapp_nummer
 
+# De slanke Docker-image kent .webp niet; anders gaan de opmaakfoto's als octet-stream de deur uit.
+mimetypes.add_type("image/webp", ".webp")
+
 from . import (
     ads, afwijzing, bezichtiging, contracts,
     documentverzoek, ondertekenen, tekenportaal, wwso,
