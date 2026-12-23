@@ -68,6 +68,12 @@ def test_natuur_toont_bewaard_weer_en_nacht(twee_panden, monkeypatch):
     html = client.get("/").get_data(as_text=True)
     assert "natuur-nacht" in html and "nacht-staand-1.webp" in html
     assert "3°" in html and "heldere nacht" in html
+    assert '<meta name="theme-color" content="#0b1220">' in html
+
+
+def test_basis_houdt_paarse_balk(twee_panden):
+    client, _ = twee_panden
+    assert '<meta name="theme-color" content="#4f46e5">' in client.get("/").get_data(as_text=True)
 
 
 def test_fotos_lang_in_cache(twee_panden):

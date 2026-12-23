@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="manifest" href="{{ url_for('app_manifest') }}">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="{{ ('#3b4b5c' if natuur_dag else '#0b1220') if opmaak == 'natuur' else '#4f46e5' }}">
   {% if opmaak == 'natuur' %}
   {% set foto = 'meer' if natuur_dag else 'nacht' %}
   <link rel="preload" as="image" type="image/webp" href="{{ url_for('static', filename='opmaak/' ~ foto ~ '-staand-1.webp') }}" media="(max-width: 860px)">
