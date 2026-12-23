@@ -737,3 +737,9 @@ def test_notitie_bij_bezichtiger(app_client):
     assert "Wil maar drie maanden huren</textarea>" in body
     assert app_client.post("/pand/mahoniestraat/aanmeldingen/bezichtigingen/99/notitie",
                            data={"notitie": "x"}).status_code == 404
+
+
+def test_privacy_pagina_openbaar(tmp_path, monkeypatch):
+    client = _bouw_app_client(tmp_path, monkeypatch)
+    body = client.get("/privacy").get_data(as_text=True)
+    assert "Privacy policy" in body

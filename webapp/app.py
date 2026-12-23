@@ -5096,6 +5096,11 @@ def create_app(config: Config | None = None) -> Flask:
     def _eerste_foto(media_client: LokaleMediaClient, kamer_naam: str):
         return next((b for b in media_client.list_bestanden(kamer_naam) if b.mimetype.startswith("image/")), None)
 
+    @app.route("/privacy")
+    def aanbod_privacy():
+        # endpoint begint met 'aanbod' -> openbare Steenhub-balk; nodig voor Google OAuth
+        return render_template("privacy.html")
+
     @app.route("/aanbod")
     def aanbod_overzicht():
         kaarten = []
