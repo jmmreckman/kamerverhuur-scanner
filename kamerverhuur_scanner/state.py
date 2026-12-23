@@ -451,6 +451,34 @@ def laad_tegel_volgorde(username: str, state_dir: str = ".") -> list[str]:
     return [str(s) for s in volgorde] if isinstance(volgorde, list) else []
 
 
+OPMAKEN = ("basis", "natuur")
+
+
+def laad_opmaak(username: str, state_dir: str = ".") -> str:
+    """Gekozen opmaak van de startpagina voor deze gebruiker ("basis" als er niets gekozen is)."""
+    p = Path(state_dir) / "opmaak.json"
+    try:
+        keuze = json.loads(p.read_text()).get(username) if p.exists() else None
+    except (json.JSONDecodeError, AttributeError):
+        keuze = None
+    return keuze if keuze in OPMAKEN else "basis"
+
+
+def bewaar_opmaak(username: str, opmaak: str, state_dir: str = ".") -> None:
+    if opmaak not in OPMAKEN:
+        raise ValueError(f"Onbekende opmaak: {opmaak}")
+    p = Path(state_dir) / "opmaak.json"
+    try:
+        data = json.loads(p.read_text()) if p.exists() else {}
+    except json.JSONDecodeError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data[username] = opmaak
+    p.parent.mkdir(parents=True, exist_ok=True)
+    _schrijf_json(p, data, ensure_ascii=False)
+
+
 def bewaar_tegel_volgorde(username: str, sleutels: list[str], state_dir: str = ".") -> None:
     p = Path(state_dir) / "tegel_volgorde.json"
     try:

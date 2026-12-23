@@ -1,7 +1,29 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon_kamers, icon_baksteen %}
 {% block title %}Kies een woning{% endblock %}
+{% block body_klasse %}{% if opmaak == 'natuur' %}opmaak-natuur {{ 'natuur-dag' if natuur_dag else 'natuur-nacht' }}{% endif %}{% endblock %}
 {% block content %}
+{% if opmaak == 'natuur' %}<div class="natuur-achtergrond" aria-hidden="true"></div>{% endif %}
+<div class="start-kop">
+  {% if opmaak == 'natuur' %}
+  <div class="natuur-weer">
+    <span class="natuur-temp" id="weer-temp">{{ weer.temp ~ '°' if weer }}</span>
+    <span class="natuur-plaats">Rotterdam<span id="weer-oms">{{ ' · ' ~ weer.omschrijving if weer and weer.omschrijving }}</span></span>
+  </div>
+  {% endif %}
+  <details class="opmaak-kiezer">
+    <summary aria-label="Opmaak kiezen" title="Opmaak">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.2-4-7.7-9-7.7z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/></svg>
+    </summary>
+    <div class="opmaak-menu">
+      <form method="post" action="{{ url_for('opmaak_kiezen') }}">
+        <button type="submit" name="opmaak" value="basis" class="{{ 'actief' if opmaak != 'natuur' }}"><span class="opmaak-staal staal-basis"></span>Basis</button>
+        <button type="submit" name="opmaak" value="natuur" class="{{ 'actief' if opmaak == 'natuur' }}"><span class="opmaak-staal staal-natuur"></span>Natuur</button>
+      </form>
+      <p class="opmaak-bron">Foto's: Jakub Fryš, Juliancolton · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+    </div>
+  </details>
+</div>
 {% if panden %}
 <div class="grid tegel-lijst" id="pand-grid" data-volgorde-url="{{ url_for('pand_volgorde_opslaan') }}">
   {% for pand in panden %}
@@ -41,5 +63,16 @@
     <div class="stat-icon">{{ icon_baksteen() }}</div>
   </a>
 </div>
+{% endif %}
+{% if opmaak == 'natuur' %}
+<script>
+  fetch("{{ url_for('opmaak_weer') }}", {credentials: "same-origin"}).then(r => r.json()).then(w => {
+    if (w.temp === undefined) return;
+    document.getElementById("weer-temp").textContent = w.temp + "°";
+    document.getElementById("weer-oms").textContent = w.omschrijving ? " · " + w.omschrijving : "";
+    document.body.classList.remove("natuur-dag", "natuur-nacht");
+    document.body.classList.add(w.dag ? "natuur-dag" : "natuur-nacht");
+  }).catch(() => {});
+</script>
 {% endif %}
 {% endblock %}

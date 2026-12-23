@@ -15,6 +15,7 @@ import re
 import secrets
 import threading
 from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from functools import wraps
 from pathlib import Path
@@ -29,7 +30,7 @@ from kamerverhuur_scanner import (
     aanwezigheid, document_ai, drive_sync, huuroverzicht, mail_voorkeuren,
     state, verwarming_db, verwarming_regels, winst,
 )
-from kamerverhuur_scanner import aandacht, bankkoppeling, db, enable_banking, google_contacten, kamer_hernoemen, kamernet_db, push
+from kamerverhuur_scanner import aandacht, bankkoppeling, db, enable_banking, google_contacten, kamer_hernoemen, kamernet_db, push, weer
 from kamerverhuur_scanner.config import Config, ConfigError
 from kamerverhuur_scanner.lokale_media import LokaleMediaClient
 from kamerverhuur_scanner.mailer import MailError, verstuur_email
@@ -264,7 +265,7 @@ def create_app(config: Config | None = None) -> Flask:
     # mailvoorkeuren instellen (zodat een testaccount met een e-mailadres gewoon
     # meldingen kan aanzetten). Al het overige POST'en wordt geblokkeerd.
     _TESTACCOUNT_TOEGESTANE_ACTIES = {
-        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan", "tegel_volgorde_opslaan",
+        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan", "tegel_volgorde_opslaan", "opmaak_kiezen", "opmaak_weer",
         # Todo is per gebruiker, dus een testaccount mag die gewoon gebruiken.
         "todo_nieuw", "todo_klaar", "todo_wijzig", "todo_verwijder", "todo_verplaats", "todo_afgerond_leegmaken",
     }
@@ -314,7 +315,7 @@ def create_app(config: Config | None = None) -> Flask:
     # pagina's (zonder login, bv. het aanbod) blijven gewoon bereikbaar.
     _BEPERKT_TOEGESTAAN = {
         "start", "dashboard", "kamers_overzicht", "huurders", "winstberekening",
-        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan", "tegel_volgorde_opslaan",
+        "logout", "mail_voorkeuren_overzicht", "pand_volgorde_opslaan", "tegel_volgorde_opslaan", "opmaak_kiezen", "opmaak_weer",
         "huishouden_mailen", "sleuteloverzicht", "app_download", "app_apk",
     }
 
@@ -691,7 +692,25 @@ def create_app(config: Config | None = None) -> Flask:
         eigen_panden = state.sorteer_op_volgorde(eigen_panden, volgorde)
         # Beperkte toegang: geen meldingen, wel een tegel naar Kansen.
         signalen = {} if current_user.beperkt else _pand_signalen(eigen_panden)
-        return render_template("pand_kiezer.html", panden=eigen_panden, signalen=signalen)
+        opmaak = state.laad_opmaak(current_user.id, config.state_dir)
+        w = weer.uit_cache() if opmaak == "natuur" else None
+        # Zonder (bewaard) weer: dag of nacht op de klok, de pagina haalt het weer zelf na.
+        dag = w["dag"] if w else 8 <= datetime.now(ZoneInfo("Europe/Amsterdam")).hour < 17
+        return render_template("pand_kiezer.html", panden=eigen_panden, signalen=signalen,
+                               opmaak=opmaak, weer=w, natuur_dag=dag)
+
+    @app.route("/opmaak", methods=["POST"])
+    @login_required
+    def opmaak_kiezen():
+        keuze = request.form.get("opmaak", "")
+        if keuze in state.OPMAKEN:
+            state.bewaar_opmaak(current_user.id, keuze, config.state_dir)
+        return redirect(url_for("start"))
+
+    @app.route("/opmaak/weer")
+    @login_required
+    def opmaak_weer():
+        return jsonify(weer.huidig() or {})
 
     # --- Signalen op de tegels (oranje stip + korte tekst) ---
     # Wat aandacht vraagt staat op de passende tegel van het pand-dashboard

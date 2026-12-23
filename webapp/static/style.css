@@ -1204,3 +1204,76 @@ video.galerij-item { aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
 .losse-lijst > .item-box { background: var(--surface); box-shadow: var(--shadow); }
 .losse-lijst > .item-box:last-child { margin-bottom: 0; }
 input[readonly] { background: var(--surface-alt); color: var(--muted); cursor: default; }
+
+/* ---------- Startpagina: opmaak kiezen (palet-icoontje in de hoek) ---------- */
+.start-kop { display: flex; align-items: flex-start; justify-content: flex-end; gap: 1rem; margin: -1.2rem 0 0.4rem; }
+.opmaak-kiezer { position: relative; }
+.opmaak-kiezer > summary {
+  list-style: none; cursor: pointer; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--muted); -webkit-tap-highlight-color: transparent;
+}
+.opmaak-kiezer > summary::-webkit-details-marker { display: none; }
+.opmaak-kiezer > summary svg { width: 20px; height: 20px; }
+.opmaak-kiezer[open] > summary { background: var(--surface-alt); color: var(--text); }
+.opmaak-menu {
+  position: absolute; right: 0; top: 40px; z-index: 30; width: 230px; padding: 0.5rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: var(--shadow-lg); color: var(--text); text-shadow: none;
+}
+.opmaak-menu form { display: grid; gap: 0.3rem; margin: 0; }
+.opmaak-menu button {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.5rem 0.6rem;
+  border: 1px solid transparent; border-radius: 12px; background: transparent;
+  font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left;
+}
+.opmaak-menu button.actief { border-color: var(--primary); background: var(--primary-soft); }
+.opmaak-staal { width: 36px; height: 36px; border-radius: 10px; flex: none; background: center / cover; border: 1px solid var(--border); }
+.staal-basis { background: linear-gradient(135deg, #f1f3f8 52%, #4f46e5 52%); }
+.staal-natuur { background-image: url("opmaak/meer-staand.jpg"); }
+.opmaak-bron { margin: 0.5rem 0.45rem 0.15rem; font-size: 0.7rem; color: var(--muted); }
+.opmaak-bron a { color: inherit; }
+
+/* ---------- Opmaak "Natuur": foto (meer overdag, sterrenhemel 's nachts) + weer ---------- */
+body.opmaak-natuur { background: #0b1220; }
+.natuur-achtergrond { position: fixed; inset: 0; z-index: -1; background: #0b1220 center / cover no-repeat; }
+.natuur-achtergrond::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(rgba(0,0,0,.32), rgba(0,0,0,0) 32%, rgba(0,0,0,0) 50%, rgba(8,15,25,.55));
+}
+.natuur-dag .natuur-achtergrond { background-image: url("opmaak/meer-breed.jpg"); background-position: 30% 40%; }
+.natuur-nacht .natuur-achtergrond { background-image: url("opmaak/nacht-breed.jpg"); background-position: 47% 40%; }
+@media (max-width: 860px) {
+  .natuur-dag .natuur-achtergrond { background-image: url("opmaak/meer-staand.jpg"); background-position: center; }
+  .natuur-nacht .natuur-achtergrond { background-image: url("opmaak/nacht-staand.jpg"); background-position: center; }
+  .opmaak-natuur .navbar { background: transparent; border-bottom: 0; }
+  .opmaak-natuur .navbar-brand { color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.3); }
+  .opmaak-natuur .app-balk {
+    background: rgba(12, 18, 30, .38); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255,255,255,.15);
+  }
+  .opmaak-natuur .app-balk a, .opmaak-natuur .app-balk label { color: rgba(255,255,255,.75); }
+  .opmaak-natuur .app-balk .actief { color: #fff; background: rgba(255,255,255,.18); }
+}
+.opmaak-natuur .start-kop { justify-content: space-between; min-height: 24vh; margin: 0 0 1rem; color: #fff; }
+.natuur-weer { display: flex; flex-direction: column; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.natuur-temp { font-size: 4.2rem; font-weight: 200; line-height: 1; min-height: 1em; }
+.natuur-plaats { font-size: 0.98rem; margin-top: 0.35rem; }
+.opmaak-natuur .opmaak-kiezer > summary {
+  color: #fff; background: rgba(255,255,255,.16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.opmaak-natuur .tegel-lijst .kamer-tile {
+  background: rgba(255,255,255,.17); border: 1px solid rgba(255,255,255,.32); box-shadow: none; color: #fff;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding: 1rem 1.2rem;
+}
+.natuur-nacht .tegel-lijst .kamer-tile { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); }
+.opmaak-natuur .tegel-lijst .kamer-tile h2 { color: #fff; font-weight: 600; }
+.opmaak-natuur .tegel-lijst .tegel-status { color: rgba(255,255,255,.8); }
+.opmaak-natuur .tegel-lijst .tegel-warn .tegel-status { color: #ffd0a8; }
+.opmaak-natuur #pand-grid .tegel-rij { grid-template-columns: 6px 1fr; gap: 1rem; }
+.opmaak-natuur .tegel-lijst .kamer-tile .stat-icon {
+  width: 6px; height: 30px; border-radius: 4px; background: var(--tegel-kleur, rgba(255,255,255,.85));
+}
+.opmaak-natuur .tegel-lijst .kamer-tile .stat-icon svg { display: none; }
+.opmaak-natuur .flash, .opmaak-natuur .testaccount-banner { position: relative; }
+.opmaak-natuur #pand-grid .kamer-tile.pand-getint { border-left: 1px solid rgba(255,255,255,.32); }
+.natuur-nacht #pand-grid .kamer-tile.pand-getint { border-left-color: rgba(255,255,255,.2); }

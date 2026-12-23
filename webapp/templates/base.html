@@ -23,7 +23,7 @@
   </style>
   {% endif %}
 </head>
-<body class="{{ 'pand-thema' if pandkleur }} {{ 'in-app' if in_app and current_user.is_authenticated }}">
+<body class="{% block body_klasse %}{% endblock %} {{ 'pand-thema' if pandkleur }} {{ 'in-app' if in_app and current_user.is_authenticated }}">
   {% from "_icons.html" import icon_dashboard, icon_kamers, icon_huurders, icon_betalingen, icon_contracten, icon_documenten, icon_logout, icon_instellingen, icon_inbox, icon_megafoon, icon_panden, icon_baksteen %}
   {# Publieke bezoeker op een aanbodpagina (niet ingelogd): een eigen Steenhub-balk +
      footer, zodat de pagina als die van een echte verhuurder/makelaar oogt. #}

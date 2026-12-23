@@ -149,7 +149,8 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   `_verhuur_tabs.html`; Documenten-tab weg dec 2026: documenten in Drive, meldingen per mail), Verwarming, **Winst**. Mail huishouden/Opzegging/Sleutels/Vertrokken staan op de
   Huurders-pagina. **Financiën** = tabs Winst (`/winst-overzicht`) | Huur & ICR (`/huur-overzicht`), `_financien_tabs.html`.
   **Meldingen** = één pagina mail + telefoon (`/meldingen` = `/account/mail-voorkeuren`, endpoint `mail_voorkeuren_overzicht`).
-  Logboek testaccount via Gebruikers. Contracten: Bekijken/PDF/Laten tekenen zichtbaar, rest onder "Meer…" (`.meer-menu`);
+  Logboek testaccount via Gebruikers. Contracten: per contract Bekijken, Bewerken + Concept mailen (alleen concept), Ondertekenen
+  (getekend = nieuwe tekenronde), Definitieve bevestiging, Verwijderen (rood); geen PDF/"Meer…"/"Naar Drive zetten"-knop meer;
   "Proefcontract" vinkje = niet terugschrijven naar de huurder. Weggehaald: Drive-verkenner (Documenten-pagina),
   "Betaalgeschiedenis aanvullen"-knop, tabel niet-gekoppelde betalingen (Betalingen), "Licht huurders in", aparte Telefoonmeldingen-pagina, Terug-knoppen en uitlegteksten.
 - `kamerverhuur_scanner/runner.py` — `run_check()` (betaalcontrole),
@@ -224,6 +225,12 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   token in `<state_dir>/google_contacten_token.json`, nooit in git. Knop "Huidige huurders toevoegen" doet alle panden in één keer.
   Consent screen staat op **In production** (anders verloopt de koppeling na 7 dagen); daarvoor eist Google de openbare
   privacypagina `/privacy` (`aanbod_privacy`, `privacy.html`).
+- **Opmaak startpagina** (dec 2026): palet-icoontje rechtsboven op de pandkiezer -> keuze per gebruiker (`state.laad_opmaak`,
+  `<state_dir>/opmaak.json`, `state.OPMAKEN`): **Basis** (standaard) of **Natuur** = foto als achtergrond (bergmeer overdag,
+  sterrenhemel 's nachts; `webapp/static/opmaak/*-staand.jpg` telefoon / `*-breed.jpg` computer, CC BY-SA 4.0, naamsvermelding
+  in het keuzemenu), glazen tegels en het actuele weer in Rotterdam (`kamerverhuur_scanner/weer.py`, Open-Meteo zonder sleutel,
+  15 min cache; de pagina haalt het na via `/opmaak/weer`). Alleen de startpagina verandert; kapstok en andere pagina's gelijk.
+  Nieuwe opmaak = waarde in `OPMAKEN` + body-klasse via `{% block body_klasse %}` + CSS.
 - **Kamers vs Huurders** (dec 2026): één DB-rij per kamer (kamer + huidige huurder), maar twee gescheiden
   pagina's. **Kamers** = de kamer + aanbod (tegel -> Kamer adverteren; Bewerken = verticale grid `kamers_grid`:
   naam/status/**kale huur + servicekosten** (= invulbasis, `Tenant.kamer_kale_huurprijs`/`kamer_servicekosten`; totale huur en borg = 2x kale volgen automatisch via `Tenant.vraag_*`, ook in aanbod, advertentie en het voorinvullen van nieuwe contracten; `static/huur-rekenen.js` rekent live mee in contract- en huurdersformulieren)/m²/beschikbaar/studenten; kamers toevoegen/hernoemen/verwijderen, bewoonde kamer niet).
