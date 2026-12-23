@@ -601,6 +601,18 @@ def test_nieuwe_huurder_komt_in_google_contacten(app_client, monkeypatch):
     assert FakeSheetClient.laatste_update["telefoonnummer"] == "+31612345678"
 
 
+def test_zittende_huurder_zonder_nummer_krijgt_nummer_uit_aanmelding(app_client, monkeypatch):
+    monkeypatch.setattr(FakeSheetClient, "get_bezichtigingen_rijk", lambda self: [], raising=False)
+    rij = [""] * 15
+    rij[2], rij[3], rij[4], rij[14] = "pieter  brouwer", "", "0612345678", ""
+    monkeypatch.setattr(FakeSheetClient, "get_aanmeldingen", lambda self: [rij], raising=False)
+    app_client.post("/pand/mahoniestraat/contracten/nieuw", data={
+        "kamer": "1", "huurder_naam": "Pieter Brouwer", "huurprijs": "919,00", "ingangsdatum": "2026-07-01",
+        "borg": "1000,00", "schrijf_terug_naar_sheet": "on",
+    })
+    assert FakeSheetClient.laatste_update["telefoonnummer"] == "+31612345678"
+
+
 def test_google_contacten_pagina(app_client):
     body = app_client.get("/google-contacten").get_data(as_text=True)
     assert "Nog niet ingesteld" in body

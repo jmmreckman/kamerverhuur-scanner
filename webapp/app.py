@@ -3941,9 +3941,12 @@ def create_app(config: Config | None = None) -> Flask:
 
         einddatum_in = contracts._datum_lang(_veld("einddatum", "einddatum_iso"))
         ingangsdatum_in = contracts._datum_lang(_veld("ingangsdatum", "ingangsdatum_iso"))
-        telefoon_in = _veld("telefoonnummer")
-        if nieuwe_huurder and not telefoon_in:
-            telefoon_in = _telefoon_van_kandidaat(sheet, nieuwe_naam, velden.get("email", "").strip())
+        telefoon_in = _veld("telefoonnummer", "telefoon")
+        if nieuwe_huurder or not bestaande.telefoonnummer:
+            # Nummer uit de bezichtiging/aanmelding/het documentverzoek, bij voorkeur met landcode.
+            telefoon_in = _telefoon_van_kandidaat(
+                sheet, nieuwe_naam or bestaande.naam, velden.get("email", "").strip(),
+                pand_slug=getattr(pand, "slug", ""), eigen=telefoon_in)
         # Huur uit het contract (kale huur + servicekosten) is wat er vanaf nu
         # binnen moet komen; zonder beide bedragen de totale huurprijs.
         nieuw_verwacht = None
@@ -3989,13 +3992,21 @@ def create_app(config: Config | None = None) -> Flask:
         if nieuwe_huurder:
             _zet_google_contact(pand, nieuwe_naam, kamer_naam, telefoon_in, velden.get("email", "").strip())
 
-    def _telefoon_van_kandidaat(sheet, naam: str, email: str) -> str:
-        """Het nummer van een kandidaat uit zijn bezichtiging of aanmelding (op
-        e-mail of naam), bij voorkeur een met landcode; '' als er geen is."""
+    def _telefoon_van_kandidaat(sheet, naam: str, email: str, pand_slug: str = "", eigen: str = "") -> str:
+        """Het nummer van een kandidaat: `eigen` (al bekend) of uit zijn bezichtiging,
+        aanmelding of documentverzoek (op e-mail of naam), bij voorkeur een met
+        landcode; '' als er geen is."""
+        emails = {x.strip().lower() for x in (email or "").split(",") if x.strip()}
+        naam_l = " ".join((naam or "").lower().split())
+
         def past(n, e):
-            return (email and (e or "").strip().lower() == email.lower()) or (naam and (n or "").strip() == naam)
-        nummers = []
+            return ((e or "").strip().lower() in emails) or (naam_l and " ".join((n or "").lower().split()) == naam_l)
+        nummers = [eigen]
         try:
+            if pand_slug:
+                for v in documentverzoek.list_verzoeken(pand_slug, config.state_dir):
+                    if past(v.get("naam"), v.get("email")):
+                        nummers.append(v.get("telefoon"))
             for b in sheet.get_bezichtigingen_rijk():
                 if past(b.get("naam"), b.get("email")):
                     nummers += [b.get("bel_nummer"), b.get("telefoon")]
