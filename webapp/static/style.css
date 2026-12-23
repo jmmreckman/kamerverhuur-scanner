@@ -517,6 +517,9 @@ td.status-betaald, td.status-te-weinig-ontvangen, td.status-te-veel-ontvangen, t
   border: 1px solid var(--border);
 }
 .btn-secondary:hover { background: var(--primary-soft); }
+.btn-secondary.btn-rood { color: var(--bad); }
+.btn-secondary.btn-rood:hover { background: var(--bad-soft); }
+.item-box-acties form { margin: 0; }
 
 .btn-link-danger {
   background: none;

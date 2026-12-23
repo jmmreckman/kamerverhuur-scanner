@@ -99,7 +99,7 @@ def _genereer_contract(client, pand_slug="mahoniestraat") -> str:
     }
     client.post(f"/pand/{pand_slug}/contracten/nieuw", data=data)
     resp = client.get(f"/pand/{pand_slug}/contracten")
-    match = re.search(r'contracten/([^/"]+\.html)/pdf', resp.get_data(as_text=True))
+    match = re.search(r'contracten/([^/"]+\.html)/bevestiging', resp.get_data(as_text=True))
     return match.group(1)
 
 

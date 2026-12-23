@@ -30,37 +30,25 @@
       </p>
       <div class="item-box-acties">
         <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bekijken', pand_slug=huidig_pand.slug, bestandsnaam=c) }}" target="_blank" rel="noopener">Bekijken</a>
-        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_pdf', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">PDF</a>
         {% if not item.getekend %}
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bewerken', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Bewerken</a>
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_mailen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Concept mailen</a>
           {% if item.ronde %}
-          <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_ondertekenstatus', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Ondertekenstatus{% if item.ronde.afgerond_op %} (afgerond){% endif %}</a>
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_ondertekenstatus', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Ondertekenen</a>
           {% else %}
-          <a class="btn btn-xs" href="{{ url_for('contract_tekenverzoek', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Laten tekenen</a>
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_tekenverzoek', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Ondertekenen</a>
           {% endif %}
+        {% else %}
+        <form method="post" action="{{ url_for('contract_opnieuw_tekenen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}"
+              onsubmit="return confirm('Opnieuw laten ondertekenen? Er komt een vers concept met dezelfde inhoud, alleen de tekendatum wordt nieuw.');">
+          <button type="submit" class="btn btn-secondary btn-xs">Ondertekenen</button>
+        </form>
         {% endif %}
         <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bevestiging', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Definitieve bevestiging</a>
-        <details class="meer-menu">
-          <summary class="btn btn-secondary btn-xs">Meer…</summary>
-          <div class="meer-menu-lijst">
-            {% if not item.getekend %}
-            <a href="{{ url_for('contract_bewerken', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Bewerken</a>
-            <a href="{{ url_for('contract_mailen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Mailen naar huurder</a>
-            {% endif %}
-            {% if item.getekend %}
-            <form method="post" action="{{ url_for('contract_opnieuw_tekenen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}"
-                  onsubmit="return confirm('Vers concept met dezelfde inhoud laten tekenen? Alleen de tekendatum wordt nieuw.');">
-              <button type="submit">Opnieuw tekenen</button>
-            </form>
-            <form method="post" action="{{ url_for('contract_naar_drive', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">
-              <button type="submit" class="js-busy">Naar Drive zetten</button>
-            </form>
-            {% endif %}
-            <form method="post" action="{{ url_for('contract_verwijderen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}"
-                  onsubmit="return confirm('Contract \'{{ c }}\' definitief verwijderen?');">
-              <button type="submit" class="gevaar">Verwijderen</button>
-            </form>
-          </div>
-        </details>
+        <form method="post" action="{{ url_for('contract_verwijderen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}"
+              onsubmit="return confirm('Contract \'{{ c }}\' definitief verwijderen?');">
+          <button type="submit" class="btn btn-secondary btn-xs btn-rood">Verwijderen</button>
+        </form>
       </div>
     </div>
     {% endfor %}

@@ -208,11 +208,11 @@ def test_contract_bekijken_en_pdf_downloaden(app_client):
     )
     resp = app_client.get("/pand/mahoniestraat/contracten")
     body = resp.get_data(as_text=True)
-    assert ">PDF</a>" in body
+    assert ">PDF</a>" not in body  # PDF-knop bewust weg
 
     # bestandsnaam uit de link halen
     import re
-    match = re.search(r'contracten/([^/"]+\.html)/pdf', body)
+    match = re.search(r'contracten/([^/"]+\.html)/bevestiging', body)
     assert match, body
     bestandsnaam = match.group(1)
 
@@ -231,7 +231,7 @@ def _genereer_en_haal_bestandsnaam(app_client, **overrides):
     app_client.post("/pand/mahoniestraat/contracten/nieuw", data=data)
     resp = app_client.get("/pand/mahoniestraat/contracten")
     import re
-    match = re.search(r'contracten/([^/"]+\.html)/pdf', resp.get_data(as_text=True))
+    match = re.search(r'contracten/([^/"]+\.html)/bevestiging', resp.get_data(as_text=True))
     assert match
     return match.group(1)
 
@@ -471,7 +471,7 @@ def test_contract_bewerken_kamer_kiezen_uit_kamers_van_het_huis(app_client, monk
     nieuw = bestandsnaam.split("_", 1)[0] + "_attic-pieter-brouwer.html"
     assert contracts.lees_metadata("mahoniestraat", nieuw, ".")["kamer"] == "Attic"
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert f"contracten/{nieuw}/pdf" in overzicht
+    assert f"contracten/{nieuw}/bevestiging" in overzicht
     assert f"contracten/{bestandsnaam}/pdf" not in overzicht
 
 
@@ -501,7 +501,7 @@ def test_contract_bewerken_post_werkt_gegevens_bij_zonder_sheet_te_raken(app_cli
     # geen nieuw/dubbel contract aangemaakt - nog steeds precies 1 in de lijst
     import re as _re
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    bestandsnamen = set(_re.findall(r'contracten/([^/"]+\.html)/pdf', overzicht))
+    bestandsnamen = set(_re.findall(r'contracten/([^/"]+\.html)/bevestiging', overzicht))
     assert bestandsnamen == {bestandsnaam}
 
 

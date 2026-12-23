@@ -142,19 +142,16 @@ def test_maak_map_mislukt_geeft_foutmelding(monkeypatch):
 
 def test_hernoem_huurder_map_verplaatst_en_voegt_samen(monkeypatch):
     from kamerverhuur_scanner import drive_sync
-    opgevangen = {}
-
-    def _fake_run(cmd, **kwargs):
-        opgevangen["cmd"] = cmd
-        return MagicMock(returncode=0)
-
-    monkeypatch.setattr(subprocess, "run", _fake_run)
+    cmds = []
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **kwargs: cmds.append(cmd) or MagicMock(returncode=0))
     assert drive_sync.hernoem_huurder_map(_config(), PAND, "Jane Doe", "Jane Amanda Doe") is True
-    assert opgevangen["cmd"] == [
-        "rclone", "move",
-        "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Jane Doe",
-        "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Jane Amanda Doe",
-        "--delete-empty-src-dirs",
+    assert cmds == [
+        ["rclone", "move",
+         "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Jane Doe",
+         "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Jane Amanda Doe",
+         "--delete-empty-src-dirs"],
+        # de lege bronmap zelf blijft anders staan (dubbel mapje)
+        ["rclone", "rmdir", "gdrive:vastgoed/Steenhub Mahoniestraat 15/Huidige huurders/Jane Doe"],
     ]
 
 

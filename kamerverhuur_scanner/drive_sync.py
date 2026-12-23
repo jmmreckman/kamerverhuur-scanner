@@ -120,7 +120,11 @@ def hernoem_huurder_map(config: Config, pand: Pand, oude_naam: str, nieuwe_naam:
     naar = _huurder_pad(config, pand, nieuwe_naam, HUIDIGE_HUURDERS)
     if van is None or naar is None:
         return False
-    return _run("move", van, naar, "--delete-empty-src-dirs")
+    gelukt = _run("move", van, naar, "--delete-empty-src-dirs")
+    if gelukt:
+        # 'move' laat de (nu lege) bronmap zelf staan; rmdir haalt alleen een lege map weg.
+        _run("rmdir", van)
+    return gelukt
 
 
 def hernoem_pand_map(config: Config, oude_naam: str, nieuwe_naam: str) -> bool:

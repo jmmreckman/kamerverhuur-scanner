@@ -105,7 +105,7 @@ def _genereer_en_haal_bestandsnaam(app_client, **overrides):
     data.update(overrides)
     app_client.post("/pand/mahoniestraat/contracten/nieuw", data=data)
     resp = app_client.get("/pand/mahoniestraat/contracten")
-    match = re.search(r'contracten/([^/"]+\.html)/pdf', resp.get_data(as_text=True))
+    match = re.search(r'contracten/([^/"]+\.html)/bevestiging', resp.get_data(as_text=True))
     assert match
     return match.group(1)
 
@@ -158,8 +158,8 @@ def test_tekenverzoek_get_toont_voorbeeldscherm_zonder_te_mailen(app_client):
     # er is nog niets gemaild, en de Contracten-pagina toont dus nog de
     # "Laten tekenen"-link i.p.v. een ondertekenstatus-link
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert "Laten tekenen" in overzicht
-    assert "Ondertekenstatus" not in overzicht
+    assert f"{bestandsnaam}/tekenverzoek" in overzicht
+    assert "/ondertekenstatus" not in overzicht
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
@@ -183,7 +183,7 @@ def test_tekenverzoek_post_gebruikt_aangepaste_tekst(mock_smtp_cls, app_client):
 
     # de Contracten-pagina schakelt nu wel over naar de ondertekenstatus-link
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert "Ondertekenstatus" in overzicht
+    assert "/ondertekenstatus" in overzicht
 
 
 @patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
@@ -531,7 +531,7 @@ def test_knop_naar_drive_zet_getekend_contract_opnieuw_in_drive(mock_smtp_cls, a
     getekend = _teken_volledig(app_client)
 
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert f"/contracten/{getekend}/naar-drive" in overzicht
+    assert f"/contracten/{getekend}/naar-drive" not in overzicht  # knop weg, route bestaat nog
 
     uploads = []
     monkeypatch.setattr(
