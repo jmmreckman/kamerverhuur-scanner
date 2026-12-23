@@ -1,4 +1,4 @@
-"""Tests voor de "Mail bevestiging"-knop op de Contracten-pagina: verschijnt
+"""Tests voor de "Definitieve bevestiging"-knop op de Contracten-pagina: verschijnt
 pas zodra een contract volledig ondertekend is (herkenbaar aan de definitieve,
 "-getekend" bestandsnaam) ÉN de betaling (incl. borg) van de kamer binnen is,
 en toont eerst een aanpasbaar voorbeeldscherm - voor panden met een Bold-slot
@@ -151,50 +151,37 @@ def _bevestiging_url(pand_slug: str, bestandsnaam: str) -> str:
 # --- Zichtbaarheid van de knop op de Contracten-pagina ---
 
 
-def test_bevestiging_knop_verschijnt_niet_zonder_afgeronde_ondertekening(app_client):
-    _genereer_contract(app_client)
-    _markeer_betaald("mahoniestraat")
-
-    overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert "Mail bevestiging" not in overzicht
-
-
-def test_bevestiging_knop_verschijnt_niet_zonder_betaling(app_client):
-    _genereer_en_teken_af(app_client)
+def test_bevestiging_knop_altijd_zichtbaar(app_client):
+    bestandsnaam = _genereer_contract(app_client)
     _markeer_niet_betaald("mahoniestraat")
 
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert "Mail bevestiging" not in overzicht
+    assert "Definitieve bevestiging" in overzicht
+    assert _bevestiging_url("mahoniestraat", bestandsnaam) in overzicht
 
 
-def test_bevestiging_knop_verschijnt_pas_na_ondertekenen_en_betaling(app_client):
-    getekend_bestandsnaam = _genereer_en_teken_af(app_client)
-    _markeer_betaald("mahoniestraat")
-
-    overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert "Mail bevestiging" in overzicht
-    assert _bevestiging_url("mahoniestraat", getekend_bestandsnaam) in overzicht
+# --- Waarschuwingen i.p.v. blokkeren ---
 
 
-# --- Route-bescherming ---
-
-
-def test_contract_bevestiging_op_concept_geeft_foutmelding(app_client):
+def test_contract_bevestiging_op_concept_waarschuwt_maar_opent(app_client):
     bestandsnaam = _genereer_contract(app_client)
     _markeer_betaald("mahoniestraat")
 
-    resp = app_client.get(_bevestiging_url("mahoniestraat", bestandsnaam), follow_redirects=True)
+    resp = app_client.get(_bevestiging_url("mahoniestraat", bestandsnaam))
     assert resp.status_code == 200
-    assert "nog niet volledig ondertekend" in resp.get_data(as_text=True).lower()
+    body = resp.get_data(as_text=True)
+    assert "nog niet door iedereen getekend" in body
+    assert "Bold-uitnodigingslink" in body
 
 
-def test_contract_bevestiging_zonder_betaling_geeft_foutmelding(app_client):
+def test_contract_bevestiging_zonder_betaling_waarschuwt_maar_opent(app_client):
     getekend_bestandsnaam = _genereer_en_teken_af(app_client)
     _markeer_niet_betaald("mahoniestraat")
 
-    resp = app_client.get(_bevestiging_url("mahoniestraat", getekend_bestandsnaam), follow_redirects=True)
+    resp = app_client.get(_bevestiging_url("mahoniestraat", getekend_bestandsnaam))
     assert resp.status_code == 200
-    assert "betaling" in resp.get_data(as_text=True).lower()
+    body = resp.get_data(as_text=True)
+    assert "nog niet als ontvangen gezien" in body
 
 
 # --- Regressie: concept (en dus zijn eigen metadata) al verwijderd na tekenen ---
@@ -212,7 +199,7 @@ def test_contract_bevestiging_werkt_nog_als_concept_verwijderd_is(app_client):
     (contracts.output_dir("mahoniestraat", ".") / f"{getekend_bestandsnaam}.meta.json").unlink(missing_ok=True)
 
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
-    assert "Mail bevestiging" in overzicht
+    assert "Definitieve bevestiging" in overzicht
 
     resp = app_client.get(_bevestiging_url("mahoniestraat", getekend_bestandsnaam))
     assert resp.status_code == 200

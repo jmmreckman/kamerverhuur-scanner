@@ -4161,7 +4161,6 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/pand/<pand_slug>/contracten")
     @login_required
     def contracten_overzicht(pand_slug: str):
-        cache = state.load(pand_slug, config.state_dir)
         kamers_cache: list | None = None
 
         def _sheet_kamers():
@@ -4173,14 +4172,6 @@ def create_app(config: Config | None = None) -> Flask:
         contracten = []
         for bestandsnaam in contracts.list_contracten(pand_slug, config.state_dir):
             getekend = contracts.is_getekend_contract(bestandsnaam)
-            kan_bevestiging_mailen = False
-            if getekend:
-                # het bestaan van de getekende versie bewijst op zich al dat
-                # volledig ondertekend is - alleen de betaling nog checken.
-                metadata = _bevestiging_metadata(pand_slug, bestandsnaam, _sheet_kamers)
-                if metadata.get("email"):
-                    status = state.status_voor_kamer(cache, metadata.get("kamer", ""))
-                    kan_bevestiging_mailen = bool(status and status["status"] == Status.BETAALD.value)
             ronde = ondertekenen.lees_ondertekenronde(pand_slug, bestandsnaam, config.state_dir)
             contracten.append({
                 "bestandsnaam": bestandsnaam,
@@ -4188,10 +4179,6 @@ def create_app(config: Config | None = None) -> Flask:
                 # alleen tonen als het ondertekenverzoek ook echt verstuurd is
                 # (niet bij een geopend maar niet bevestigd voorbeeldscherm)
                 "ronde": ronde if ronde and ronde.get("verzonden_op") else None,
-                # "Mail bevestiging"-knop pas als zowel volledig ondertekend
-                # is als de betaling (incl. borg) van de kamer binnen is - zie
-                # contract_bevestiging() hieronder.
-                "kan_bevestiging_mailen": kan_bevestiging_mailen,
             })
         return render_template("contracten.html", contracten=contracten, kamers=_sheet_kamers())
 
@@ -4237,9 +4224,10 @@ def create_app(config: Config | None = None) -> Flask:
     @app.route("/pand/<pand_slug>/contracten/<bestandsnaam>/bevestiging", methods=["GET", "POST"])
     @login_required
     def contract_bevestiging(pand_slug: str, bestandsnaam: str):
+        # Altijd te openen; ontbreekt de handtekening of de betaling, dan alleen een waarschuwing.
+        waarschuwingen = []
         if not contracts.is_getekend_contract(bestandsnaam):
-            flash("Dit contract is nog niet volledig ondertekend door alle partijen.")
-            return redirect(url_for("contracten_overzicht", pand_slug=pand_slug))
+            waarschuwingen.append("Dit contract is nog niet door iedereen getekend.")
         metadata = _bevestiging_metadata(
             pand_slug, bestandsnaam, lambda: SheetClient(config, g.pand).get_kamers()
         )
@@ -4248,8 +4236,7 @@ def create_app(config: Config | None = None) -> Flask:
             return redirect(url_for("contracten_overzicht", pand_slug=pand_slug))
         status = state.status_voor_kamer(state.load(pand_slug, config.state_dir), metadata.get("kamer", ""))
         if not status or status["status"] != Status.BETAALD.value:
-            flash("De betaling (inclusief borg) voor deze kamer is nog niet volledig ontvangen.")
-            return redirect(url_for("contracten_overzicht", pand_slug=pand_slug))
+            waarschuwingen.append("De betaling (inclusief borg) is nog niet als ontvangen gezien.")
 
         if request.method == "POST":
             onderwerp = request.form.get("onderwerp", "").strip()
@@ -4272,7 +4259,8 @@ def create_app(config: Config | None = None) -> Flask:
         if g.pand.heeft_bold_slot:
             bold_link = request.args.get("bold_link", "").strip()
             if not bold_link:
-                return render_template("contract_bevestiging_bold_link.html", bestandsnaam=bestandsnaam)
+                return render_template("contract_bevestiging_bold_link.html", bestandsnaam=bestandsnaam,
+                                       waarschuwingen=waarschuwingen)
             mail = contracts.bouw_bevestigingsmail(g.pand, metadata, bold_link)
         else:
             mail = contracts.bouw_bevestigingsmail(g.pand, metadata)
@@ -4280,6 +4268,7 @@ def create_app(config: Config | None = None) -> Flask:
         return render_template(
             "contract_bevestiging.html", bestandsnaam=bestandsnaam,
             onderwerp=mail["onderwerp"], tekst=mail["tekst"],
+            waarschuwingen=waarschuwingen,
         )
 
     @app.route("/pand/<pand_slug>/contracten/nieuw", methods=["GET", "POST"])

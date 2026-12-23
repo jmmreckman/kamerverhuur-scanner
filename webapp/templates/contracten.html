@@ -38,9 +38,7 @@
           <a class="btn btn-xs" href="{{ url_for('contract_tekenverzoek', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Laten tekenen</a>
           {% endif %}
         {% endif %}
-        {% if item.kan_bevestiging_mailen %}
-        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bevestiging', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Mail bevestiging</a>
-        {% endif %}
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bevestiging', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Definitieve bevestiging</a>
         <details class="meer-menu">
           <summary class="btn btn-secondary btn-xs">Meer…</summary>
           <div class="meer-menu-lijst">
