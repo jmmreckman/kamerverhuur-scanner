@@ -369,6 +369,14 @@ def sleutelbox_code(pand_slug: str) -> str:
     return ""
 
 
+def _ondertekening(pand: Pand) -> str:
+    """De verhuurders van het pand, de afzender zelf als laatste
+    ("Mede Eigenaar & Afzender"); zonder verhuurders de afzendernaam."""
+    namen = [v.naam.strip() for v in pand.verhuurders if v.naam.strip()]
+    namen.sort(key=lambda n: n == AFZENDER_NAAM)
+    return " & ".join(namen) or AFZENDER_NAAM
+
+
 def bouw_bevestigingsmail(pand: Pand, metadata: dict, bold_link: str = "") -> dict[str, str]:
     """Stelt de (Engelstalige) welkomst-/bevestigingsmail op voor zodra een
     contract volledig ondertekend is ÉN de betaling (incl. borg) binnen is
@@ -384,11 +392,11 @@ def bouw_bevestigingsmail(pand: Pand, metadata: dict, bold_link: str = "") -> di
     if pand.heeft_bold_slot:
         toegang = (
             "Your digital key works as follows:\n"
-            "1. First download the \"Bold\" app from the Google Play Store (Android) or the App Store (iPhone).\n"
-            f"2. Only then open your personal invitation link on your phone:\n{bold_link}\n\n"
+            "1. First install the \"Bold\" app from the Google Play Store (Android) or the App Store (iPhone).\n"
+            f"2. Then click your personal invitation link on your phone:\n{bold_link}\n\n"
             f"From {vanaf or 'the start date of your rental agreement'} you can open the front door with your "
             "phone: just make sure Bluetooth is switched on and you are within a few metres of the door.\n\n"
-            "The keys will be ready for you in a kitchen drawer in your room.\n\n"
+            "The keys of your room will be ready for you in your room.\n\n"
         )
     elif code:
         toegang = f"The front door key can be collected from the keybox at the front door - the code is {code}.\n\n"
@@ -396,12 +404,12 @@ def bouw_bevestigingsmail(pand: Pand, metadata: dict, bold_link: str = "") -> di
         toegang = ""
     tekst = (
         f"Dear {naam},\n\n"
-        f"Good news: we confirm that we have received your payment and that the rental agreement for the room "
+        f"We hereby confirm that we have received your payment and that the rental agreement for the room "
         f"at {pand.naam} ({kamer}) has been signed by all parties. Everything is now settled!\n\n"
         f"{toegang}"
-        "Thank you for choosing us - we hope you will feel right at home and wish you a wonderful time in "
-        "your new room. If you have any questions, just reply to this e-mail; we are happy to help.\n\n"
-        f"Kind regards,\n{AFZENDER_NAAM}"
+        "Thank you for renting with us, we hope you will feel right at home and wish you a wonderful time at "
+        "your new place. If you have any questions, just reply to this e-mail, we are happy to help.\n\n"
+        f"Kind regards,\n{_ondertekening(pand)}"
     )
     return {"onderwerp": onderwerp, "tekst": tekst}
 

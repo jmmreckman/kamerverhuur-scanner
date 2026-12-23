@@ -6,6 +6,8 @@ duidelijke MailError in plaats van de app te laten crashen.
 """
 from __future__ import annotations
 
+import html as html_lib
+import re
 import smtplib
 from email.message import EmailMessage
 
@@ -14,6 +16,21 @@ from .config import Config
 
 class MailError(RuntimeError):
     """SMTP niet (volledig) geconfigureerd, of versturen is mislukt."""
+
+
+def tekst_naar_html(tekst: str) -> str:
+    """Platte tekst als eenvoudige HTML: links klikbaar, regels behouden. Eén
+    regel zonder regeleinden, zodat geen enkele regel met "From " begint (dat
+    zetten mailservers in platte tekst om naar ">From")."""
+    delen = []
+    for stuk in re.split(r"(https?://[^\s<>]+)", tekst):
+        if stuk.startswith(("http://", "https://")):
+            kaal = stuk.rstrip(".,;:!?)")  # leesteken achter de link hoort er niet bij
+            url = html_lib.escape(kaal, quote=True)
+            delen.append(f'<a href="{url}">{url}</a>' + html_lib.escape(stuk[len(kaal):]))
+        else:
+            delen.append(html_lib.escape(stuk).replace("\n", "<br>"))
+    return '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' + "".join(delen) + "</div>"
 
 
 def verstuur_email(
@@ -64,8 +81,7 @@ def verstuur_email(
         # alleen in de info@-mailbox belanden, die niemand dagelijks leest.
         msg["Reply-To"] = ", ".join(bcc_adressen)
     msg.set_content(tekst)
-    if html:
-        msg.add_alternative(html, subtype="html")
+    msg.add_alternative(html or tekst_naar_html(tekst), subtype="html")
     for naam, mimetype, inhoud in bijlagen or []:
         hoofdtype, _, subtype = mimetype.partition("/")
         msg.add_attachment(inhoud, maintype=hoofdtype or "application", subtype=subtype or "octet-stream", filename=naam)

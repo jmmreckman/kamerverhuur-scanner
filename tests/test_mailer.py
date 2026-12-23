@@ -153,3 +153,12 @@ def test_verstuur_email_gebruikt_ssl_op_poort_465(mock_smtp_ssl_cls):
     mock_smtp_ssl_cls.assert_called_once_with("smtp.example.com", 465, timeout=20)
     smtp_instance.login.assert_called_once()
     smtp_instance.send_message.assert_called_once()
+
+
+def test_tekst_naar_html_maakt_links_klikbaar_zonder_from_regel():
+    from kamerverhuur_scanner.mailer import tekst_naar_html
+
+    h = tekst_naar_html("Link:\nhttps://example.com/abc-123.\n\nFrom 1 May <you> can enter")
+    assert '<a href="https://example.com/abc-123">https://example.com/abc-123</a>.' in h
+    assert "<br>From 1 May &lt;you&gt;" in h
+    assert "\n" not in h

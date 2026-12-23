@@ -259,7 +259,7 @@ def test_contract_bevestiging_bold_slot_verstuurt_mail_met_link_en_bcc(mock_smtp
     verzonden = smtp_instance.send_message.call_args.args[0]
     assert verzonden["To"] == "pieter@example.com"
     assert verzonden["Bcc"] == "joost@example.com, bram@example.com"
-    assert "https://bold.example/invite/xyz" in verzonden.get_content()
+    assert "https://bold.example/invite/xyz" in verzonden.get_body(("plain",)).get_content()
 
 
 # --- Baumannlaan: sleutelbox-code, geen Bold-link nodig ---

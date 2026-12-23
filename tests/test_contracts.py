@@ -280,13 +280,21 @@ def test_bouw_bevestigingsmail_bold_slot_bevat_de_meegegeven_link():
     tekst = opgesteld["tekst"]
     assert tekst.index("App Store") < tekst.index("https://bold.example/invite/abc123")  # eerst de app
     assert "From 1 February 2027" in tekst and "Bluetooth" in tekst
-    assert "kitchen drawer" in tekst
+    assert "The keys of your room will be ready for you in your room." in tekst
+
     assert "Pieter Brouwer" in opgesteld["tekst"]
     assert "signed by all parties" in opgesteld["tekst"]
     assert "https://bold.example/invite/abc123" in opgesteld["tekst"]
     assert "keybox" not in opgesteld["tekst"].lower()
     assert "1" in opgesteld["onderwerp"]
     assert pand.naam in opgesteld["onderwerp"]
+
+
+def test_bevestigingsmail_ondertekend_door_verhuurders_afzender_laatst(monkeypatch):
+    monkeypatch.setattr(contracts, "AFZENDER_NAAM", "Jan Jansen")
+    pand = _pand(heeft_bold_slot=False, verhuurders=[Verhuurder("Jan Jansen"), Verhuurder("Piet Pietersen")])
+    tekst = contracts.bouw_bevestigingsmail(pand, {"huurder_naam": "X", "kamer": "1"})["tekst"]
+    assert tekst.endswith("Kind regards,\nPiet Pietersen & Jan Jansen")
 
 
 def test_bouw_bevestigingsmail_baumannlaan_noemt_sleutelbox_code(monkeypatch):
@@ -306,7 +314,7 @@ def test_bouw_bevestigingsmail_overig_pand_zonder_bold_slot_heeft_geen_toegangsi
     assert "Bold" not in opgesteld["tekst"]
     assert "keybox" not in opgesteld["tekst"].lower()
     assert "signed by all parties" in opgesteld["tekst"]
-    assert "Thank you for choosing us" in opgesteld["tekst"]
+    assert "Thank you for renting with us" in opgesteld["tekst"]
 
 
 # --- Aanpasbaar contractsjabloon ---

@@ -135,7 +135,7 @@ def test_tekenverzoek_mailt_huurder_en_beide_verhuurders(mock_smtp_cls, app_clie
     huurder_bericht = next(
         call.args[0] for call in smtp_instance.send_message.call_args_list if call.args[0]["To"] == "pieter@example.com"
     )
-    tekst = huurder_bericht.get_content()
+    tekst = huurder_bericht.get_body(("plain",)).get_content()
     assert "/tekenen/" in tekst
     # borg 1000 + pro-rata huur (930 * 22/31 dagen, 10-31 juli) = 1000 + 660,00 = 1660,00 -
     # en het sommetje moet duidelijk uitgesplitst zijn, niet alleen het totaal
@@ -179,7 +179,7 @@ def test_tekenverzoek_post_gebruikt_aangepaste_tekst(mock_smtp_cls, app_client):
         call.args[0] for call in smtp_instance.send_message.call_args_list if call.args[0]["To"] == "pieter@example.com"
     )
     assert huurder_bericht["Subject"] == "Aangepast onderwerp"
-    assert "Aangepaste tekst met een link erin." in huurder_bericht.get_content()
+    assert "Aangepaste tekst met een link erin." in huurder_bericht.get_body(("plain",)).get_content()
 
     # de Contracten-pagina schakelt nu wel over naar de ondertekenstatus-link
     overzicht = app_client.get("/pand/mahoniestraat/contracten").get_data(as_text=True)
