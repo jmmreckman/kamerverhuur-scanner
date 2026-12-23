@@ -283,6 +283,7 @@ def test_contract_bevestiging_baumannlaan_toont_sleutelbox_direct(tmp_path, monk
         tmp_path, monkeypatch,
         pand_overrides={"slug": "baumannlaan", "naam": "Burgemeester Baumannlaan 70b", "heeft_bold_slot": False},
     )
+    monkeypatch.setenv("SLEUTELBOX_CODES", "baumannlaan:0000")
     getekend_bestandsnaam = _genereer_en_teken_af(client, pand_slug=slug)
     _markeer_betaald(slug)
 
@@ -290,7 +291,7 @@ def test_contract_bevestiging_baumannlaan_toont_sleutelbox_direct(tmp_path, monk
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
     assert "keybox" in body.lower()
-    assert "1590" in body
+    assert "0000" in body
     assert 'name="onderwerp"' in body  # geen tussenstap, meteen het voorbeeldscherm
 
 

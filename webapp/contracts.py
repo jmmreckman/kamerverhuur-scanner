@@ -27,6 +27,7 @@ modelhuurovereenkomst) voordat je een gegenereerd contract laat ondertekenen.
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import date, datetime
 from io import BytesIO
@@ -349,36 +350,57 @@ def bouw_concept_email(pand: Pand, metadata: dict) -> dict[str, str]:
     return {"onderwerp": onderwerp, "tekst": tekst}
 
 
+def _datum_engels(iso: str) -> str:
+    """'2027-02-01' -> '1 February 2027'; '' als het geen geldige datum is."""
+    try:
+        d = date.fromisoformat((iso or "").strip())
+    except ValueError:
+        return ""
+    return f"{d.day} {d.strftime('%B')} {d.year}"
+
+
+def sleutelbox_code(pand_slug: str) -> str:
+    """Code van de sleutelbox aan de voordeur, uit env SLEUTELBOX_CODES
+    ("<pandslug>:<code>,..."): de repository is openbaar, dus nooit in de code."""
+    for paar in os.environ.get("SLEUTELBOX_CODES", "").split(","):
+        slug, _, code = paar.partition(":")
+        if slug.strip() == pand_slug and code.strip():
+            return code.strip()
+    return ""
+
+
 def bouw_bevestigingsmail(pand: Pand, metadata: dict, bold_link: str = "") -> dict[str, str]:
     """Stelt de (Engelstalige) welkomst-/bevestigingsmail op voor zodra een
     contract volledig ondertekend is ÉN de betaling (incl. borg) binnen is
-    (zie webapp/app.py: contract_bevestiging) - de toegangsinstructies
-    verschillen per pand: bij een Bold digitaal slot de meegegeven
-    persoonlijke uitnodigingslink, bij Burgemeester Baumannlaan (geen Bold
-    slot, wel een sleutelbox aan de voordeur) de vaste sleutelbox-code, en
-    voor overige panden zonder Bold slot alleen de algemene bevestiging."""
+    (zie webapp/app.py: contract_bevestiging). Bij een Bold digitaal slot:
+    eerst de Bold-app installeren, dan de persoonlijke uitnodigingslink openen
+    (geldig vanaf de ingangsdatum), sleutels in een keukenla in de kamer. Bij
+    een sleutelbox (SLEUTELBOX_CODES) de code; anders alleen de bevestiging."""
     naam = metadata.get("huurder_naam") or "there"
     kamer = metadata.get("kamer", "")
     onderwerp = f"Welcome to {pand.naam} ({kamer})!".strip()
+    vanaf = _datum_engels(metadata.get("ingangsdatum_iso", ""))
+    code = sleutelbox_code(pand.slug)
     if pand.heeft_bold_slot:
         toegang = (
-            f"Here is your personal invitation to activate the Bold digital key for the front door - "
-            f"it becomes valid from the start date of your rental agreement:\n{bold_link}\n\n"
+            "Your digital key works as follows:\n"
+            "1. First download the \"Bold\" app from the Google Play Store (Android) or the App Store (iPhone).\n"
+            f"2. Only then open your personal invitation link on your phone:\n{bold_link}\n\n"
+            f"From {vanaf or 'the start date of your rental agreement'} you can open the front door with your "
+            "phone: just make sure Bluetooth is switched on and you are within a few metres of the door.\n\n"
+            "The keys will be ready for you in a kitchen drawer in your room.\n\n"
         )
-    elif pand.slug == "baumannlaan":
-        toegang = (
-            "The front door key can be collected from the keybox at the front door - the code is "
-            "1590.\n\n"
-        )
+    elif code:
+        toegang = f"The front door key can be collected from the keybox at the front door - the code is {code}.\n\n"
     else:
         toegang = ""
     tekst = (
         f"Dear {naam},\n\n"
-        f"Good news - your rental agreement for the room at {pand.naam} ({kamer}) has now been signed by "
-        f"all parties, and we have received your payment. Everything is in order!\n\n"
+        f"Good news: we confirm that we have received your payment and that the rental agreement for the room "
+        f"at {pand.naam} ({kamer}) has been signed by all parties. Everything is now settled!\n\n"
         f"{toegang}"
-        f"We wish you a pleasant stay. If you have any questions, please don't hesitate to reach out - "
-        f"we're happy to help.\n\n"
+        "Thank you for choosing us - we hope you will feel right at home and wish you a wonderful time in "
+        "your new room. If you have any questions, just reply to this e-mail; we are happy to help.\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"
     )
     return {"onderwerp": onderwerp, "tekst": tekst}

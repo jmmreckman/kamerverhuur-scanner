@@ -275,8 +275,12 @@ def test_bouw_concept_email_zonder_bold_slot_noemt_bold_niet():
 
 def test_bouw_bevestigingsmail_bold_slot_bevat_de_meegegeven_link():
     pand = _pand(heeft_bold_slot=True)
-    metadata = {"huurder_naam": "Pieter Brouwer", "kamer": "1"}
+    metadata = {"huurder_naam": "Pieter Brouwer", "kamer": "1", "ingangsdatum_iso": "2027-02-01"}
     opgesteld = contracts.bouw_bevestigingsmail(pand, metadata, bold_link="https://bold.example/invite/abc123")
+    tekst = opgesteld["tekst"]
+    assert tekst.index("App Store") < tekst.index("https://bold.example/invite/abc123")  # eerst de app
+    assert "From 1 February 2027" in tekst and "Bluetooth" in tekst
+    assert "kitchen drawer" in tekst
     assert "Pieter Brouwer" in opgesteld["tekst"]
     assert "signed by all parties" in opgesteld["tekst"]
     assert "https://bold.example/invite/abc123" in opgesteld["tekst"]
@@ -285,12 +289,13 @@ def test_bouw_bevestigingsmail_bold_slot_bevat_de_meegegeven_link():
     assert pand.naam in opgesteld["onderwerp"]
 
 
-def test_bouw_bevestigingsmail_baumannlaan_noemt_sleutelbox_code():
+def test_bouw_bevestigingsmail_baumannlaan_noemt_sleutelbox_code(monkeypatch):
+    monkeypatch.setenv("SLEUTELBOX_CODES", "anderpand:1111, baumannlaan:0000")
     pand = _pand(slug="baumannlaan", naam="Burgemeester Baumannlaan 70b", heeft_bold_slot=False)
     metadata = {"huurder_naam": "Pieter Brouwer", "kamer": "1"}
     opgesteld = contracts.bouw_bevestigingsmail(pand, metadata)
     assert "keybox" in opgesteld["tekst"].lower()
-    assert "1590" in opgesteld["tekst"]
+    assert "0000" in opgesteld["tekst"]
     assert "Bold" not in opgesteld["tekst"]
 
 
@@ -300,9 +305,8 @@ def test_bouw_bevestigingsmail_overig_pand_zonder_bold_slot_heeft_geen_toegangsi
     opgesteld = contracts.bouw_bevestigingsmail(pand, metadata)
     assert "Bold" not in opgesteld["tekst"]
     assert "keybox" not in opgesteld["tekst"].lower()
-    assert "1590" not in opgesteld["tekst"]
     assert "signed by all parties" in opgesteld["tekst"]
-    assert "wish you a pleasant stay" in opgesteld["tekst"]
+    assert "Thank you for choosing us" in opgesteld["tekst"]
 
 
 # --- Aanpasbaar contractsjabloon ---
