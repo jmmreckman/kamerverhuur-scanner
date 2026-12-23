@@ -1276,6 +1276,12 @@ input[readonly] { background: var(--surface-alt); color: var(--muted); cursor: d
   body.opmaak-natuur main .tegel-lijst .kamer-tile.tegel-rij.card .tegel-status { color: rgba(255,255,255,.82); }
   body.opmaak-natuur main .tegel-lijst .tegel-warn.tegel-rij.card .tegel-status { color: #ffd0a8; }
   .opmaak-natuur #pand-grid .kamer-tile.tegel-rij.card { padding: 1rem 1.2rem; }
+  /* Pand-dashboard: zelfde dunne rij als de startpagina - tekst links, icoon klein rechts. */
+  .opmaak-natuur main .tegel-lijst .kamer-tile.tegel-rij.card { padding: 0.8rem 1rem 0.8rem 1.2rem; grid-template-columns: 1fr 44px; }
+  .opmaak-natuur main .tegel-lijst .kamer-tile.tegel-rij .tegel-tekst { text-align: left; }
+  .opmaak-natuur main .tegel-lijst .kamer-tile.tegel-rij .stat-icon { width: 44px; height: 44px; border-radius: 13px; }
+  .opmaak-natuur main .tegel-lijst .kamer-tile.tegel-rij .stat-icon svg { width: 24px; height: 24px; }
+  .opmaak-natuur main .tegel-lijst .tegel-warn.tegel-rij::after { left: auto; right: 0.6rem; top: 0.6rem; }
   .opmaak-natuur #pand-grid .kamer-tile.pand-getint { border-left: 1px solid rgba(255,255,255,.32); }
   .opmaak-natuur #pand-grid .tegel-rij { grid-template-columns: 6px 1fr; gap: 1rem; }
   .opmaak-natuur #pand-grid .kamer-tile .stat-icon { width: 6px; height: 30px; border-radius: 4px; background: var(--tegel-kleur, rgba(255,255,255,.85)); }
