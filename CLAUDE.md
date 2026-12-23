@@ -222,6 +222,8 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   Nummer uit het formulier, anders uit bezichtiging/aanmelding (met landcode, ook in de huurdersrij gezet). OAuth-webclient via
   env `GOOGLE_CONTACTS_CLIENT_ID/SECRET` (project van de Drive-client, People API aan, redirect `/google-contacten/callback`);
   token in `<state_dir>/google_contacten_token.json`, nooit in git. Knop "Huidige huurders toevoegen" doet alle panden in één keer.
+  Consent screen staat op **In production** (anders verloopt de koppeling na 7 dagen); daarvoor eist Google de openbare
+  privacypagina `/privacy` (`aanbod_privacy`, `privacy.html`).
 - **Kamers vs Huurders** (dec 2026): één DB-rij per kamer (kamer + huidige huurder), maar twee gescheiden
   pagina's. **Kamers** = de kamer + aanbod (tegel -> Kamer adverteren; Bewerken = verticale grid `kamers_grid`:
   naam/status/**kale huur + servicekosten** (= invulbasis, `Tenant.kamer_kale_huurprijs`/`kamer_servicekosten`; totale huur en borg = 2x kale volgen automatisch via `Tenant.vraag_*`, ook in aanbod, advertentie en het voorinvullen van nieuwe contracten; `static/huur-rekenen.js` rekent live mee in contract- en huurdersformulieren)/m²/beschikbaar/studenten; kamers toevoegen/hernoemen/verwijderen, bewoonde kamer niet).
