@@ -115,7 +115,7 @@ def bouw_aanmelding_bevestigingsmail(pand: Pand, kamer_naam: str, aanmelding: Aa
     Engelstalig voor expats/studenten). Bewust neutraal geformuleerd - geen
     harde reactietermijn beloven. De beheerder(s) gaan als CC mee (zie de
     aanroep in webapp/app.py)."""
-    onderwerp = f"Application received - {straatnaam(pand.naam)}, {kamer_naam}"
+    onderwerp = f"Application received: {straatnaam(pand.naam)}, {kamer_naam}"
     tekst = (
         f"Hi {aanmelding.naam},\n\n"
         f"Thank you for your application for the room at {straatnaam(pand.naam)} ({kamer_naam}). "
@@ -133,7 +133,7 @@ def bouw_nieuwe_aanmelding_mail(pand: Pand, kamer_naam: str, aanmelding: Aanmeld
     """Interne meldingsmail zodra er een nieuwe aanmelding via de publieke
     aanbodpagina binnenkomt - Nederlands, want dit is (in tegenstelling tot
     de rest van de aanbodpagina) puur intern, voor de beheerder(s)."""
-    onderwerp = f"Nieuwe aanmelding - {pand.naam}, {kamer_naam}"
+    onderwerp = f"Nieuwe aanmelding: {pand.naam}, {kamer_naam}"
     tekst = (
         f"Er is een nieuwe aanmelding binnengekomen via de aanbodpagina.\n\n"
         f"Pand: {pand.naam}\n"

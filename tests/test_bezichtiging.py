@@ -118,7 +118,7 @@ def test_bevestigingsmail_zonder_urls_blijft_platte_tekst():
     mail = bouw_bevestigingsmail(_mini_pand(), _mini_afspraak(), date(2026, 8, 1))
     assert mail["html"] is None
     assert "Teststraat 1" in mail["tekst"]
-    assert "14:00 - 14:15" in mail["tekst"]
+    assert "14:00 to 14:15" in mail["tekst"]
 
 
 def test_bevestigingsmail_met_urls_heeft_groene_en_rode_knop():
@@ -154,7 +154,7 @@ def test_herinneringsmail_met_afzeg_url_heeft_alleen_rode_knop():
     assert "#d73027" in mail["html"]       # rode afzeg-knop aanwezig
     assert "#1a9850" not in mail["html"]   # bewust GEEN groene bevestig-knop (niet dubbel vragen)
     assert "reminder" in mail["onderwerp"].lower()
-    assert "14:00 - 14:15" in mail["tekst"]
+    assert "14:00 to 14:15" in mail["tekst"]
     assert "cancel" in mail["html"].lower()
 
 
@@ -270,7 +270,7 @@ def test_volledige_bezichtigingsflow_stuurt_bevestiging_en_overzicht(app_client,
 
     jane_mail = next(m for m in verstuurde_mails if m["aan"] == "jane@example.com")
     assert jane_mail["bcc"] == ["beheerder@example.com"]  # niet naar alle beheerders
-    assert "14:00 - 14:15" in jane_mail["tekst"]
+    assert "14:00 to 14:15" in jane_mail["tekst"]
     assert "Mahoniestraat 15" in jane_mail["tekst"]
 
     john_mail = next(m for m in verstuurde_mails if m["aan"] == "john@example.com")

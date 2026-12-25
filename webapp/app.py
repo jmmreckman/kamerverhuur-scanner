@@ -2240,7 +2240,7 @@ def create_app(config: Config | None = None) -> Flask:
             if zonder_mail:
                 flash(
                     "Geen e-mailadres bekend voor: "
-                    f"{', '.join(t.naam for t in zonder_mail)} - deze hebben niets ontvangen."
+                    f"{', '.join(t.naam for t in zonder_mail)}: deze hebben niets ontvangen."
                 )
             return redirect(url_for("huurders", pand_slug=pand_slug))
 
@@ -3143,7 +3143,7 @@ def create_app(config: Config | None = None) -> Flask:
             # achtergrondthread die bij een herstart (uitrol) gewoon stopt - zo
             # ging er een "concept klaar"-mail verloren (dec 2026).
             contract_url = url_for("contract_mailen", pand_slug=pand_slug, bestandsnaam=bestandsnaam, _external=True)
-            mismatch_tekst = ("\n\nLet op, mogelijk afwijkende gegevens:\n- " + "\n- ".join(mismatches)) if mismatches else ""
+            mismatch_tekst = ("\n\nLet op, mogelijk afwijkende gegevens:\n" + "\n".join(mismatches)) if mismatches else ""
             # Naar de beheerder uit de env (EMAIL_BCC_BEHEERDER, valt terug op EMAIL_BCC) -
             # geen adres in de code: deze repository is openbaar.
             # Mailvoorkeur 'contracten' geldt ook hier: uitgevinkt = geen mail.
@@ -3153,7 +3153,7 @@ def create_app(config: Config | None = None) -> Flask:
                     raise MailError("geen beheerder-adres (EMAIL_BCC_BEHEERDER) of mailvoorkeur 'contracten' uit")
                 verstuur_email(
                     config, beheerders[0],
-                    f"Concept-huurcontract klaar - kamer {verzoek['kamer']}, {pand.naam}",
+                    f"Concept-huurcontract klaar: kamer {verzoek['kamer']}, {pand.naam}",
                     f"Het concept-huurcontract voor {verzoek['naam']} (kamer {verzoek['kamer']}, {pand.naam}) "
                     f"staat klaar, automatisch opgesteld op basis van de aangeleverde documenten:\n{contract_url}"
                     f"{mismatch_tekst}",
@@ -3400,7 +3400,7 @@ def create_app(config: Config | None = None) -> Flask:
                         try:
                             verstuur_email(
                                 config, ", ".join(ontvangers),
-                                f"Documents received - {pand.naam}, {verzoek['kamer']}",
+                                f"Documents received: {pand.naam}, {verzoek['kamer']}",
                                 f"{verzoek['naam']} heeft documenten aangeleverd voor kamer {verzoek['kamer']} "
                                 f"({pand.naam}):\n{status_url}",
                                 bcc=[],
@@ -4526,9 +4526,9 @@ def create_app(config: Config | None = None) -> Flask:
             ingangsdatum = date.today()
         return ondertekenen.bereken_betaalverzoek(huurprijs, borg, ingangsdatum)
 
-    def _bouw_huurder_tekenmail(metadata: dict, teken_url: str) -> dict[str, str]:
+    def _bouw_huurder_tekenmail(metadata: dict, teken_url: str, alleen_borg: bool = False) -> dict[str, str]:
         betaalverzoek = _betaalverzoek_uit_metadata(metadata)
-        return ondertekenen.bouw_betaal_en_tekenmail(g.pand, metadata, teken_url, betaalverzoek)
+        return ondertekenen.bouw_betaal_en_tekenmail(g.pand, metadata, teken_url, betaalverzoek, alleen_borg)
 
     def _verstuur_tekenverzoek_mails(ronde: dict, metadata: dict, huurder_override: dict | None = None) -> list[str]:
         """Mailt (opnieuw) elke nog niet getekende ondertekenaar in `ronde` -
@@ -4543,7 +4543,7 @@ def create_app(config: Config | None = None) -> Flask:
                 continue
             teken_url = _teken_url(o["token"])
             if o["rol"] == "huurder":
-                mail = huurder_override or _bouw_huurder_tekenmail(metadata, teken_url)
+                mail = huurder_override or _bouw_huurder_tekenmail(metadata, teken_url, bool(ronde.get("alleen_borg")))
             else:
                 mail = ondertekenen.bouw_tekenmail_overig(o["rol"], o["naam"], g.pand, metadata, teken_url)
             try:
@@ -4577,7 +4577,7 @@ def create_app(config: Config | None = None) -> Flask:
         try:
             verstuur_email(
                 config, ontvangers[0],
-                f"Let op: getekend contract niet in Drive - {huurder_naam}, {pand.naam}",
+                f"Let op: getekend contract niet in Drive: {huurder_naam}, {pand.naam}",
                 f"Het contract van {huurder_naam} ({pand.naam}) is volledig ondertekend, maar {wat}.\n\n"
                 f"Het getekende contract staat wel veilig op de server ({getekend_bestandsnaam}). "
                 f"Zet het alsnog in Drive via de knop \"Naar Drive zetten\" bij dit contract:\n{overzicht_url}",
@@ -4672,6 +4672,8 @@ def create_app(config: Config | None = None) -> Flask:
             onderwerp = request.form.get("onderwerp", "").strip()
             tekst = request.form.get("tekst", "").strip()
             huurder_override = {"onderwerp": onderwerp, "tekst": tekst} if onderwerp and tekst else None
+            ronde = ondertekenen.zet_alleen_borg(
+                pand_slug, bestandsnaam, request.form.get("alleen_borg") == "on", config.state_dir)
             mislukt = _verstuur_tekenverzoek_mails(ronde, metadata, huurder_override)
             ondertekenen.markeer_verzonden(pand_slug, bestandsnaam, config.state_dir)
             if mislukt:
@@ -4680,10 +4682,11 @@ def create_app(config: Config | None = None) -> Flask:
                 flash("Ondertekenverzoek verstuurd naar alle partijen.")
             return redirect(url_for("contract_ondertekenstatus", pand_slug=pand_slug, bestandsnaam=bestandsnaam))
 
-        mail = _bouw_huurder_tekenmail(metadata, _teken_url(huurder["token"]))
+        alleen_borg = request.args.get("alleen_borg") == "1"
+        mail = _bouw_huurder_tekenmail(metadata, _teken_url(huurder["token"]), alleen_borg)
         overige_ontvangers = [o for o in ronde["ondertekenaars"] if o["rol"] != "huurder"]
         return render_template(
-            "contract_tekenverzoek.html", bestandsnaam=bestandsnaam,
+            "contract_tekenverzoek.html", bestandsnaam=bestandsnaam, alleen_borg=alleen_borg,
             onderwerp=mail["onderwerp"], tekst=mail["tekst"], overige_ontvangers=overige_ontvangers,
         )
 
@@ -4792,7 +4795,8 @@ def create_app(config: Config | None = None) -> Flask:
                 onderteken_herinnering = True
             betaalverzoek = _betaalverzoek_uit_metadata(metadata)
             mail = ondertekenen.bouw_huurder_herinnering(
-                g.pand, metadata, teken_url, betaalverzoek, onderteken_herinnering, betaal_herinnering
+                g.pand, metadata, teken_url, betaalverzoek, onderteken_herinnering, betaal_herinnering,
+                bool(ronde.get("alleen_borg")),
             )
         else:
             mail = ondertekenen.bouw_tekenmail_overig_herinnering(
@@ -4931,7 +4935,7 @@ def create_app(config: Config | None = None) -> Flask:
             onderwerp = f"Getekend document: {meta['titel']}"
             tekst = (
                 f"Beste {o['getekende_naam'] or o['naam'] or ''},\n\n"
-                f'Hierbij het volledig ondertekende document "{meta["titel"]}" - alle partijen hebben nu getekend.\n\n'
+                f'Hierbij het volledig ondertekende document "{meta["titel"]}". Alle partijen hebben nu getekend.\n\n'
                 f"Met vriendelijke groet,\nSteenhub"
             )
             try:

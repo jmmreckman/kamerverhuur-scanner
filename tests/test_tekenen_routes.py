@@ -682,3 +682,18 @@ def test_tekenportaal_document_verwijderen(app_client):
     assert tp.lees_meta(".", meta["doc_id"]) is None
     assert app_client.post(f"/documenten-tekenen/{meta['doc_id']}/verwijderen").status_code == 404
     assert app_client.post("/documenten-tekenen/..%2Fx/verwijderen").status_code == 404
+
+
+@patch("kamerverhuur_scanner.mailer.smtplib.SMTP")
+def test_tekenverzoek_alleen_borg(mock_smtp_cls, app_client):
+    smtp_instance = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = smtp_instance
+    bestandsnaam = _genereer_en_haal_bestandsnaam(app_client)
+    url = f"/pand/mahoniestraat/contracten/{bestandsnaam}/tekenverzoek"
+    assert "Security deposit: EUR 1.000,00" in app_client.get(url).get_data(as_text=True)
+    voorbeeld = app_client.get(url + "?alleen_borg=1").get_data(as_text=True)
+    assert "Payment of the security deposit of EUR 1.000,00." in voorbeeld and "checked" in voorbeeld
+    app_client.post(url, data={"alleen_borg": "on"})
+    huurder = next(c.args[0] for c in smtp_instance.send_message.call_args_list if c.args[0]["To"] == "pieter@example.com")
+    assert "security deposit of EUR 1.000,00" in huurder.get_body(("plain",)).get_content()
+    assert ondertekenen.lees_ondertekenronde("mahoniestraat", bestandsnaam, ".")["alleen_borg"] is True

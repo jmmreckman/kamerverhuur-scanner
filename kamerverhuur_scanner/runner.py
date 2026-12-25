@@ -600,12 +600,12 @@ def _meld_indien_alles_betaald(config: Config, pand: Pand, results: list[TenantR
 
     jaar, maandnr = maand.split("-")
     maandtekst = f"{_MAAND_NAMEN_NL[int(maandnr) - 1]} {jaar}"
-    onderwerp = f"Alle huur ontvangen - {pand.naam} - {maandtekst}"
+    onderwerp = f"Alle huur ontvangen: {pand.naam}, {maandtekst}"
     tekst = (
         f"Beste beheerder,\n\n"
         f"De huur van alle kamers van {pand.naam} is voor {maandtekst} volledig ontvangen.\n\n"
         f"Geen verdere actie nodig.\n\n"
-        f"- Steenhub (automatisch bericht)"
+        f"Steenhub (automatisch bericht)"
     )
     try:
         verstuur_email(config, ", ".join(ontvangers), onderwerp, tekst, bcc=[])

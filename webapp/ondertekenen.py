@@ -184,6 +184,15 @@ def _registreer_tokens(state_dir: str, pand_slug: str, bestandsnaam: str, ondert
     _schrijf_index(state_dir, index)
 
 
+def zet_alleen_borg(pand_slug: str, bestandsnaam: str, alleen_borg: bool, state_dir: str = ".") -> dict:
+    """Onthoudt of de huurder nu alleen de borg betaalt (de eerste huur pas
+    vóór de ingangsdatum), zodat ook de herinnering daarover gaat."""
+    ronde = lees_ondertekenronde(pand_slug, bestandsnaam, state_dir)
+    ronde["alleen_borg"] = alleen_borg
+    _schrijf_ronde(pand_slug, bestandsnaam, state_dir, ronde)
+    return ronde
+
+
 def markeer_verzonden(pand_slug: str, bestandsnaam: str, state_dir: str = ".") -> dict:
     """Markeert dat het ondertekenverzoek daadwerkelijk gemaild is (na
     bevestiging op het voorbeeldscherm) - onderscheidt een 'voorbereide maar
@@ -274,44 +283,77 @@ def bouw_handtekeningen_html(ronde: dict) -> str:
             "<tr><td>"
             f"{handtekening_html}"
             f"<strong>{naam}</strong> ({rol_tekst})<br>"
-            f"Electronically signed on {moment} - IP address {ip_adres}"
+            f"Electronically signed on {moment}, IP address {ip_adres}"
             "</td></tr>"
         )
     return '<table class="handtekeningen">' + "".join(rijen) + "</table>"
 
 
-def bouw_betaal_en_tekenmail(pand: Pand, metadata: dict, teken_url: str, betaalverzoek: dict) -> dict[str, str]:
-    """Mail naar de huurder: het betaalverzoek (borg + pro-rata huur, met het
-    sommetje erbij - zie bereken_betaalverzoek()) plus de link om het
-    contract elektronisch te tekenen."""
+def _huur_regel(betaalverzoek: dict) -> str:
+    """'Rent' bij een hele maand, anders 'Pro-rated rent'."""
+    heel = betaalverzoek["ingangsdatum"].day == 1
+    return "Rent" if heel else "Pro-rated rent"
+
+
+def _afronding(pand: Pand) -> str:
+    if pand.heeft_bold_slot:
+        return ("we will send you the fully signed agreement, and your digital key (Bold) will be "
+                "activated. It becomes valid from the start date of your rental agreement")
+    return "we will send you the fully signed agreement"
+
+
+def _betaalgegevens(pand: Pand) -> str:
+    return (f"   To be paid to:\n"
+            f"   IBAN: {pand.bunq_rekening_iban}\n"
+            f"   Account holder: {pand.rekeninghouder_naam or pand.naam}")
+
+
+def bouw_betaal_en_tekenmail(
+    pand: Pand, metadata: dict, teken_url: str, betaalverzoek: dict, alleen_borg: bool = False,
+) -> dict[str, str]:
+    """Mail naar de huurder: het betaalverzoek plus de link om het contract
+    elektronisch te tekenen. Normaal borg + (pro rata) huur van de eerste maand
+    (zie bereken_betaalverzoek()); met `alleen_borg` nu alleen de borg, en de
+    eerste huur pas vóór de ingangsdatum."""
     naam = metadata.get("huurder_naam") or "there"
     kamer = metadata.get("kamer", "")
-    onderwerp = f"Signature & payment request - {pand.naam}, {kamer}".strip()
     wie_nog = "the landlord(s)" + (" and guarantor" if metadata.get("borgsteller_naam") else "")
     ingangsdatum = betaalverzoek["ingangsdatum"].strftime("%d-%m-%Y")
     laatste_dag = betaalverzoek["laatste_dag_maand"].strftime("%d-%m-%Y")
-    if pand.heeft_bold_slot:
-        afronding = (
-            "we will send you the fully signed agreement, and your digital key (Bold) will be "
-            "activated - it becomes valid from the start date of your rental agreement"
+    if alleen_borg:
+        onderwerp = f"Signature & deposit request: {pand.naam}, {kamer}".strip()
+        betaling = (
+            f"1) Payment of the security deposit of EUR {format_bedrag_nl(betaalverzoek['borg'])}.\n\n"
+            f"{_betaalgegevens(pand)}\n\n"
         )
+        huur_later = (
+            f"You do not need to pay any rent yet. The first rent of EUR "
+            f"{format_bedrag_nl(betaalverzoek['pro_rata_huur'])} ({ingangsdatum} to {laatste_dag}) is due before "
+            f"{ingangsdatum}. After that, the rent is paid monthly before the 1st of each month, as set out in "
+            f"the rental agreement.\n\n"
+        )
+        wat_ontvangen = "the deposit has"
     else:
-        afronding = "we will send you the fully signed agreement"
+        onderwerp = f"Signature & payment request: {pand.naam}, {kamer}".strip()
+        betaling = (
+            f"1) Payment of EUR {format_bedrag_nl(betaalverzoek['totaal'])} in total, made up of:\n"
+            f"   Security deposit: EUR {format_bedrag_nl(betaalverzoek['borg'])}\n"
+            f"   {_huur_regel(betaalverzoek)} from {ingangsdatum} to {laatste_dag} "
+            f"({betaalverzoek['dagen_resterend']} days): EUR {format_bedrag_nl(betaalverzoek['pro_rata_huur'])}\n\n"
+            f"{_betaalgegevens(pand)}\n\n"
+        )
+        huur_later = ""
+        wat_ontvangen = "the payment has"
     tekst = (
         f"Dear {naam},\n\n"
         f"Thank you for confirming the draft rental agreement for the room at {pand.naam} ({kamer}). "
         f"Two things are needed to finalize it:\n\n"
-        f"1) Payment of EUR {format_bedrag_nl(betaalverzoek['totaal'])} in total, made up of:\n"
-        f"   - Security deposit: EUR {format_bedrag_nl(betaalverzoek['borg'])}\n"
-        f"   - Pro-rated rent from {ingangsdatum} to {laatste_dag} "
-        f"({betaalverzoek['dagen_resterend']} days): EUR {format_bedrag_nl(betaalverzoek['pro_rata_huur'])}\n\n"
-        f"   To be paid to:\n"
-        f"   IBAN: {pand.bunq_rekening_iban}\n"
-        f"   Account holder: {pand.rekeninghouder_naam or pand.naam}\n\n"
+        f"{betaling}"
         f"2) Signing the rental agreement electronically via this link:\n"
         f"   {teken_url}\n\n"
-        f"Once the payment has been received and everyone has signed ({wie_nog} still need to sign "
-        f"as well), {afronding}.\n\n"
+        f"{huur_later}"
+        f"Once {wat_ontvangen} been received and everyone has signed ({wie_nog} still need to sign "
+        f"as well), {_afronding(pand)}.\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"
     )
     return {"onderwerp": onderwerp, "tekst": tekst}
@@ -322,7 +364,7 @@ def bouw_tekenmail_overig(rol: str, naam: str, pand: Pand, metadata: dict, teken
     elektronisch te tekenen."""
     kamer = metadata.get("kamer", "")
     huurder_naam = metadata.get("huurder_naam", "")
-    onderwerp = f"Signature request - {pand.naam}, {kamer}".strip()
+    onderwerp = f"Signature request: {pand.naam}, {kamer}".strip()
     rol_tekst = _ROLNAMEN_EN.get(rol, rol)
     tekst = (
         f"Dear {naam},\n\n"
@@ -336,40 +378,47 @@ def bouw_tekenmail_overig(rol: str, naam: str, pand: Pand, metadata: dict, teken
 
 def bouw_huurder_herinnering(
     pand: Pand, metadata: dict, teken_url: str, betaalverzoek: dict,
-    onderteken_herinnering: bool, betaal_herinnering: bool,
+    onderteken_herinnering: bool, betaal_herinnering: bool, alleen_borg: bool = False,
 ) -> dict[str, str]:
     """Mail naar de huurder bij het opnieuw versturen van het ondertekenverzoek
-    (zie webapp/app.py: contract_tekenverzoek_opnieuw) - per aangevinkte
+    (zie webapp/app.py: contract_tekenverzoek_opnieuw): per aangevinkte
     checkbox wordt dat onderdeel als herinnering ('nog niet ontvangen')
-    geformuleerd, en anders als bevestiging ('al ontvangen'). Minstens een
-    van beide moet een herinnering zijn - anders is er niets te versturen
-    (de knop verschijnt sowieso alleen voor nog niet getekende partijen)."""
+    geformuleerd, en anders als bevestiging ('al ontvangen'). Met `alleen_borg`
+    (zo gekozen bij het tekenverzoek) gaat de betaling alleen over de borg."""
     naam = metadata.get("huurder_naam") or "there"
     kamer = metadata.get("kamer", "")
     if onderteken_herinnering and betaal_herinnering:
-        onderwerp = f"Reminder: signature & payment - {pand.naam}, {kamer}".strip()
+        onderwerp = f"Reminder: signature & {'deposit' if alleen_borg else 'payment'}: {pand.naam}, {kamer}".strip()
     elif onderteken_herinnering:
-        onderwerp = f"Reminder: signature required - {pand.naam}, {kamer}".strip()
+        onderwerp = f"Reminder: signature required: {pand.naam}, {kamer}".strip()
     else:
-        onderwerp = f"Reminder: payment required - {pand.naam}, {kamer}".strip()
+        onderwerp = f"Reminder: {'deposit' if alleen_borg else 'payment'} required: {pand.naam}, {kamer}".strip()
 
     ingangsdatum = betaalverzoek["ingangsdatum"].strftime("%d-%m-%Y")
     laatste_dag = betaalverzoek["laatste_dag_maand"].strftime("%d-%m-%Y")
-    if betaal_herinnering:
+    bedrag = betaalverzoek["borg"] if alleen_borg else betaalverzoek["totaal"]
+    if betaal_herinnering and alleen_borg:
         betaal_tekst = (
-            f"We have not yet received your payment of EUR {format_bedrag_nl(betaalverzoek['totaal'])} in total, "
+            f"We have not yet received your security deposit of EUR {format_bedrag_nl(bedrag)}.\n\n"
+            f"   Please transfer this to:\n"
+            f"   IBAN: {pand.bunq_rekening_iban}\n"
+            f"   Account holder: {pand.rekeninghouder_naam or pand.naam}"
+        )
+    elif betaal_herinnering:
+        betaal_tekst = (
+            f"We have not yet received your payment of EUR {format_bedrag_nl(bedrag)} in total, "
             f"made up of:\n"
-            f"   - Security deposit: EUR {format_bedrag_nl(betaalverzoek['borg'])}\n"
-            f"   - Pro-rated rent from {ingangsdatum} to {laatste_dag} "
+            f"   Security deposit: EUR {format_bedrag_nl(betaalverzoek['borg'])}\n"
+            f"   {_huur_regel(betaalverzoek)} from {ingangsdatum} to {laatste_dag} "
             f"({betaalverzoek['dagen_resterend']} days): EUR {format_bedrag_nl(betaalverzoek['pro_rata_huur'])}\n\n"
             f"   Please transfer this to:\n"
             f"   IBAN: {pand.bunq_rekening_iban}\n"
             f"   Account holder: {pand.rekeninghouder_naam or pand.naam}"
         )
+    elif alleen_borg:
+        betaal_tekst = f"We have received your security deposit of EUR {format_bedrag_nl(bedrag)}, thank you."
     else:
-        betaal_tekst = (
-            f"We have received your payment of EUR {format_bedrag_nl(betaalverzoek['totaal'])} in total - thank you."
-        )
+        betaal_tekst = f"We have received your payment of EUR {format_bedrag_nl(bedrag)} in total, thank you."
 
     if onderteken_herinnering:
         teken_tekst = (
@@ -377,24 +426,21 @@ def bouw_huurder_herinnering(
             f"electronically via this link:\n   {teken_url}"
         )
     else:
-        teken_tekst = "You have already signed the rental agreement - thank you."
+        teken_tekst = "You have already signed the rental agreement, thank you."
 
     wie_nog = "the landlord(s)" + (" and guarantor" if metadata.get("borgsteller_naam") else "")
-    if pand.heeft_bold_slot:
-        afronding = (
-            "we will send you the fully signed agreement, and your digital key (Bold) will be "
-            "activated - it becomes valid from the start date of your rental agreement"
-        )
-    else:
-        afronding = "we will send you the fully signed agreement"
-
+    huur_later = (
+        f"The first rent of EUR {format_bedrag_nl(betaalverzoek['pro_rata_huur'])} ({ingangsdatum} to "
+        f"{laatste_dag}) is due before {ingangsdatum}.\n\n" if alleen_borg else ""
+    )
     tekst = (
         f"Dear {naam},\n\n"
-        f"This is a follow-up regarding the room at {pand.naam} ({kamer}).\n\n"
-        f"1) Payment:\n   {betaal_tekst}\n\n"
+        f"This is a follow up regarding the room at {pand.naam} ({kamer}).\n\n"
+        f"1) {'Deposit' if alleen_borg else 'Payment'}:\n   {betaal_tekst}\n\n"
         f"2) Signature:\n   {teken_tekst}\n\n"
-        f"Once the payment has been received and everyone has signed ({wie_nog} still need to sign as "
-        f"well), {afronding}.\n\n"
+        f"{huur_later}"
+        f"Once the {'deposit' if alleen_borg else 'payment'} has been received and everyone has signed "
+        f"({wie_nog} still need to sign as well), {_afronding(pand)}.\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"
     )
     return {"onderwerp": onderwerp, "tekst": tekst}
@@ -407,7 +453,7 @@ def bouw_tekenmail_overig_herinnering(rol: str, naam: str, pand: Pand, metadata:
     huurder - altijd een herinnering om te tekenen."""
     kamer = metadata.get("kamer", "")
     huurder_naam = metadata.get("huurder_naam", "")
-    onderwerp = f"Reminder: signature request - {pand.naam}, {kamer}".strip()
+    onderwerp = f"Reminder: signature request: {pand.naam}, {kamer}".strip()
     rol_tekst = _ROLNAMEN_EN.get(rol, rol)
     tekst = (
         f"Dear {naam},\n\n"
@@ -431,7 +477,7 @@ def bouw_getekend_contract_mail(
     huurder_naam = metadata.get("huurder_naam") or ""
 
     if rol == "verhuurder":
-        onderwerp = f"Getekend huurcontract - {pand.naam}, {kamer}".strip()
+        onderwerp = f"Getekend huurcontract: {pand.naam}, {kamer}".strip()
         drive_regel = (
             f"\n\nJe kunt het ook terugvinden onder Documenten op de website:\n{documenten_url}"
             if documenten_url else ""
@@ -439,18 +485,18 @@ def bouw_getekend_contract_mail(
         tekst = (
             f"Beste {naam},\n\n"
             f"Bijgevoegd het volledig ondertekende huurcontract voor {pand.naam} ({kamer}) "
-            f"(huurder: {huurder_naam}) - alle partijen hebben nu getekend."
+            f"(huurder: {huurder_naam}). Alle partijen hebben nu getekend."
             f"{drive_regel}\n\n"
             f"Met vriendelijke groet,\n{AFZENDER_NAAM}"
         )
         return {"onderwerp": onderwerp, "tekst": tekst}
 
-    onderwerp = f"Signed rental agreement - {pand.naam}, {kamer}".strip()
+    onderwerp = f"Signed rental agreement: {pand.naam}, {kamer}".strip()
     if rol == "borgsteller":
         tekst = (
             f"Dear {naam or 'there'},\n\n"
             f"Please find attached the fully signed rental agreement for the room at {pand.naam} ({kamer}) "
-            f"(tenant: {huurder_naam}) - all parties have now signed. This is for your own records as "
+            f"(tenant: {huurder_naam}). All parties have now signed. This is for your own records as "
             f"guarantor.\n\n"
             f"Kind regards,\n{AFZENDER_NAAM}"
         )
@@ -458,8 +504,8 @@ def bouw_getekend_contract_mail(
 
     tekst = (
         f"Dear {naam or 'there'},\n\n"
-        f"Please find attached the fully signed rental agreement for the room at {pand.naam} ({kamer}) - "
-        f"all parties have now signed.\n\n"
+        f"Please find attached the fully signed rental agreement for the room at {pand.naam} ({kamer}). "
+        f"All parties have now signed.\n\n"
         f"You will need this document to register (inschrijven) at this address with the municipality "
         f"(gemeente).\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"

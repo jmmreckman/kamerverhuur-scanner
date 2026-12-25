@@ -275,16 +275,16 @@ def bouw_documentverzoek_mail(
     toe aan de opsomming (zie zet_vraag_inschrijving)."""
     naam_of_daar = naam or "there"
     inschrijving_regel = (
-        "   - Proof of enrolment at your university/college (e.g. a recent enrolment certificate)\n"
+        "   • Proof of enrolment at your university/college (e.g. a recent enrolment certificate)\n"
         if vraag_inschrijving else ""
     )
-    onderwerp = f"Documents needed - {pand.naam}, {kamer}".strip()
+    onderwerp = f"Documents needed: {pand.naam}, {kamer}".strip()
     # na_interesse: automatisch verstuurd zodra iemand na de bezichtiging "ik wil
     # huren" aanklikt - dan nog géén toezegging (er kunnen meer gegadigden zijn).
     opening = (
         f"Thank you for letting us know you would like to rent the room at {pand.naam} ({kamer})!"
         if na_interesse else
-        f"Great news - following our viewing, we would love to welcome you as the new tenant for "
+        f"Great news! Following our viewing, we would love to welcome you as the new tenant for "
         f"the room at {pand.naam} ({kamer})!"
     )
     tekst = (
@@ -292,8 +292,8 @@ def bouw_documentverzoek_mail(
         f"{opening}\n\n"
         f"To draw up the draft rental agreement, could you please upload the following documents "
         f"via the secure link below:\n\n"
-        f"   - A copy of your ID card or passport\n"
-        f"   - Proof of income (payslip/employment contract) or, if applicable, your guarantor's "
+        f"   • A copy of your ID card or passport\n"
+        f"   • Proof of income (payslip/employment contract) or, if applicable, your guarantor's "
         f"proof of income\n"
         f"{inschrijving_regel}\n"
         f"{upload_url}\n\n"
@@ -315,9 +315,9 @@ def bouw_directe_aanvraag_mail(pand: Pand, kamer: str, naam: str, upload_url: st
         f"Welcome as the new tenant for the room at {pand.naam} ({kamer})!\n\n"
         f"To draw up the draft rental agreement, could you please fill in your details and upload a "
         f"few documents via the secure link below? It takes just a couple of minutes:\n\n"
-        f"   - Your details (address, study, start date, income, guarantor if any)\n"
-        f"   - A copy of your ID card or passport\n"
-        f"   - Proof of income (or your guarantor's), and proof of enrolment if you are a student\n\n"
+        f"   • Your details (address, study, start date, income, guarantor if any)\n"
+        f"   • A copy of your ID card or passport\n"
+        f"   • Proof of income (or your guarantor's), and proof of enrolment if you are a student\n\n"
         f"{upload_url}\n\n"
         f"Once we have received everything, we will prepare the draft rental agreement for you.\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"

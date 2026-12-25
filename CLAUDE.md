@@ -151,7 +151,7 @@ funda-scraper, waarschijnlijk voorloper van kansen). `main` = basis.
   **Meldingen** = één pagina mail + telefoon (`/meldingen` = `/account/mail-voorkeuren`, endpoint `mail_voorkeuren_overzicht`).
   Logboek testaccount via Gebruikers. Contracten: per contract Bekijken, Bewerken + Concept mailen (alleen concept), Ondertekenen
   (getekend = nieuwe tekenronde), Definitieve bevestiging, Verwijderen (rood); geen PDF/"Meer…"/"Naar Drive zetten"-knop meer;
-  "Proefcontract" vinkje = niet terugschrijven naar de huurder. Weggehaald: Drive-verkenner (Documenten-pagina),
+  "Proefcontract" vinkje = niet terugschrijven naar de huurder. Verzoek tot tekenen: vinkje "Nu alleen de borg" (mail vraagt alleen de borg, eerste huur vóór de ingangsdatum; `ronde["alleen_borg"]`, ook voor de herinnering). Weggehaald: Drive-verkenner (Documenten-pagina),
   "Betaalgeschiedenis aanvullen"-knop, tabel niet-gekoppelde betalingen (Betalingen), "Licht huurders in", aparte Telefoonmeldingen-pagina, Terug-knoppen en uitlegteksten.
 - `kamerverhuur_scanner/runner.py` — `run_check()` (betaalcontrole),
   `bereken_winstoverzicht()`, `backfill_geschiedenis()`. **Handmatig goedkeuren**
@@ -585,6 +585,7 @@ In de Claude-sandbox bouwen/installeren sommige dependencies niet:
   `Claude-Session: <sessielink>`. **Nooit** een model-identifier in commits/PR's/code.
 - **GitHub** via de MCP-tools (`mcp__github__*`) of `gh api`.
 - Taal richting gebruiker: Nederlands.
+- **Mailteksten zonder streepje als leesteken** (" - ", "–", opsommingsstreepjes): oogt als AI. Gebruik ":", ",", een punt of "•"; tijden als "14:00 to 14:15".
 
 ---
 

@@ -330,10 +330,10 @@ def bouw_concept_email(pand: Pand, metadata: dict) -> dict[str, str]:
     reminders.py kan de beheerder dit nog aanpassen op het voorbeeldscherm."""
     naam = metadata.get("huurder_naam") or "there"
     kamer = metadata.get("kamer", "")
-    onderwerp = f"Draft rental agreement - {pand.naam}, {kamer}".strip()
+    onderwerp = f"Draft rental agreement: {pand.naam}, {kamer}".strip()
     if pand.heeft_bold_slot:
         afronding = (
-            "your digital key (Bold) will be activated - it becomes valid from the start date of "
+            "your digital key (Bold) will be activated. It becomes valid from the start date of "
             "your rental agreement"
         )
     else:
@@ -399,7 +399,7 @@ def bouw_bevestigingsmail(pand: Pand, metadata: dict, bold_link: str = "") -> di
             "The keys of your room will be ready for you in your room.\n\n"
         )
     elif code:
-        toegang = f"The front door key can be collected from the keybox at the front door - the code is {code}.\n\n"
+        toegang = f"The front door key can be collected from the keybox at the front door. The code is {code}.\n\n"
     else:
         toegang = ""
     tekst = (

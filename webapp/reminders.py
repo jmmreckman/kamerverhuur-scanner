@@ -32,7 +32,7 @@ def _maandnaam_en(d: date) -> str:
 
 def bouw_herinnering(pand: Pand, kamer: Tenant, ontvangen_bedrag) -> dict[str, str]:
     vandaag = date.today()
-    onderwerp = f"Payment reminder - rent {_maandnaam_en(vandaag)}"
+    onderwerp = f"Payment reminder: rent {_maandnaam_en(vandaag)}"
     openstaand = kamer.verwacht_bedrag - ontvangen_bedrag
     tekst = (
         f"Dear {kamer.naam},\n\n"
@@ -43,7 +43,7 @@ def bouw_herinnering(pand: Pand, kamer: Tenant, ontvangen_bedrag) -> dict[str, s
         f"Outstanding: EUR {openstaand:.2f}\n\n"
         f"Could you please transfer the outstanding amount as soon as possible to "
         f"{pand.bunq_rekening_iban}, stating your name as reference?\n\n"
-        f"If you have already made the payment, please disregard this message - it "
+        f"If you have already made the payment, please disregard this message. It "
         f"can take a few days before everything is processed.\n\n"
         f"If you have any questions, please let us know.\n\n"
         f"Kind regards,\n{AFZENDER_NAAM}"
@@ -55,14 +55,14 @@ def bouw_ingebrekestelling(pand: Pand, kamer: Tenant, ontvangen_bedrag) -> dict[
     vandaag = date.today()
     deadline = vandaag + timedelta(days=INGEBREKESTELLING_TERMIJN_DAGEN)
     openstaand = kamer.verwacht_bedrag - ontvangen_bedrag
-    onderwerp = f"Notice of default - outstanding rent {_maandnaam_en(vandaag)}"
+    onderwerp = f"Notice of default: outstanding rent {_maandnaam_en(vandaag)}"
     tekst = (
         f"Dear {kamer.naam},\n\n"
         f"Despite an earlier reminder, we have not yet received your (full) rent "
         f"for {_maandnaam_en(vandaag)} for the room at {pand.naam} ({kamer.kamer}).\n\n"
         f"Outstanding amount: EUR {openstaand:.2f}\n\n"
-        f"We hereby formally give you notice of default and request - and, to the "
-        f"extent necessary, demand - that you transfer the outstanding amount "
+        f"We hereby formally give you notice of default and request (and, to the "
+        f"extent necessary, demand) that you transfer the outstanding amount "
         f"within {INGEBREKESTELLING_TERMIJN_DAGEN} days of the date of this "
         f"e-mail, i.e. no later than {deadline.strftime('%d-%m-%Y')}, to "
         f"{pand.bunq_rekening_iban}, stating your name and room number as "

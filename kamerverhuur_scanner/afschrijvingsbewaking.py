@@ -232,7 +232,7 @@ def _eur(bedrag: Decimal) -> str:
 
 def bouw_mail(pand, items: list[OntbrekendeAfschrijving], panden_op_slug: dict) -> tuple[str, str]:
     namen = ", ".join(o.omschrijving for o in items)
-    onderwerp = f"Let op: afschrijving ontbreekt - {pand.naam} ({namen})"
+    onderwerp = f"Let op: afschrijving ontbreekt: {pand.naam} ({namen})"
     regels = [
         "Hoi,",
         "",
@@ -242,7 +242,7 @@ def bouw_mail(pand, items: list[OntbrekendeAfschrijving], panden_op_slug: dict) 
     ]
     for o in items:
         regels.append(
-            f"- {o.omschrijving}: normaal {_eur(o.normaal_bedrag)} rond {o.verwacht_op:%d-%m-%Y} - "
+            f"{o.omschrijving}: normaal {_eur(o.normaal_bedrag)} rond {o.verwacht_op:%d-%m-%Y}, "
             "inmiddels nog steeds niets afgeschreven."
         )
         for e in o.elders:

@@ -153,7 +153,7 @@ def test_bouw_tekenmail_overig_herinnering_is_altijd_een_herinnering():
 def test_bouw_getekend_contract_mail_huurder_engels_met_gemeente_hint():
     pand = _pand()
     mail = ondertekenen.bouw_getekend_contract_mail(pand, _metadata(), "huurder", "Pieter Brouwer")
-    assert mail["onderwerp"] == "Signed rental agreement - Mahoniestraat 15, 1"
+    assert mail["onderwerp"] == "Signed rental agreement: Mahoniestraat 15, 1"
     assert mail["tekst"].startswith("Dear Pieter Brouwer,")
     assert "register (inschrijven)" in mail["tekst"]
 
@@ -174,7 +174,7 @@ def test_bouw_getekend_contract_mail_verhuurder_nederlands_met_documenten_link()
         pand, _metadata(), "verhuurder", "Joost Hendriks",
         documenten_url="https://steenhub.nl/pand/mahoniestraat/documenten/Huidige%20huurders/Pieter%20Brouwer",
     )
-    assert mail["onderwerp"] == "Getekend huurcontract - Mahoniestraat 15, 1"
+    assert mail["onderwerp"] == "Getekend huurcontract: Mahoniestraat 15, 1"
     assert mail["tekst"].startswith("Beste Joost Hendriks,")
     assert "Pieter Brouwer" in mail["tekst"]
     assert "https://steenhub.nl/pand/mahoniestraat/documenten/Huidige%20huurders/Pieter%20Brouwer" in mail["tekst"]
@@ -444,3 +444,27 @@ def test_verhuurder_regel_met_email_wordt_gesplitst():
         "naam": "Bram Dekker", "adres": "", "email": "mede@example.com"}
     assert splits_verhuurder_regel("Bram Dekker, Proefweg 1") == {
         "naam": "Bram Dekker", "adres": "Proefweg 1", "email": ""}
+
+
+def test_betaal_en_tekenmail_alleen_borg_vraagt_nog_geen_huur():
+    betaalverzoek = ondertekenen.bereken_betaalverzoek(
+        huurprijs=Decimal("930.00"), borg=Decimal("1000.00"), ingangsdatum=date(2026, 7, 1)
+    )
+    mail = ondertekenen.bouw_betaal_en_tekenmail(
+        _pand(), _metadata(), "https://steenhub.nl/tekenen/abc", betaalverzoek, alleen_borg=True)
+    assert mail["onderwerp"].startswith("Signature & deposit request: ")
+    assert "Payment of the security deposit of EUR 1.000,00." in mail["tekst"]
+    assert "You do not need to pay any rent yet. The first rent of EUR 930,00 (01-07-2026 to 31-07-2026)" in mail["tekst"]
+    assert "in total" not in mail["tekst"]
+    assert " - " not in mail["tekst"] and " - " not in mail["onderwerp"]
+
+
+def test_herinnering_alleen_borg():
+    betaalverzoek = ondertekenen.bereken_betaalverzoek(
+        huurprijs=Decimal("930.00"), borg=Decimal("1000.00"), ingangsdatum=date(2026, 7, 1)
+    )
+    mail = ondertekenen.bouw_huurder_herinnering(
+        _pand(), _metadata(), "https://x/t", betaalverzoek, True, True, alleen_borg=True)
+    assert "security deposit of EUR 1.000,00" in mail["tekst"]
+    assert "1.930,00" not in mail["tekst"]
+    assert " - " not in mail["tekst"]

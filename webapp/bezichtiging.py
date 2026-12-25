@@ -111,7 +111,7 @@ def bouw_bevestigingsmail(
     (zie app.py)."""
     adres = volledig_adres(pand)
     manier = (
-        f"a video call - we will call you at {bel_nummer(afspraak)}"
+        f"a video call, we will call you at {bel_nummer(afspraak)}"
         if afspraak["bezichtiging"] == "Video call"
         else f"an in-person viewing at {adres}"
     )
@@ -120,7 +120,7 @@ def bouw_bevestigingsmail(
         f"Dear {afspraak['naam']},\n\n"
         f"Your viewing for the room at {pand.naam} ({afspraak['kamer']}) has been scheduled:\n\n"
         f"Date: {datum.strftime('%d-%m-%Y')}\n"
-        f"Time: {afspraak['tijd_start']} - {afspraak['tijd_eind']}\n"
+        f"Time: {afspraak['tijd_start']} to {afspraak['tijd_eind']}\n"
         f"How: {manier}\n\n"
     )
     html = None
@@ -152,7 +152,7 @@ def _bevestigingsmail_html(
     naam = escape(afspraak["naam"])
     kamer = escape(afspraak["kamer"])
     pandnaam = escape(pand.naam)
-    tijd = f"{escape(afspraak['tijd_start'])} - {escape(afspraak['tijd_eind'])}"
+    tijd = f"{escape(afspraak['tijd_start'])} to {escape(afspraak['tijd_eind'])}"
     datum_str = datum.strftime("%d-%m-%Y")
     manier_html = escape(manier)
     knop = (
@@ -198,7 +198,7 @@ def bouw_herinneringsmail(
     sleutels `naam`, `kamer`, `manier`, `bel_nummer`, `tijd_start`, `tijd_eind`."""
     adres = volledig_adres(pand)
     manier = (
-        f"a video call - we'll call you at {afspraak['bel_nummer']}"
+        f"a video call, we'll call you at {afspraak['bel_nummer']}"
         if afspraak.get("manier") == "Video call"
         else f"an in-person viewing at {adres}"
     )
@@ -208,14 +208,14 @@ def bouw_herinneringsmail(
         f"Dear {afspraak['naam']},\n\n"
         f"Just a quick reminder of your viewing {wanneer}:\n\n"
         f"Date: {datum.strftime('%d-%m-%Y')}\n"
-        f"Time: {afspraak['tijd_start']} - {afspraak['tijd_eind']}\n"
+        f"Time: {afspraak['tijd_start']} to {afspraak['tijd_eind']}\n"
         f"How: {manier}\n\n"
         "We're looking forward to seeing you!\n\n"
     )
     html = None
     if afzeg_url:
         tekst += (
-            "Can't make it after all? No problem - please let us know so we can give "
+            "Can't make it after all? No problem, please let us know so we can give "
             "the slot to someone else:\n\n"
             f"  CANCEL my viewing: {afzeg_url}\n\n"
             "(Still coming? Then you don't need to do anything.)\n\n"
@@ -241,7 +241,7 @@ def _herinneringsmail_html(
     naam = escape(afspraak["naam"])
     kamer = escape(afspraak["kamer"])
     pandnaam = escape(pand.naam)
-    tijd = f"{escape(afspraak['tijd_start'])} - {escape(afspraak['tijd_eind'])}"
+    tijd = f"{escape(afspraak['tijd_start'])} to {escape(afspraak['tijd_eind'])}"
     datum_str = datum.strftime("%d-%m-%Y")
     manier_html = escape(manier)
     wanneer_html = escape(wanneer)
@@ -261,11 +261,11 @@ def _herinneringsmail_html(
         f'<tr><td style="padding:2px 10px 2px 0;color:#666">How</td><td>{manier_html}</td></tr>'
         "</table>"
         "<p>We're looking forward to seeing you!</p>"
-        '<p style="margin:18px 0 8px;color:#666">Can\'t make it after all? No problem - '
+        '<p style="margin:18px 0 8px;color:#666">Can\'t make it after all? No problem, '
         "just let us know so we can give the slot to someone else:</p>"
         f'<p style="margin:0 0 18px"><a href="{afzeg_url}" '
-        f'style="{knop}background:#d73027">&#10007;&nbsp; I can\'t make it - cancel my viewing</a></p>'
-        '<p style="color:#666;font-size:13px">Still coming? Great - you don\'t need to do '
+        f'style="{knop}background:#d73027">&#10007;&nbsp; I can\'t make it, cancel my viewing</a></p>'
+        '<p style="color:#666;font-size:13px">Still coming? Great, you don\'t need to do '
         "anything, just show up at the time above.</p>"
         "<p>Kind regards,<br>Steenhub</p>"
         "</div>"
@@ -274,7 +274,7 @@ def _herinneringsmail_html(
 
 def _manier_rijk(pand: Pand, afspraak: dict) -> str:
     if afspraak.get("manier") == "Video call":
-        return f"a video call - we'll call you at {afspraak.get('bel_nummer', '')}"
+        return f"a video call, we'll call you at {afspraak.get('bel_nummer', '')}"
     return f"an in-person viewing at {volledig_adres(pand)}"
 
 
@@ -288,7 +288,7 @@ def bouw_bevestig_reminder(
 
     manier = _manier_rijk(pand, afspraak)
     datum_str = datum.strftime("%d-%m-%Y")
-    tijd = f"{afspraak['tijd_start']} - {afspraak['tijd_eind']}"
+    tijd = f"{afspraak['tijd_start']} to {afspraak['tijd_eind']}"
     onderwerp = f"Please confirm: your viewing on {datum_str} for {pand.naam}, {afspraak['kamer']}"
     tekst = (
         f"Dear {afspraak['naam']},\n\n"
@@ -478,18 +478,18 @@ def bouw_overzichtsmail_beheerders(pand: Pand, afspraken: list[dict], datum: dat
     "Bezichtigers toevoegen aan bestaande lijst") - Nederlands, puur intern.
     Verwacht dat `afspraak["bel_nummer"]` al gezet is (zowel verse afspraken
     als de rijen uit groepeer_per_datum() hebben dit al)."""
-    onderwerp = f"Bezichtigingen ingepland - {pand.naam}, {datum.strftime('%d-%m-%Y')}"
+    onderwerp = f"Bezichtigingen ingepland: {pand.naam}, {datum.strftime('%d-%m-%Y')}"
     regels = []
     for a in afspraken:
         manier = "videobellen" if a["bezichtiging"] == "Video call" else "in persoon"
         regels.append(
-            f"- {a['tijd_start']}-{a['tijd_eind']}: {a['naam']} (kamer {a['kamer']}), {manier}, "
+            f"{a['tijd_start']} tot {a['tijd_eind']}: {a['naam']} (kamer {a['kamer']}), {manier}, "
             f"te bellen op {a['bel_nummer']}, {a['email']}"
         )
     tekst = (
         f"Er zijn bezichtigingen ingepland voor {pand.naam} op {datum.strftime('%d-%m-%Y')}:\n\n"
         + "\n".join(regels)
-        + "\n\n- Steenhub (automatisch bericht)"
+        + "\n\nSteenhub (automatisch bericht)"
     )
     return {"onderwerp": onderwerp, "tekst": tekst}
 
@@ -557,7 +557,7 @@ def bouw_interesse_melding(pand: Pand, bez: dict) -> dict[str, str]:
     """Korte (NL) melding aan de beheerder: iemand wil huren, met de opmerking."""
     opm = bez.get("interesse_opmerking") or "(geen opmerking)"
     return {
-        "onderwerp": f"{bez['naam']} wil huren - {pand.naam}, {bez['kamer']}",
+        "onderwerp": f"{bez['naam']} wil huren: {pand.naam}, {bez['kamer']}",
         "tekst": (
             f"{bez['naam']} ({bez['email']}) heeft na de bezichtiging van {bez['datum']} doorgegeven de kamer "
             f"{bez['kamer']} in {pand.naam} te willen huren.\n\nOpmerking:\n{opm}\n\n"
