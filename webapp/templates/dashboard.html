@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon_contracten, icon_inbox, icon_huurders, icon_kamers, icon_betalingen, icon_grafiek %}
+{% block title %}Dashboard - {{ huidig_pand.naam }}{% endblock %}
+
+{% macro tegel(url, onderwerp, titel, status, icoon, signaal="", sleutel="") %}
+  <a data-sleutel="{{ sleutel or onderwerp }}" draggable="false" class="card kamer-tile pand-getint onderwerp-tegel tegel-rij {{ ('tegel-' ~ signaal) if signaal }}" href="{{ url }}"
+     style="--tegel-kleur: var(--c-{{ onderwerp }})">
+    <div class="tegel-tekst">
+      <h2>{{ titel }}</h2>
+      {% if status is string %}{% if status %}<p class="tegel-status">{{ status }}</p>{% endif %}
+      {% else %}{% for regel in status %}<p class="tegel-status">{{ regel }}</p>{% endfor %}{% endif %}
+    </div>
+    <div class="stat-icon">{{ icoon }}</div>
+  </a>
+{% endmacro %}
+
+{% macro tegels(resultaten, problemen) %}
+  {% set p = huidig_pand.slug %}
+  {% set s = samenvatting %}
+  {% set bank = signalen.betalingen or [] %}
+  {% set kamer_sig = signalen.kamers or [] %}
+  {% set verw_sig = signalen.verwarming or [] %}
+  {% if current_user.beperkt %}
+  {# Beperkte toegang: alleen de basis. #}
+  {% set t = {} %}
+  {% set _ = t.update({
+    "kamers": tegel(url_for('kamers_overzicht', pand_slug=p), "kamers", "Kamers", "", icon_kamers()),
+    "huurders": tegel(url_for('huurders', pand_slug=p), "huurders", "Huurders", "", icon_huurders()),
+    "winst": tegel(url_for('winstberekening', pand_slug=p), "betalingen", "Winst", "", icon_grafiek(), sleutel="winst"),
+  }) %}
+  {{ tegel_rij(t, ["kamers", "huurders", "winst"]) }}
+  {% else %}
+  {% set t = {} %}
+  {% if resultaten is not none %}
+  {% set _ = t.update({"betalingen": tegel(url_for('betalingen', pand_slug=p), "betalingen", "Betalingen",
+             [(resultaten|length - problemen|length) ~ "/" ~ resultaten|length ~ " ontvangen"] + bank,
+             icon_betalingen(), "warn" if problemen or bank else "")}) %}
+  {% else %}
+  {% set _ = t.update({"betalingen": tegel(url_for('betalingen', pand_slug=p), "betalingen", "Betalingen",
+             ["nog niet gecontroleerd"] + bank, icon_betalingen(), "warn" if bank else "")}) %}
+  {% endif %}
+  {% set contract_sig = (signalen.contracten or []) + ([s.contracten] if s.contracten_wachtend else []) %}
+  {% set _ = t.update({
+    "contracten": tegel(url_for('contracten_overzicht', pand_slug=p), "contracten", "Contracten", contract_sig,
+                        icon_contracten(), "warn" if contract_sig else ""),
+    "huurders": tegel(url_for('huurders', pand_slug=p), "huurders", "Huurders", "", icon_huurders()),
+    "kamers": tegel(url_for('kamers_overzicht', pand_slug=p), "kamers", "Kamers", kamer_sig, icon_kamers(),
+                    "warn" if kamer_sig else ""),
+    "aanmeldingen": tegel(url_for('aanmeldingen_overzicht', pand_slug=p), "aanmeldingen", "Verhuur", "", icon_inbox()),
+    "winst": tegel(url_for('winstberekening', pand_slug=p), "betalingen", "Winst", "", icon_grafiek(), sleutel="winst"),
+    "verwarming": tegel(url_for('verwarming_overzicht', pand_slug=p), "verwarming", "Verwarming", verw_sig, thermo_icoon(),
+                        "warn" if verw_sig else ""),
+  }) %}
+  {{ tegel_rij(t, ["betalingen", "contracten", "huurders", "kamers", "aanmeldingen", "verwarming", "winst"]) }}
+  {% endif %}
+{% endmacro %}
+
+{# De grote tegels in de zelfgekozen volgorde (ingedrukt houden = slepen, zie tegel-slepen.js). #}
+{% macro tegel_rij(t, standaard) %}
+  {% set eigen = tegel_volgorde|select("in", standaard)|list %}
+  <div class="grid tegel-lijst onderwerp-kleuren" data-volgorde-url="{{ url_for('tegel_volgorde_opslaan') }}">
+    {% for k in eigen + (standaard|reject("in", eigen)|list) %}{{ t[k] }}{% endfor %}
+  </div>
+  <script src="{{ url_for('static', filename='tegel-slepen.js') }}"></script>
+{% endmacro %}
+
+
+{% macro thermo_icoon() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/></svg>{% endmacro %}
+
+{% block content %}
+
+
+{% if not cache %}
+{{ tegels(none, []) }}
+{% else %}
+{% set resultaten = cache["resultaten"] %}
+{% set problemen = resultaten|rejectattr("status", "equalto", "Betaald")|list %}
+
+{{ tegels(resultaten, problemen) }}
+
+
+{% endif %}
+{% endblock %}

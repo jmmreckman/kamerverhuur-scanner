@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}{% if pand %}{{ pand.naam }} bewerken{% else %}Nieuw pand{% endif %}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>{% if pand %}{{ pand.naam }}{% else %}Nieuw pand{% endif %}</h1>
+</div>
+
+<form method="post">
+<div class="card">
+  <h2>Algemeen</h2>
+  {% if not pand %}
+  <label>Slug (in de URL; kleine letters, cijfers, streepjes)
+    <input type="text" name="slug" required pattern="[a-z0-9-]+" autofocus>
+  </label>
+  {% endif %}
+  <label>Naam
+    <input type="text" name="naam" value="{{ pand.naam if pand else '' }}" required>
+  </label>
+  <label>Afkorting
+    <input type="text" name="afkorting" maxlength="6" value="{{ pand.afkorting if pand else '' }}" placeholder="bv. BAU" style="max-width:12rem; text-transform:uppercase">
+  </label>
+  {% set huidige_kleur = (pand.kleur|hexkleur) if pand else '' %}
+  <label style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap">
+    <input type="checkbox" name="kleur_aan" id="kleur_aan" {{ 'checked' if huidige_kleur }} style="width:auto">
+    Eigen kleur
+    <input type="color" name="kleur" id="kleur" value="{{ huidige_kleur or '#4f46e5' }}"
+           style="width:44px; height:30px; padding:0; border:1px solid var(--border); border-radius:6px">
+  </label>
+  <label>Sleutels (één per regel)
+    <textarea name="sleutels" rows="4">{% if pand %}{% for s in pand.sleutels %}{{ s }}
+{% endfor %}{% endif %}</textarea>
+  </label>
+  <label style="display:flex; align-items:center; gap:0.5rem">
+    <input type="checkbox" name="heeft_bold_slot" {{ 'checked' if not pand or pand.heeft_bold_slot }} style="width:auto">
+    Bold digitaal slot
+  </label>
+</div>
+
+<div class="card">
+  <h2>Financieel</h2>
+  <label>IBAN huurrekening
+    <input type="text" name="bunq_rekening_iban" value="{{ pand.bunq_rekening_iban if pand else '' }}" required>
+  </label>
+  <label>Extra BCC bij herinneringen (komma-gescheiden)
+    <input type="text" name="extra_bcc" value="{{ pand.extra_bcc|join(', ') if pand else '' }}">
+  </label>
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 1rem">
+    <label>Hypotheeklast / maand
+      <input type="text" name="hypotheek_rente_per_maand"
+             value="{{ pand.hypotheek_rente_per_maand|eur if pand and pand.hypotheek_rente_per_maand is not none else '' }}">
+    </label>
+    <label>Hypotheekschuld
+      <input type="text" name="hypotheek_schuld"
+             value="{{ pand.hypotheek_schuld|eur if pand and pand.hypotheek_schuld is not none else '' }}">
+    </label>
+    <label>Aantal eigenaren
+      <input type="number" name="aantal_eigenaren" min="1" step="1" placeholder="automatisch"
+             value="{{ pand.aantal_eigenaren if pand and pand.aantal_eigenaren is not none else '' }}">
+    </label>
+    <label>Onderhoudsreserve / maand
+      <input type="text" name="onderhoud_reserve_per_maand"
+             value="{{ pand.onderhoud_reserve_per_maand|eur if pand and pand.onderhoud_reserve_per_maand is not none else '' }}">
+    </label>
+    <label>Energiekosten / maand
+      <input type="text" name="energiekosten_per_maand"
+             value="{{ pand.energiekosten_per_maand|eur if pand and pand.energiekosten_per_maand is not none else '' }}">
+    </label>
+    <label>Belasting / maand
+      <input type="text" name="belasting_per_maand" placeholder="€ 75,00"
+             value="{{ pand.belasting_per_maand|eur if pand and pand.belasting_per_maand is not none else '' }}">
+    </label>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Contract</h2>
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 1rem">
+    <label>Postcode
+      <input type="text" name="postcode" value="{{ pand.postcode if pand else '' }}">
+    </label>
+    <label>Plaats
+      <input type="text" name="plaats" value="{{ pand.plaats if pand else '' }}">
+    </label>
+  </div>
+  <label>Verhuurder(s) - per regel: Naam | Adres | e-mail
+    <textarea name="verhuurders" rows="3">{% if pand %}{% for v in pand.verhuurders %}{{ v.naam }}{% if v.adres %} | {{ v.adres }}{% endif %}{% if v.email %} | {{ v.email }}{% endif %}
+{% endfor %}{% endif %}</textarea>
+  </label>
+  <label>Rekeninghouder
+    <input type="text" name="rekeninghouder_naam" value="{{ pand.rekeninghouder_naam if pand else '' }}">
+  </label>
+  <label>Gedeelde ruimtes
+    <input type="text" name="gedeelde_ruimtes" value="{{ pand.gedeelde_ruimtes if pand else '' }}" placeholder="keuken, badkamer, woonkamer">
+  </label>
+  <label>Huisregels / bijzondere bepalingen
+    <textarea name="bijzondere_bepalingen" rows="4">{{ pand.bijzondere_bepalingen if pand else '' }}</textarea>
+  </label>
+  <label>Meldpunt ongewenst verhuurgedrag
+    <input type="text" name="gemeente_meldpunt" value="{{ pand.gemeente_meldpunt if pand else '' }}">
+  </label>
+</div>
+
+<button class="btn" type="submit">Opslaan</button>
+</form>
+
+{% if pand %}
+<form method="post" action="{{ url_for('pand_verwijderen', slug=slug) }}" style="margin-top:2rem"
+      onsubmit="return confirm('Pand \'{{ pand.naam }}\' verwijderen, met al zijn kamers en huurders? De Drive-documenten blijven staan.')">
+  <button class="btn-link-danger" type="submit">Pand verwijderen</button>
+</form>
+{% endif %}
+{% endblock %}

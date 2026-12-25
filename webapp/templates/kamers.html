@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon_kamers, icon_instellingen %}
+{% block title %}Kamers - {{ huidig_pand.naam }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Kamers</h1></div>
+{% if not current_user.beperkt %}
+<div class="pand-acties">
+  <a href="{{ url_for('kamers_grid', pand_slug=huidig_pand.slug) }}">{{ icon_instellingen() }} Bewerken</a>
+</div>
+{% endif %}
+<div class="grid tegel-lijst info-tegels onderwerp-kleuren">
+  {% for k in kamers %}
+  <div class="card kamer-tile pand-getint onderwerp-tegel info-tegel" style="--tegel-kleur: var(--c-kamers)">
+    <{{ 'div' if current_user.beperkt else 'a' }} class="tegel-rij"
+      {% if not current_user.beperkt %}href="{{ url_for('kamer_aanbod', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}"{% endif %}>
+      <div class="tegel-tekst">
+        <h2>{{ k.kamer }}</h2>
+        {% if k.aanbod_verhuurd %}<span class="pil" style="background:var(--bad-soft, #fbe3e1);color:var(--bad, #b3261e);margin:0.35rem 0 0.15rem">Verhuurd (aanbod)</span>
+        {% elif k.aanbod_optie %}<span class="pil" style="background:var(--warn-soft);color:var(--warn);margin:0.35rem 0 0.15rem">Onder optie</span>
+        {% elif k.beschikbaar %}<span class="pil" style="background:var(--primary-soft);color:var(--primary);margin:0.35rem 0 0.15rem">Te huur</span>{% endif %}
+      </div>
+      <div class="stat-icon">{{ icon_kamers() }}</div>
+    </{{ 'div' if current_user.beperkt else 'a' }}>
+    <dl class="tegel-feiten">
+      <div><dt>Huurder</dt><dd>{% if k.naam %}{% if current_user.beperkt %}{{ k.naam }}{% else %}<a href="{{ url_for('kamer_detail', pand_slug=huidig_pand.slug, kamer_naam=k.kamer) }}">{{ k.naam }}</a>{% endif %}{% else %}Leeg{% endif %}</dd></div>
+      <div><dt>Prijs</dt><dd>{{ k.vraag_totaal|eur if k.vraag_totaal is not none else "-" }}</dd></div>
+      <div><dt>Oppervlakte</dt><dd>{{ k.advertentie_oppervlakte or "-" }}</dd></div>
+      <div><dt>Beschikbaar per</dt><dd>{{ k.huur_vanaf or "-" }}</dd></div>
+    </dl>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

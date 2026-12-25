@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon_plus %}
+{% block title %}Panden{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Panden</h1></div>
+
+<div class="card">
+  <a class="btn" href="{{ url_for('pand_nieuw') }}">{{ icon_plus() }} Nieuw pand</a>
+</div>
+
+<div class="card">
+  <div class="tabel-scroll">
+  <table>
+    <tr><th>Naam</th><th>IBAN</th><th></th></tr>
+    {% for pand in panden %}
+    <tr>
+      <td>
+        {% set pk = pand.kleur|hexkleur %}
+        {% if pk %}<span class="pand-kleurstip" style="background:{{ pk }}"></span> {% endif %}
+        {{ pand.naam }}
+      </td>
+      <td>{{ pand.bunq_rekening_iban }}</td>
+      <td><a href="{{ url_for('pand_bewerken', slug=pand.slug) }}">Bewerken</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="3" class="muted">Nog geen panden.</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endblock %}

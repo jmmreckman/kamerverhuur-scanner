@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Nieuw huurcontract{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Nieuw huurcontract</h1></div>
+
+
+<div class="card">
+  <form method="post" id="contract-form">
+    <label>Kamer
+      <select name="kamer" id="kamer-select" required>
+        <option value="">- kies een kamer -</option>
+        {% for k in kamers %}
+        <option value="{{ k.kamer }}"
+          {% if k.kamer == request.args.get('kamer') %}selected{% endif %}
+          data-naam="{{ k.naam }}"
+          data-omschrijving="{{ k.kamer[:1]|lower }}{{ k.kamer[1:] }}"
+          data-kale="{{ k.vraag_kale_huurprijs|eur if k.vraag_kale_huurprijs is not none else '' }}"
+          data-service="{{ k.vraag_servicekosten|eur if k.vraag_servicekosten is not none else '' }}"
+          data-totaal="{{ k.vraag_totaal|eur if k.vraag_totaal is not none else '' }}"
+          data-borg="{{ k.vraag_borg|eur if k.vraag_borg is not none else '' }}"
+          data-einddatum="{{ k.contract_einddatum or '' }}"
+          data-startdatum="{{ k.contract_startdatum or '' }}"
+          data-geboortedatum="{{ k.geboortedatum or '' }}"
+          data-geboorteplaats="{{ k.geboorteplaats or '' }}"
+          data-studentnummer="{{ k.studentnummer or '' }}"
+          data-studierichting="{{ k.studierichting or '' }}"
+          data-borgstellernaam="{{ k.borgsteller_naam or '' }}"
+          data-borgstellerrelatie="{{ k.borgsteller_relatie or '' }}"
+          data-email="{{ k.email or '' }}"
+        >
+          Kamer {{ k.kamer }}{% if k.naam %} ({{ k.naam }}){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <h2>Huurder</h2>
+    <label>Naam huurder
+      <input type="text" name="huurder_naam" id="veld-naam" value="{{ request.args.get('huurder_naam', '') }}" required>
+    </label>
+    <label>Geboortedatum
+      <input type="text" name="geboortedatum" id="veld-geboortedatum" placeholder="dd-mm-jjjj">
+    </label>
+    <label>Geboorteplaats / land
+      <input type="text" name="geboorteplaats" id="veld-geboorteplaats" placeholder="bv. Tatabánya, Hongarije">
+    </label>
+    <label>Studentnummer
+      <input type="text" name="studentnummer" id="veld-studentnummer" value="{{ request.args.get('studentnummer', '') }}">
+    </label>
+    <label>Studierichting
+      <input type="text" name="studierichting" id="veld-studierichting" value="{{ request.args.get('studierichting', '') }}">
+    </label>
+    <label>E-mailadres huurder
+      <input type="email" name="email" id="veld-email" value="{{ request.args.get('email', '') }}" multiple>
+    </label>
+
+    <h2>Borgsteller (optioneel)</h2>
+    <label>Naam borgsteller
+      <input type="text" name="borgsteller_naam" id="veld-borgstellernaam" value="{{ request.args.get('borgsteller_naam', '') }}">
+    </label>
+    <label>Relatie tot huurder
+      <input type="text" name="borgsteller_relatie" id="veld-borgstellerrelatie" placeholder="bv. Vader" value="{{ request.args.get('borgsteller_relatie', '') }}">
+    </label>
+    <label>E-mailadres borgsteller
+      <input type="email" name="borgsteller_email" id="veld-borgstelleremail" value="{{ request.args.get('borgsteller_email', '') }}" multiple>
+    </label>
+
+    <h2>Kamer en huurprijs</h2>
+    <label>Omschrijving van de kamer (in het contract)
+      <input type="text" name="kamer_omschrijving" id="veld-kameromschrijving">
+    </label>
+    <label>Kale huurprijs per maand (EUR)
+      <input type="text" name="kale_huurprijs" readonly id="veld-kale">
+    </label>
+    <label>Servicekosten per maand (EUR)
+      <input type="text" name="servicekosten" readonly id="veld-service">
+    </label>
+    <label>Totale huur per maand (EUR)
+      <input type="text" name="huurprijs" readonly id="veld-totaal" required>
+    </label>
+    <label>Waarborgsom (EUR)
+      <input type="text" name="borg" readonly id="veld-borg">
+    </label>
+    <label>Aantal bewoners waarover de servicekosten verdeeld worden
+      <input type="number" name="aantal_bewoners" min="1" value="{{ aantal_bewoners }}">
+    </label>
+
+    <h2>Duur</h2>
+    <label>Ingangsdatum
+      <input type="date" name="ingangsdatum" id="veld-startdatum" value="{{ request.args.get('ingangsdatum') or vandaag.isoformat() }}" required>
+    </label>
+    <label>Einddatum (leeg = onbepaalde tijd)
+      <input type="date" name="einddatum" id="veld-einddatum">
+    </label>
+
+    <h2>Overig</h2>
+    <label>Bijzonderheden
+      <textarea name="bijzonderheden" placeholder="Eventuele aanvullende afspraken"></textarea>
+    </label>
+
+    <input type="hidden" name="schrijf_terug_naar_sheet" value="on">
+    <label style="display:flex; align-items:center; gap:0.5rem">
+      <input type="checkbox" name="proefcontract" style="width:auto">
+      Proefcontract (niet opslaan bij de huurder)
+    </label>
+
+    <button class="btn" type="submit">Genereer contract</button>
+  </form>
+</div>
+
+<script>
+(function () {
+  var select = document.getElementById("kamer-select");
+  var velden = {
+    naam: "veld-naam", geboortedatum: "veld-geboortedatum", geboorteplaats: "veld-geboorteplaats",
+    studentnummer: "veld-studentnummer", studierichting: "veld-studierichting", email: "veld-email",
+    borgstellernaam: "veld-borgstellernaam", borgstellerrelatie: "veld-borgstellerrelatie",
+    kale: "veld-kale", service: "veld-service", totaal: "veld-totaal", borg: "veld-borg",
+    startdatum: "veld-startdatum", einddatum: "veld-einddatum",
+    omschrijving: "veld-kameromschrijving"
+  };
+  // Velden die al vooraf zijn ingevuld vanuit een aanmelding (zie
+  // Aanmeldingen > "Contract maken") mogen niet door het kiezen van een
+  // kamer overschreven worden met de gegevens van de HUIDIGE (of vorige)
+  // huurder van die kamer.
+  var vergrendeld = {{ vooringevulde_velden|tojson }};
+  function vulIn() {
+    var optie = select.options[select.selectedIndex];
+    if (!optie) return;
+    Object.keys(velden).forEach(function (attr) {
+      if (vergrendeld.indexOf(attr) !== -1) return;
+      var waarde = optie.getAttribute("data-" + attr);
+      var input = document.getElementById(velden[attr]);
+      if (waarde && input) {
+        input.value = waarde;
+      }
+    });
+  }
+  select.addEventListener("change", vulIn);
+  if (select.value) vulIn();
+})();
+</script>
+{% endblock %}

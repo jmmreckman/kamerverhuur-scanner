@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">Steenhub</string>
+    <string name="launchUrl" translatable="false">https://steenhub.nl/?bron=app</string>
+    <string name="webManifestUrl" translatable="false">https://steenhub.nl/manifest.webmanifest</string>
+    <string name="providerAuthority" translatable="false">nl.steenhub.app.fileprovider</string>
+    <string name="assetStatements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://steenhub.nl\"}}]</string>
+    <string name="snelTodo">Todo</string>
+    <string name="snelHuur">Huuroverzicht</string>
+    <string name="snelTekenen">Documenten tekenen</string>
+</resources>

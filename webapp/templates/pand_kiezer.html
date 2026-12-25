@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon_kamers, icon_baksteen %}
+{% block title %}Kies een woning{% endblock %}
+{% block content %}
+{% if opmaak == 'natuur' %}
+<div class="natuur-weer">
+  <span class="natuur-temp" id="weer-temp">{{ weer.temp ~ '°' if weer }}</span>
+  <span class="natuur-plaats">Rotterdam<span id="weer-oms">{{ ' · ' ~ weer.omschrijving if weer and weer.omschrijving }}</span></span>
+</div>
+{% endif %}
+{% if panden %}
+<div class="grid tegel-lijst" id="pand-grid" data-volgorde-url="{{ url_for('pand_volgorde_opslaan') }}">
+  {% for pand in panden %}
+  {% set tegelkleur = (pand.kleur|hexkleur) if current_user.kleurenherkenning else '' %}
+  {% set sig = signalen.get(pand.slug, {}) %}
+  {% set regels = sig.kort or [] %}
+  <a class="card kamer-tile tegel-rij onderwerp-tegel {{ 'pand-getint' if tegelkleur }} {{ 'tegel-warn' if regels }}"
+     href="{{ url_for('dashboard', pand_slug=pand.slug) }}" draggable="false" data-sleutel="{{ pand.slug }}"
+     {% if tegelkleur %}style="--tegel-kleur: {{ tegelkleur }}"{% endif %}>
+    <div class="tegel-tekst"><h2>{{ pand.naam }}</h2>
+      {% if regels %}<p class="tegel-status">{{ regels|join(" · ") }}</p>{% endif %}</div>
+    <div class="stat-icon">{{ icon_kamers() }}</div>
+  </a>
+  {% endfor %}
+</div>
+
+<style>
+  /* Pandtegel: gekleurd huisje links, naam (en meldingen) ernaast, geen streep. */
+  #pand-grid .kamer-tile.pand-getint { border-left: 1px solid var(--border); }
+  #pand-grid .tegel-rij { grid-template-columns: 60px 1fr; }
+  #pand-grid .stat-icon { grid-column: 1; grid-row: 1; }
+  #pand-grid .tegel-tekst { grid-column: 2; grid-row: 1; text-align: left; }
+  #pand-grid .tegel-warn.onderwerp-tegel::after { left: auto; right: 1rem; top: 1rem; }
+</style>
+<script src="{{ url_for('static', filename='tegel-slepen.js') }}"></script>
+
+{% elif not current_user.beperkt %}
+<div class="card">
+  <p>Je hebt nog geen toegang tot een pand. Vraag de beheerder om je toegang te geven.</p>
+</div>
+{% endif %}
+
+{% if current_user.beperkt %}
+<div class="grid tegel-lijst">
+  <a class="card kamer-tile tegel-rij" href="https://kansen.steenhub.nl" target="_blank" rel="noopener">
+    <div class="tegel-tekst"><h2>Kansen</h2><p class="tegel-status">woningen en rekentool</p></div>
+    <div class="stat-icon">{{ icon_baksteen() }}</div>
+  </a>
+</div>
+{% endif %}
+{% if opmaak == 'natuur' %}
+<script>
+  fetch("{{ url_for('opmaak_weer') }}", {credentials: "same-origin"}).then(r => r.json()).then(w => {
+    if (w.temp === undefined) return;
+    document.getElementById("weer-temp").textContent = w.temp + "°";
+    document.getElementById("weer-oms").textContent = w.omschrijving ? " · " + w.omschrijving : "";
+    document.body.classList.remove("natuur-dag", "natuur-nacht");
+    document.body.classList.add(w.dag ? "natuur-dag" : "natuur-nacht");
+    document.querySelector('meta[name="theme-color"]').content = w.dag ? "#3b4b5c" : "#0b1220";
+  }).catch(() => {});
+</script>
+{% endif %}
+{% endblock %}

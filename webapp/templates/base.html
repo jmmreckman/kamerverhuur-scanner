@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="nl">
+{# Kleurenherkenning: alleen als de ingelogde gebruiker die voorkeur aan heeft én
+   het huidige pand een geldige (hex-gevalideerde) kleur heeft. Dan kleurt de
+   site-accent (--primary c.s.) mee in de pandkleur - de rest van de site blijft. #}
+{% set pandkleur = (huidig_pand.kleur|hexkleur) if (current_user.is_authenticated and current_user.kleurenherkenning and huidig_pand) else '' %}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Steenhub{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="manifest" href="{{ url_for('app_manifest') }}">
+  <meta name="theme-color" content="{{ ('#3b4b5c' if natuur_dag else '#0b1220') if opmaak == 'natuur' else '#4f46e5' }}">
+  {% if opmaak == 'natuur' %}
+  {% set foto = 'meer' if natuur_dag else 'nacht' %}
+  <link rel="preload" as="image" type="image/webp" href="{{ url_for('static', filename='opmaak/' ~ foto ~ '-staand-1.webp') }}" media="(max-width: 860px)">
+  <link rel="preload" as="image" type="image/webp" href="{{ url_for('static', filename='opmaak/' ~ foto ~ '-breed-1.webp') }}" media="(min-width: 861px)">
+  {% endif %}
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='app/icon-maskable-512.png') }}">
+  {% if pandkleur %}
+  <style>
+    :root {
+      --primary: {{ pandkleur }};
+      --primary-hover: color-mix(in srgb, {{ pandkleur }} 78%, #000);
+      --primary-soft: color-mix(in srgb, {{ pandkleur }} 14%, var(--surface));
+    }
+  </style>
+  {% endif %}
+</head>
+<body class="{{ ('opmaak-natuur ' ~ ('natuur-dag' if natuur_dag else 'natuur-nacht')) if opmaak == 'natuur' }} {{ 'pand-thema' if pandkleur }} {{ 'in-app' if in_app and current_user.is_authenticated }}">
+  {% if opmaak == 'natuur' %}<div class="natuur-achtergrond" aria-hidden="true"></div>{% endif %}
+  {% from "_icons.html" import icon_dashboard, icon_kamers, icon_huurders, icon_betalingen, icon_contracten, icon_documenten, icon_logout, icon_instellingen, icon_inbox, icon_megafoon, icon_panden, icon_baksteen %}
+  {# Publieke bezoeker op een aanbodpagina (niet ingelogd): een eigen Steenhub-balk +
+     footer, zodat de pagina als die van een echte verhuurder/makelaar oogt. #}
+  {% set publiek = (not current_user.is_authenticated) and request.endpoint and request.endpoint.startswith('aanbod') %}
+  {% if publiek %}
+  <header class="publiek-balk">
+    <a class="publiek-merk" href="{{ url_for('aanbod_overzicht') }}">
+      <span class="logo-mark">{{ icon_baksteen() }}</span>
+      <span class="publiek-merk-tekst"><strong>Steenhub</strong><span>Student housing · Rotterdam</span></span>
+    </a>
+    <nav class="publiek-nav">
+      <a href="{{ url_for('aanbod_overzicht') }}">Available rooms</a>
+    </nav>
+  </header>
+  {% endif %}
+  {% if current_user.is_authenticated %}
+  {% set ep = request.endpoint or "" %}
+  <nav class="navbar" style="--menu-n: {{ 3 if current_user.beperkt else 4 }}">
+    <a class="navbar-brand" href="{{ url_for('start') }}">
+      <span class="logo-mark">{{ icon_baksteen() }}</span>
+      <span>{{ huidig_pand.naam if huidig_pand else "Steenhub" }}</span>
+    </a>
+    {% if not current_user.is_authenticated or not current_user.beperkt %}<a class="nav-todo {{ 'actief' if ep.startswith('todo') }}" href="{{ url_for('todo') }}" aria-label="Todo" title="Todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></a>{% endif %}
+    <input type="checkbox" id="nav-toggle" class="nav-toggle-checkbox">
+    <label for="nav-toggle" class="menu-scherm" aria-hidden="true"></label>
+    <label for="nav-toggle" class="nav-toggle-btn" aria-label="Menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </label>
+    <div class="nav-menu">
+      <div class="nav-right">
+        {% if eigen_panden|length > 1 %}
+        <select onchange="if (this.value) window.location.href = this.value">
+          <option value="">Wissel van pand...</option>
+          {% for pand in eigen_panden %}
+          <option value="{{ pand_wissel_url(pand.slug) }}" {{ 'selected' if huidig_pand and pand.slug == huidig_pand.slug }}>{{ pand.naam }}</option>
+          {% endfor %}
+        </select>
+        {# Op de telefoon: pandknoppen bovenin de menuballon i.p.v. de keuzelijst. #}
+        <span class="menu-kop pand-lijst-kop">Wissel van pand</span>
+        <div class="pand-lijst">
+          {% for pand in eigen_panden %}
+          <a class="{{ 'actief' if huidig_pand and pand.slug == huidig_pand.slug }}" href="{{ pand_wissel_url(pand.slug) }}"{% if pand.kleur %} style="--kleur: {{ pand.kleur }}"{% endif %}><span class="stip"></span><span class="pand-lijst-naam">{{ pand.naam }}</span></a>
+          {% endfor %}
+        </div>
+        <span class="menu-kop pand-lijst-kop">Menu</span>
+        {% endif %}
+        {% if current_user.mag_gebruikers_beheren() %}
+        <a class="nav-link {{ 'actief' if ep.startswith('pand_') or ep.startswith('panden_') }}" href="{{ url_for('panden_overzicht') }}">{{ icon_panden() }} Panden</a>
+        {% endif %}
+        {% if kamernet_beschikbaar %}
+        <a class="nav-link {{ 'actief' if ep.startswith('kamernet') }}" href="{{ url_for('kamernet_overzicht') }}">{{ icon_inbox() }} Kamernet</a>
+        {% endif %}
+        <a class="nav-link" href="https://kansen.steenhub.nl" target="_blank" rel="noopener">{{ icon_baksteen() }} Kansen</a>
+        {% if not current_user.beperkt %}
+        <a class="nav-link nav-in-balk {{ 'actief' if ep == 'winst_overzicht' or ep.startswith('huur_overzicht') }}" href="{{ url_for('winst_overzicht') }}">{{ icon_betalingen() }} Financiën</a>
+        <a class="nav-link {{ 'actief' if ep.startswith('tekenportaal') or ep.startswith('document_tekenen') }}" href="{{ url_for('tekenportaal_overzicht') }}">{{ icon_contracten() }} Documenten tekenen</a>
+        <a class="nav-link" href="{{ url_for('aanbod_overzicht') }}" target="aanbod-voorbeeld" rel="noopener">{{ icon_megafoon() }} Advertenties</a>
+        {% endif %}
+        <details class="nav-user">
+          <summary class="nav-user-knop" aria-label="Account" title="{{ current_user.id }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+            <span class="nav-user-naam">{{ current_user.id }}</span>
+          </summary>
+          <div class="nav-user-menu">
+            <span class="nav-user-kop">{{ current_user.id }}</span>
+            <a class="nav-link {{ 'actief' if ep == 'mail_voorkeuren_overzicht' }}" href="{{ url_for('mail_voorkeuren_overzicht') }}">{{ icon_instellingen() }} Meldingen</a>
+            {% if not in_app %}
+            <a class="nav-link {{ 'actief' if ep == 'app_download' }}" href="{{ url_for('app_download') }}">{{ icon_instellingen() }} Android-app</a>
+            {% endif %}
+            {% if current_user.mag_gebruikers_beheren() and not current_user.is_test_account() %}
+            <a class="nav-link {{ 'actief' if ep.startswith('google_contacten') }}" href="{{ url_for('google_contacten_pagina') }}">{{ icon_instellingen() }} Google Contacten</a>
+            {% endif %}
+            {% if current_user.mag_gebruikers_beheren() %}
+            <a class="nav-link {{ 'actief' if ep.startswith('gebruiker') }}" href="{{ url_for('gebruikers_overzicht') }}">{{ icon_instellingen() }} Gebruikers</a>
+            {% endif %}
+            <form class="nav-opmaak" method="post" action="{{ url_for('opmaak_kiezen') }}">
+              <input type="hidden" name="terug" value="{{ request.full_path if request.method == 'GET' else url_for('start') }}">
+              <span>Opmaak</span>
+              <button type="submit" name="opmaak" value="basis" class="{{ 'actief' if opmaak != 'natuur' }}">Basis</button>
+              <button type="submit" name="opmaak" value="natuur" class="{{ 'actief' if opmaak == 'natuur' }}">Natuur</button>
+            </form>
+            {% if opmaak == 'natuur' %}<p class="opmaak-bron">Foto's: Jakub Fryš, Juliancolton · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>{% endif %}
+            <a class="nav-link" href="{{ url_for('logout') }}">{{ icon_logout() }} Uitloggen</a>
+          </div>
+        </details>
+      </div>
+    </div>
+  </nav>
+  {% endif %}
+
+  <main class="container">
+    {% if current_user.is_authenticated and current_user.is_test_account() %}
+    <div class="testaccount-banner">🧪 Je bent ingelogd als <strong>testaccount</strong>.</div>
+    {% endif %}
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="flash">
+          {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% if huidig_pand and current_user.is_authenticated and (request.endpoint or "") != "dashboard" %}
+    <a class="terug-dashboard" href="{{ url_for('dashboard', pand_slug=huidig_pand.slug) }}">&larr; {{ huidig_pand.naam }}</a>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if current_user.is_authenticated %}
+  {# Op de telefoon (site én app): vaste onderbalk met de belangrijkste plekken. #}
+  <nav class="app-balk" aria-label="Hoofdmenu">
+    <a class="{{ 'actief' if ep in ('start', 'dashboard') }}" href="{{ url_for('start') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+      <span>Panden</span>
+    </a>
+    {% if not current_user.beperkt %}
+    <a class="{{ 'actief' if ep.startswith('todo') }}" href="{{ url_for('todo') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+      <span>Todo</span>
+    </a>
+    <a class="{{ 'actief' if ep == 'winst_overzicht' or ep.startswith('huur_overzicht') }}" href="{{ url_for('winst_overzicht') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+      <span>Financiën</span>
+    </a>
+    {% else %}
+    <a href="https://kansen.steenhub.nl">
+      {{ icon_baksteen() }}
+      <span>Kansen</span>
+    </a>
+    {% endif %}
+    <label for="nav-toggle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      <span>Menu</span>
+    </label>
+  </nav>
+  {% endif %}
+  {% if publiek %}
+  <footer class="publiek-footer">
+    <div class="publiek-footer-binnen">
+      <div class="publiek-footer-merk">
+        <span class="logo-mark">{{ icon_baksteen() }}</span>
+        <div>
+          <strong>Steenhub</strong>
+          <p>Quality student rooms in Rotterdam, directly from the landlord. Transparent listings, a simple application, and a quick response.</p>
+        </div>
+      </div>
+      <div class="publiek-footer-kolommen">
+        <div>
+          <h4>Rooms</h4>
+          <a href="{{ url_for('aanbod_overzicht') }}">Available rooms</a>
+        </div>
+        <div>
+          <h4>Why Steenhub</h4>
+          <span>Verified listings</span>
+          <span>Direct from the landlord</span>
+          <span>Student-friendly</span>
+        </div>
+        <div>
+          <h4>Good to know</h4>
+          <span>Non-smoking houses</span>
+          <span>Viewings in person or by video call</span>
+        </div>
+      </div>
+    </div>
+    <div class="publiek-footer-onder">© {{ huidig_jaar }} Steenhub · Rotterdam</div>
+  </footer>
+  {% endif %}
+  <script>
+  // Knoppen in laadtoestand: zodra een formulier met class "js-busy" verzonden wordt
+  // (ná de ingebouwde veldvalidatie), wordt de verzendknop grijs met een spinner +
+  // "even geduld"-tekst, zodat bezoekers niet nog eens klikken bij een trage upload.
+  document.addEventListener("submit", function (e) {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || !form.classList.contains("js-busy")) return;
+    const knop = e.submitter || form.querySelector("button[type=submit], input[type=submit]");
+    if (!knop || knop.classList.contains("is-bezig")) return;
+    const tekst = form.dataset.bezigTekst || "Even geduld…";
+    knop.classList.add("is-bezig");
+    knop.setAttribute("aria-busy", "true");
+    if (knop.tagName === "BUTTON") {
+      knop.dataset.origineel = knop.innerHTML;
+      knop.innerHTML = '<span class="knop-spinner"></span>' + tekst;
+    }
+    setTimeout(function () { knop.disabled = true; }, 0);
+  }, true);
+  {% if current_user.is_authenticated %}
+  // Service worker: pushmeldingen + een nette offline-pagina (app en browser).
+  // Telefoon: het accountblok staat open in de menuballon; menu dicht na "terug".
+  if (matchMedia("(max-width: 860px)").matches) {
+    const acc = document.querySelector(".nav-user");
+    if (acc) acc.open = true;
+  }
+  // In de Android-app: links naar een andere site (Kamernet, Google Drive, kansen...)
+  // niet in een overlay binnen de app openen, maar via Android in de echte browser
+  // (of de app van die site). Een intent://-link laat Android dat kiezen.
+  if (/Android/i.test(navigator.userAgent) &&
+      (document.body.classList.contains("in-app") || matchMedia("(display-mode: standalone)").matches)) {
+    document.addEventListener("click", function (e) {
+      const a = e.target.closest && e.target.closest("a[href]");
+      if (!a || e.defaultPrevented || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (!/^https?:$/.test(url.protocol) || url.host === location.host) return;
+      e.preventDefault();
+      location.href = "intent://" + url.host + url.pathname + url.search +
+        "#Intent;scheme=" + url.protocol.slice(0, -1) + ";action=android.intent.action.VIEW;" +
+        "S.browser_fallback_url=" + encodeURIComponent(url.href) + ";end";
+    });
+  }
+  window.addEventListener("pageshow", function () {
+    const t = document.getElementById("nav-toggle");
+    if (t) t.checked = false;
+  });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", {scope: "/"}).catch(function () {});
+  {% endif %}
+  </script>
+</body>
+</html>

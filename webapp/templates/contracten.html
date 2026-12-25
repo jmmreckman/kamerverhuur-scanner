@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon_plus %}
+{% block title %}Contracten - {{ huidig_pand.naam }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Contracten</h1></div>
+
+<div class="card contract-knoppen">
+  <a class="btn" href="{{ url_for('contract_nieuw', pand_slug=huidig_pand.slug) }}">{{ icon_plus() }} Nieuw huurcontract</a>
+  {% if kamers %}
+  <form method="post" action="{{ url_for('huurder_gegevens_opvragen', pand_slug=huidig_pand.slug) }}">
+    <select name="kamer" aria-label="Kamer">
+      {% for k in kamers %}<option value="{{ k.kamer }}">{{ k.kamer }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-secondary">Gegevens opvragen</button>
+  </form>
+  {% endif %}
+  {% if current_user.mag_gebruikers_beheren() %}
+  <a class="btn btn-secondary" href="{{ url_for('contractsjabloon_bewerken') }}">Sjabloon</a>
+  {% endif %}
+</div>
+
+<div class="losse-lijst">
+  {% if contracten %}
+    {% for item in contracten %}
+    {% set c = item.bestandsnaam %}
+    <div class="item-box">
+      <p style="margin:0">
+        {% if item.getekend %}<span class="pil status-betaald">Getekend</span>{% else %}<span class="pil pil-neutral">Concept</span>{% endif %}
+        <strong>{{ c }}</strong>
+      </p>
+      <div class="item-box-acties">
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bekijken', pand_slug=huidig_pand.slug, bestandsnaam=c) }}" target="_blank" rel="noopener">Bekijken</a>
+        {% if not item.getekend %}
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bewerken', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Bewerken</a>
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_mailen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Concept mailen</a>
+          {% if item.ronde %}
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_ondertekenstatus', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Ondertekenen</a>
+          {% else %}
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_tekenverzoek', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Ondertekenen</a>
+          {% endif %}
+        {% else %}
+        <form method="post" action="{{ url_for('contract_opnieuw_tekenen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}"
+              onsubmit="return confirm('Opnieuw laten ondertekenen? Er komt een vers concept met dezelfde inhoud, alleen de tekendatum wordt nieuw.');">
+          <button type="submit" class="btn btn-secondary btn-xs">Ondertekenen</button>
+        </form>
+        {% endif %}
+        <a class="btn btn-secondary btn-xs" href="{{ url_for('contract_bevestiging', pand_slug=huidig_pand.slug, bestandsnaam=c) }}">Definitieve bevestiging</a>
+        <form method="post" action="{{ url_for('contract_verwijderen', pand_slug=huidig_pand.slug, bestandsnaam=c) }}"
+              onsubmit="return confirm('Contract \'{{ c }}\' definitief verwijderen?');">
+          <button type="submit" class="btn btn-secondary btn-xs btn-rood">Verwijderen</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="card"><p class="muted">Nog geen contracten.</p></div>
+  {% endif %}
+</div>
+<style>
+  .contract-knoppen { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+  .contract-knoppen form { display: inline-flex; gap: .4rem; margin: 0; }
+  .contract-knoppen select { width: auto; margin: 0; }
+</style>
+{% endblock %}

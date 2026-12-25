@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Wil je huren? - {{ huidig_pand.naam }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Vragen: wil je huren?</h1>
+</div>
+
+<div class="card">
+  <form method="post" action="{{ url_for('interesse_versturen', pand_slug=huidig_pand.slug) }}"
+        onsubmit="return confirm('Mail nu versturen naar ' + {{ bez.naam|tojson }} + '?');">
+    <input type="hidden" name="bezichtiging_id" value="{{ bez.id }}">
+    <p class="muted" style="margin-top:0">Aan: {{ bez.naam }} &lt;{{ bez.email }}&gt;{% if bez.interesse_gevraagd_op %} · eerder gevraagd op {{ bez.interesse_gevraagd_op }}{% endif %}</p>
+    <label>Onderwerp
+      <input type="text" name="onderwerp" value="{{ onderwerp }}" required>
+    </label>
+    <label>Tekst
+      <textarea name="tekst" rows="14" required>{{ tekst }}</textarea>
+    </label>
+    <div style="margin-top:1rem;display:flex;gap:.6rem;flex-wrap:wrap">
+      <button class="btn js-busy" type="submit">Versturen</button>
+      <a class="btn btn-secondary" href="{{ url_for('bezichtigingen_overzicht', pand_slug=huidig_pand.slug) }}">Annuleren</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Negeerlijst - {{ huidig_pand.naam }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Negeerlijst</h1>
+</div>
+
+<div class="card">
+  {% if genegeerd %}
+  <div class="tabel-scroll">
+  <table>
+    <tr><th>Omschrijving</th><th></th></tr>
+    {% for sleutel, omschrijving in genegeerd.items() %}
+    <tr>
+      <td>{{ omschrijving }}</td>
+      <td>
+        <form method="post" action="{{ url_for('winst_negeerlijst_herstellen', pand_slug=huidig_pand.slug) }}"
+              onsubmit="return confirm('\'{{ omschrijving }}\' weer laten meetellen als vaste last?');">
+          <input type="hidden" name="sleutel" value="{{ sleutel }}">
+          <button class="btn-link" type="submit">Terugzetten</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Nog niets genegeerd.</p>
+  {% endif %}
+</div>
+{% endblock %}
