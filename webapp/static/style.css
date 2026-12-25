@@ -1257,6 +1257,13 @@ input[readonly] { background: var(--surface-alt); color: var(--muted); cursor: d
   }
   body.natuur-dag main.container .btn-secondary { background: var(--surface); }
   .opmaak-natuur main.container .todo-weergave { background: var(--surface); border-radius: 999px; padding: 2px; }
+  /* Todo: een donker, doorschijnend vlak achter de hele lijst (in de marge van de
+     pagina, dus de todo zelf wordt niet smaller); de foto blijft aan de randen zichtbaar. */
+  .opmaak-natuur main.container:has(.todo-lijsten) { position: relative; isolation: isolate; }
+  .opmaak-natuur main.container:has(.todo-lijsten)::before {
+    content: ""; position: absolute; z-index: -1; inset: 0.9rem 0.6rem 1.2rem;
+    background: rgba(10, 14, 24, 0.58); border-radius: 22px; border: 1px solid rgba(255,255,255,.12);
+  }
   body.natuur-nacht main.container .btn-secondary { background: var(--surface); }
 
   /* Menu's en uitklappers: dicht, niet doorschijnend. */
