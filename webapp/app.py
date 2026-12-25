@@ -865,6 +865,12 @@ def create_app(config: Config | None = None) -> Flask:
             weergave = "prioriteit"  # prive: geen labels, dus alleen de prioriteitlijst
         if lijst == "kopen":
             weergave = "pand"  # kopen: alleen per winkel
+        deel = ""
+        if lijst == "verbouwing":  # twee losse lijsten zonder blokken: Grote taken | Klusjes
+            gekozen = None
+            deel = request.args.get("deel") or request.cookies.get("todo_deel") or ""
+            if deel not in aandacht.VERBOUWING_TAGS:
+                deel = aandacht.STANDAARD_TAG["verbouwing"]
         slugs = {p.slug for p in panden}
         zichtbaar = [t for t in aandacht.laad(config.state_dir)["taken"]
                      if _is_mijn_taak(t) and aandacht.lijst_van(t) == lijst
@@ -874,14 +880,19 @@ def create_app(config: Config | None = None) -> Flask:
         open_taken = [t for t in zichtbaar if aandacht.is_open(t)]
         afgerond = sorted((t for t in zichtbaar if not aandacht.is_open(t)),
                           key=lambda t: t["klaar_op"], reverse=True)
+        if deel:
+            afgerond = [t for t in afgerond if t["_tag"] == deel]
         groepen = [{**tag, "taken": [t for t in open_taken if t["_tag"] == tag["waarde"]]} for tag in tags]
         blokken = [{"wanneer": w, "titel": w.capitalize(),
                     "taken": [t for t in open_taken if aandacht.wanneer_van(t) == w]} for w in aandacht.WANNEER]
         antwoord = make_response(render_template(
             "todo.html", lijst=lijst, lijsten=_TODO_LIJST_NAMEN, weergave=weergave, tags=tags,
             kleur_per_tag={tag["waarde"]: tag["kleur"] for tag in tags}, standaard_tag=aandacht.tag_van({"lijst": lijst}),
-            groepen=groepen, blokken=blokken, afgerond=afgerond,
+            groepen=groepen, blokken=blokken, afgerond=afgerond, deel=deel,
+            deel_taken=[t for t in open_taken if t["_tag"] == deel],
         ))
+        if deel and request.args.get("deel") == deel:
+            antwoord.set_cookie("todo_deel", deel, max_age=365 * 86400, samesite="Lax")
         if request.args.get("lijst") == lijst:
             antwoord.set_cookie("todo_lijst", lijst, max_age=365 * 86400, samesite="Lax")
         if gekozen == weergave:
@@ -945,8 +956,10 @@ def create_app(config: Config | None = None) -> Flask:
     def todo_afgerond_leegmaken():
         """Wist de afgevinkte taken van deze lijst die deze gebruiker ziet definitief."""
         lijst = _todo_lijst(request.form.get("lijst"))
+        deel = request.form.get("deel") if lijst == "verbouwing" else None
         ids = {t["id"] for t in aandacht.laad(config.state_dir)["taken"]
-               if not aandacht.is_open(t) and _is_mijn_taak(t) and aandacht.lijst_van(t) == lijst}
+               if not aandacht.is_open(t) and _is_mijn_taak(t) and aandacht.lijst_van(t) == lijst
+               and (not deel or aandacht.tag_van(t) == deel)}
         n = aandacht.wis_afgerond(config.state_dir, ids)
         flash(f"{n} afgeronde ta{'ak' if n == 1 else 'ken'} definitief verwijderd.")
         return _todo_terug(lijst)

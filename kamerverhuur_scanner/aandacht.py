@@ -7,8 +7,8 @@ bestandsnaam is historisch):
                 "eigenaar": <gebruikersnaam>, "wanneer": ..., "op": ..., "klaar_op": ...}]}
 
 Lijsten (`LIJSTEN`): "vastgoed" (label = pand, `pand_slug`; taken zonder veld
-"lijst" horen hier), "verbouwing" (label = soort werk, `tag`, zie
-`VERBOUWING_TAGS`), "prive" (geen labels, alleen prioriteit) en "kopen"
+"lijst" horen hier), "verbouwing" (twee losse lijsten Grote taken/Klusjes,
+`tag`, zie `VERBOUWING_TAGS`), "prive" (geen labels, alleen prioriteit) en "kopen"
 (label = winkel, `tag`, zie `KOPEN_TAGS`).
 
 De lijst is per gebruiker (`eigenaar`); de filtering gebeurt in webapp/app.py.
@@ -58,12 +58,10 @@ def _nu() -> str:
 
 LIJSTEN = ("vastgoed", "verbouwing", "prive", "kopen")
 
-# Labels van de lijst "verbouwing": key -> (naam, kleur).
+# De lijst "verbouwing" bestaat uit twee losse lijsten: key -> (naam, kleur).
 VERBOUWING_TAGS: dict[str, tuple[str, str]] = {
-    "timmer": ("Timmer", "#92400e"),
-    "water": ("Water", "#0284c7"),
-    "elektra": ("Elektriciteit", "#d97706"),
-    "overig": ("Overig", "#94a3b8"),
+    "groot": ("Grote taken", "#94a3b8"),
+    "klus": ("Klusjes", "#94a3b8"),
 }
 
 # Labels (sublijsten) van de lijst "kopen".
@@ -78,6 +76,8 @@ TAGS_PER_LIJST: dict[str, dict[str, tuple[str, str]]] = {
     "verbouwing": VERBOUWING_TAGS,
     "kopen": KOPEN_TAGS,
 }
+# Label van een taak zonder (geldig) label; oude verbouwingstaken vallen onder "groot".
+STANDAARD_TAG = {"verbouwing": "groot", "kopen": "overig"}
 
 
 def lijst_van(taak: dict) -> str:
@@ -87,13 +87,13 @@ def lijst_van(taak: dict) -> str:
 
 def tag_van(taak: dict) -> str:
     """Het label van een taak binnen zijn lijst: pand-slug (vastgoed, '' =
-    algemeen), soort werk (verbouwing, standaard 'overig') of '' (prive)."""
+    algemeen), grote taak/klusje (verbouwing), winkel (kopen) of '' (prive)."""
     lijst = lijst_van(taak)
     if lijst == "vastgoed":
         return taak.get("pand_slug") or ""
     if lijst in TAGS_PER_LIJST:
         tag = taak.get("tag")
-        return tag if tag in TAGS_PER_LIJST[lijst] else "overig"
+        return tag if tag in TAGS_PER_LIJST[lijst] else STANDAARD_TAG[lijst]
     return ""
 
 
@@ -102,7 +102,7 @@ def _zet_tag(taak: dict, tag: str) -> None:
     if lijst == "vastgoed":
         taak["pand_slug"] = tag or ""
     elif lijst in TAGS_PER_LIJST:
-        taak["tag"] = tag if tag in TAGS_PER_LIJST[lijst] else "overig"
+        taak["tag"] = tag if tag in TAGS_PER_LIJST[lijst] else STANDAARD_TAG[lijst]
 
 
 def voeg_taak_toe(state_dir: str, tekst: str, pand_slug: str = "", wanneer: str = "vandaag",
