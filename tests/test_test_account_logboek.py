@@ -96,8 +96,9 @@ def test_logboekpagina_is_verboden_voor_niet_hoofdgebruiker(opzet):
 def test_hoofdgebruiker_ziet_activiteit_van_testaccount(opzet):
     client, _config = opzet
     _login(client, "kijker")
-    client.get("/winst-overzicht")
-    client.get("/pand/mahoniestraat/")
+    andere_plek = {"REMOTE_ADDR": "10.0.0.9"}  # niet het IP van de hoofdgebruiker
+    client.get("/winst-overzicht", environ_base=andere_plek)
+    client.get("/pand/mahoniestraat/", environ_base=andere_plek)
     client.get("/logout")
     _login(client, "jmmreckman")
 
@@ -105,3 +106,19 @@ def test_hoofdgebruiker_ziet_activiteit_van_testaccount(opzet):
     assert "kijker" in body
     assert "/pand/mahoniestraat/" in body  # laat zien wélke pagina's zijn bekeken
     assert "Actieve tijd" in body
+
+
+def test_bezoek_vanaf_eigen_ip_telt_niet_mee(opzet):
+    client, config = opzet
+    _login(client, "jmmreckman")
+    client.get("/winst-overzicht", environ_base={"REMOTE_ADDR": "10.0.0.1"})
+    assert "10.0.0.1" in state.laad_eigen_ips(config.state_dir)
+    client.get("/logout")
+    # Testen als kijker vanaf hetzelfde IP (ook van vóór deze regel) telt niet mee.
+    _login(client, "kijker")
+    client.get("/pand/mahoniestraat/", environ_base={"REMOTE_ADDR": "10.0.0.1"})
+    client.get("/winst-overzicht", environ_base={"REMOTE_ADDR": "10.0.0.2"})
+    client.get("/logout")
+    _login(client, "jmmreckman")
+    body = client.get("/winst-overzicht/test-logboek", environ_base={"REMOTE_ADDR": "10.0.0.1"}).get_data(as_text=True)
+    assert "10.0.0.2" in body and "10.0.0.1" not in body

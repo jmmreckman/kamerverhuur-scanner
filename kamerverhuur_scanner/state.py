@@ -273,6 +273,34 @@ def laad_testaccount_logboek(state_dir: str = ".") -> list[dict]:
     return json.loads(p.read_text())
 
 
+def _eigen_ips_bestandsnaam(state_dir: str = ".") -> Path:
+    return Path(state_dir) / "eigen_ips.json"
+
+
+def laad_eigen_ips(state_dir: str = ".") -> dict[str, str]:
+    """IP-adressen waarvandaan de hoofdgebruiker de site gebruikte (ip -> laatst
+    gezien, jjjj-mm-dd). Bezoeken van andere accounts vanaf zo'n IP zijn de
+    hoofdgebruiker zelf (testen) en tellen niet mee in het logboek."""
+    p = _eigen_ips_bestandsnaam(state_dir)
+    if not p.exists():
+        return {}
+    try:
+        return json.loads(p.read_text())
+    except json.JSONDecodeError:
+        return {}
+
+
+def onthoud_eigen_ip(ip: str | None, state_dir: str = ".") -> None:
+    """Schrijft alleen bij een nieuw IP of een nieuwe dag (niet bij elke pagina)."""
+    if not ip:
+        return
+    vandaag = nu_amsterdam().strftime("%Y-%m-%d")
+    data = laad_eigen_ips(state_dir)
+    if data.get(ip) != vandaag:
+        data[ip] = vandaag
+        _schrijf_json(_eigen_ips_bestandsnaam(state_dir), data)
+
+
 def _huur_handmatig_bestandsnaam(pand_slug: str, state_dir: str = ".") -> Path:
     veilige_slug = re.sub(r"[^a-z0-9_-]", "-", pand_slug.lower())
     return Path(state_dir) / f"huur_handmatig_{veilige_slug}.json"

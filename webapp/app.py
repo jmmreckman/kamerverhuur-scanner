@@ -327,7 +327,12 @@ def create_app(config: Config | None = None) -> Flask:
             return None
         # Ook beperkte accounts (vinkje "Volledige toegang" uit) worden gelogd; alleen
         # de hoofdgebruiker kan het logboek lezen (zie test_account_logboek()).
-        if not current_user.is_authenticated or not current_user.beperkt:
+        if not current_user.is_authenticated:
+            return None
+        if current_user.id == HOOFDGEBRUIKER:
+            state.onthoud_eigen_ip(request.remote_addr, config.state_dir)
+            return None
+        if not current_user.beperkt:
             return None
         state.log_testaccount_activiteit(current_user.id, request.remote_addr, request.path, config.state_dir)
         return None
@@ -1674,7 +1679,10 @@ def create_app(config: Config | None = None) -> Flask:
         # Alleen de hoofdgebruiker mag zien hoe vaak/lang/waar testaccounts kijken.
         if current_user.id != HOOFDGEBRUIKER:
             abort(403)
-        alle = state.laad_testaccount_logboek(config.state_dir)
+        # Bezoeken vanaf een IP van de hoofdgebruiker zelf (even inloggen als een
+        # ander account om te testen) tellen niet mee - ook achteraf niet.
+        eigen = state.laad_eigen_ips(config.state_dir)
+        alle = [r for r in state.laad_testaccount_logboek(config.state_dir) if r.get("ip") not in eigen]
         return render_template(
             "test_account_logboek.html",
             samenvatting=_testaccount_samenvatting(alle),
