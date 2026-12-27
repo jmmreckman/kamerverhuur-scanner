@@ -3,7 +3,7 @@ opslaan (keuze van de gebruiker blijft staan) en filteren."""
 from kamerverhuur_scanner import kamernet_db as k
 
 BERICHT = (
-    "<h6>Over de huurder</h6>Hi!\nMy name is Sander &amp; I study.\n\nKind regards,\nZsombor"
+    "<h6>Over de huurder</h6>Hi!\nMy name is Sander &amp; I study.\n\nKind regards,\nSander"
     "<br/><b>Verblijfsduur:</b> 6 maanden <br/><b>Geslacht:</b> Man <br/><b>Leeftijd:</b> 20 y.o "
     "<br/><b>Beroeps:</b> Werkende student <br/><b>Gesproken taal:</b> Engels, Spaans, Duits "
     "<br/><b>Huisdieren:</b> No <br/><b>Verwachte verhuisdatum:</b> 01/02/2027 <br/><b>Mensen verhuizen:</b> 1"

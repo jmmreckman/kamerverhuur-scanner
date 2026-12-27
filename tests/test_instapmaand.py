@@ -93,9 +93,10 @@ def test_verwacht_bedrag_voor_maand_instapmaand_verwacht_gewoon_instapbedrag_als
     ) == Decimal("1600.00")
 
 
-def test_verwacht_bedrag_voor_maand_twee_maanden_voor_instap_blijft_normale_huur():
+def test_verwacht_bedrag_voor_maand_twee_maanden_voor_instap_is_alleen_borg():
     tenant = _tenant(contract_startdatum="01-08-2026", borg_bedrag=Decimal("1000.00"))
-    assert _verwacht_bedrag_voor_maand(tenant, (2026, 6)) == Decimal("600.00")
+    assert _verwacht_bedrag_voor_maand(tenant, (2026, 6)) == Decimal("1000.00")
+    assert _verwacht_bedrag_voor_maand(tenant, (2026, 4)) == Decimal("600.00")
 
 
 # --- _instapbetaling_al_ontvangen ---
@@ -778,3 +779,65 @@ def test_backfill_geschiedenis_herkent_iso_datumformaat(monkeypatch):
     # net als bij het dd-mm-jjjj-formaat: alleen mei en juni, niet de
     # standaard 12 maanden terug.
     assert henk_maanden == {"2026-05", "2026-06"}
+
+
+# --- Borg ruim vóór de ingangsdatum (contract getekend, eerst alleen de borg) ---
+
+
+def test_verwacht_bedrag_voor_maand_ruim_voor_instap_is_alleen_borg():
+    tenant = _tenant(contract_startdatum="01-02-2027", borg_bedrag=Decimal("1200.00"))
+    assert _verwacht_bedrag_voor_maand(tenant, (2026, 12)) == Decimal("1200.00")
+    assert _verwacht_bedrag_voor_maand(tenant, (2026, 11)) == Decimal("1200.00")
+    # Verder terug: gewone regel (geen instap in zicht).
+    assert _verwacht_bedrag_voor_maand(tenant, (2026, 10)) == Decimal("600.00")
+    # Maand vlak voor de instap: borg al binnen, dus nog alleen de huur.
+    assert _verwacht_bedrag_voor_maand(tenant, (2027, 1), borg_al_ontvangen=True) == Decimal("600.00")
+    assert _verwacht_bedrag_voor_maand(tenant, (2027, 1)) == Decimal("1800.00")
+
+
+class FakeSheetVroegeBorg(FakeSheetClientInstapper):
+    def get_tenants(self):
+        return [_tenant(naam="Jan Willem Jansen", contract_startdatum="01-02-2027", borg_bedrag=Decimal("1200.00"))]
+
+
+class FakeBankVroegeBorg:
+    def __init__(self, _config):
+        pass
+
+    def get_incoming_payments(self, pand, since):
+        # Een ouder betaalt de borg na de 17e, twee maanden voor de ingangsdatum.
+        return [Payment(bedrag=Decimal("1200.00"), valuta="EUR", tegenpartij_naam="Piet Jansen",
+                        tegenpartij_iban=None, omschrijving="Deposit room", datum=date(2026, 12, 25))]
+
+
+def test_run_check_borg_twee_maanden_voor_instap_telt_in_die_maand(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "SheetClient", FakeSheetVroegeBorg)
+    monkeypatch.setattr(runner, "BunqClient", FakeBankVroegeBorg)
+    _t, results, unmatched = run_check(_config(tmp_path), _pand(), dry_run=True, vandaag=date(2026, 12, 27))
+    assert results[0].status == Status.BETAALD
+    assert results[0].ontvangen_bedrag == Decimal("1200.00") and not unmatched
+
+
+class FakeSheetVroegeBorgJanuari(FakeSheetVroegeBorg):
+    def get_geschiedenis(self, kamer):
+        return [HistorieRegel(maand="2026-12", kamer="1", huurder="Jan Willem Jansen", verwacht_bedrag=Decimal("1200.00"),
+                              ontvangen_bedrag=Decimal("1200.00"), status=Status.BETAALD, betaaldatum=date(2026, 12, 25))]
+
+
+class FakeBankJanuariHuur:
+    def __init__(self, _config):
+        pass
+
+    def get_incoming_payments(self, pand, since):
+        return [Payment(bedrag=Decimal("1200.00"), valuta="EUR", tegenpartij_naam="Piet Jansen",
+                        tegenpartij_iban=None, omschrijving="Deposit room", datum=date(2026, 12, 25)),
+                Payment(bedrag=Decimal("600.00"), valuta="EUR", tegenpartij_naam="Jan Willem Jansen",
+                        tegenpartij_iban=None, omschrijving="February rent", datum=date(2027, 1, 10))]
+
+
+def test_run_check_maand_voor_instap_verwacht_na_vroege_borg_alleen_huur(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "SheetClient", FakeSheetVroegeBorgJanuari)
+    monkeypatch.setattr(runner, "BunqClient", FakeBankJanuariHuur)
+    _t, results, _u = run_check(_config(tmp_path), _pand(), dry_run=True, vandaag=date(2027, 1, 20))
+    assert results[0].tenant.verwacht_bedrag == Decimal("600.00")
+    assert results[0].ontvangen_bedrag == Decimal("600.00") and results[0].status == Status.BETAALD

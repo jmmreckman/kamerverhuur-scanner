@@ -97,9 +97,25 @@ def _effectieve_maand_voor_instap(datum: date, instap_start: date | None) -> tup
     if instap_start:
         instap_maand = (instap_start.year, instap_start.month)
         betaal_maand = (datum.year, datum.month)
-        if betaal_maand in (instap_maand, _vorige_maand(*instap_maand)):
+        if betaal_maand in (instap_maand, _vorige_maand(*instap_maand)) or betaal_maand in _vroege_maanden(instap_start):
             return betaal_maand
     return _effectieve_maand(datum)
+
+
+# Een borg kan al ruim voor de ingangsdatum binnenkomen (contract getekend, eerst
+# alleen de borg). In de maanden vóór de maand vlak voor de instap wordt daarom
+# alleen de borg verwacht; zo'n betaling telt voor de maand waarin hij binnenkwam.
+VOORUIT_MAANDEN = 3
+
+
+def _vroege_maanden(start: date) -> list[tuple[int, int]]:
+    """De kalendermaanden vóór de maand vlak voor de instap, tot VOORUIT_MAANDEN
+    terug (bij start 1 februari: november en december)."""
+    maanden, m = [], _vorige_maand(start.year, start.month)
+    for _ in range(VOORUIT_MAANDEN - 1):
+        m = _vorige_maand(*m)
+        maanden.append(m)
+    return maanden
 
 
 def _maand_sleutel_naar_string(sleutel: tuple[int, int]) -> str:
@@ -284,6 +300,7 @@ def _instap_al_gedekt_door_eerdere_betaling(
 
 def _verwacht_bedrag_voor_maand(
     tenant: Tenant, maand_sleutel: tuple[int, int], instapbetaling_al_ontvangen: bool = False,
+    borg_al_ontvangen: bool = False,
 ) -> Decimal:
     """Voor de kalendermaand waarin de huurder is ingestapt (kolom 'Contract
     startdatum') is het redelijkerwijs te verwachten bedrag de pro-rata huur
@@ -310,10 +327,13 @@ def _verwacht_bedrag_voor_maand(
     if not start:
         return tenant.verwacht_bedrag
     start_sleutel = (start.year, start.month)
+    if maand_sleutel in _vroege_maanden(start):
+        return tenant.borg_bedrag or Decimal("0")
+    instap = _instapbedrag(tenant, start) - ((tenant.borg_bedrag or Decimal("0")) if borg_al_ontvangen else Decimal("0"))
     if maand_sleutel == start_sleutel:
-        return Decimal("0") if instapbetaling_al_ontvangen else _instapbedrag(tenant, start)
+        return Decimal("0") if instapbetaling_al_ontvangen else instap
     if maand_sleutel == _vorige_maand(*start_sleutel):
-        return _instapbedrag(tenant, start)
+        return instap
     return tenant.verwacht_bedrag
 
 
@@ -362,20 +382,30 @@ def run_check(
     tenants_voor_match = []
     for t in tenants:
         start = _tenant_startdatum(t)
-        instapbetaling_al_ontvangen = False
+        instapbetaling_al_ontvangen = borg_al_ontvangen = False
+        if start and huidige_maand_sleutel in ((start.year, start.month), _vorige_maand(start.year, start.month)):
+            # Borg al in een eerdere maand binnen (zie _vroege_maanden)? Dan nog alleen de huur.
+            vroeg = {_maand_sleutel_naar_string(m) for m in _vroege_maanden(start)}
+            borg_al_ontvangen = bool(t.borg_bedrag) and any(
+                regel.maand in vroeg and regel.ontvangen_bedrag >= t.borg_bedrag - config.bedrag_tolerantie
+                for regel in geschiedenis_per_kamer[t.kamer]
+            )
         if start and (start.year, start.month) == huidige_maand_sleutel:
+            instap = _instapbedrag(t, start) - (t.borg_bedrag if borg_al_ontvangen else Decimal("0"))
             instapbetaling_al_ontvangen = _instapbetaling_al_ontvangen(
                 geschiedenis_per_kamer[t.kamer], huidige_maand_string,
-                _instapbedrag(t, start), config.bedrag_tolerantie,
+                instap, config.bedrag_tolerantie,
                 vanaf_maand=_maand_sleutel_naar_string(_vorige_maand(start.year, start.month)),
             )
         tenants_voor_match.append(dataclasses.replace(
-            t, verwacht_bedrag=_verwacht_bedrag_voor_maand(t, huidige_maand_sleutel, instapbetaling_al_ontvangen)
+            t, verwacht_bedrag=_verwacht_bedrag_voor_maand(
+                t, huidige_maand_sleutel, instapbetaling_al_ontvangen, borg_al_ontvangen)
         ))
     instapmaand_kamers = {
         t.kamer for t in tenants
         if (start := _tenant_startdatum(t))
-        and huidige_maand_sleutel in ((start.year, start.month), _vorige_maand(start.year, start.month))
+        and (huidige_maand_sleutel in ((start.year, start.month), _vorige_maand(start.year, start.month))
+             or huidige_maand_sleutel in _vroege_maanden(start))
     }
 
     # Huurderwissel deze maand: de vertrekkende huurder (contract eindigt deze
