@@ -620,8 +620,11 @@ Bron: Huurcommissie beleidsboek WWSO; Stb. 2024/194.
 
 ## 9. Domeinkennis — Rotterdam opkoopbescherming & kamerverhuurvergunning
 
-**Opkoopbescherming (zelfbewoningsplicht):** geldt in 16 wijken voor woningen met
-**WOZ t/m €470.000** (getoetst op de WOZ geldig op de passeerdatum). 4 jaar
+**Opkoopbescherming (zelfbewoningsplicht):** geldt in 16 wijken voor woningen met een
+WOZ tot de grens die Rotterdam elk jaar per 1 januari gelijk zet aan de **NHG-grens**
+(2025 €450.000, 2026 €470.000, **2027 €500.000**; getoetst op de WOZ bij inschrijving van
+de leveringsakte). De kansen-zoeker leest de grens uit `OPKOOPBESCHERMING_WOZ_GRENS` in
+`deploy/fundazoeker.env` (VPS): elk jaar bijwerken + kansen-services `up -d`. 4 jaar
 zelfbewoningsplicht; verhuur alleen met vergunning; boete tot €21.750. 16 wijken:
 Bergpolder, Blijdorp, Bloemhof, Carnisse, Groot-IJsselmonde, Hillegersberg-Zuid,
 Hillesluis, Kralingen-Oost, Kralingen-West, **Het Lage Land**, Middelland, Nieuwe
