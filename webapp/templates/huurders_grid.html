@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Huurders bewerken - {{ huidig_pand.naam }}{% endblock %}
+{% macro bedrag(w) %}{{ ((w|eur)|replace('€','')|trim) if w is not none else '' }}{% endmacro %}
+{% block content %}
+<div class="page-header"><h1>Huurders bewerken</h1></div>
+
+<form method="post" action="{{ url_for('huurders_grid', pand_slug=huidig_pand.slug) }}" class="js-busy"
+      onsubmit="return vgridCheckWissel(this)">
+  <div class="grid-scroll">
+    <table class="grid-tabel vgrid">
+      <thead>
+        <tr><th></th>{% for k in kamers %}<th id="k-{{ k.row_index }}">{{ k.kamer }}</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+        {% for veld, label, soort in velden %}
+        {% if veld == contract_vanaf %}
+        <tr class="vgrid-kop"><th colspan="{{ kamers|length + 1 }}">Gegevens voor het contract</th></tr>
+        {% endif %}
+        <tr>
+          <th>{{ label }}</th>
+          {% for k in kamers %}
+          {% set w = k[veld] %}
+          <td><input type="text" name="r_{{ k.row_index }}_{{ veld }}" id="r_{{ k.row_index }}_{{ veld }}"
+                     value="{{ bedrag(w) if soort == 'bedrag' else (w or '') }}"
+                     {% if veld == 'naam' %}data-oud="{{ k.naam }}" data-kamer="{{ k.kamer }}"{% endif %}
+                     {% if soort == 'bedrag' %}inputmode="decimal" size="7"{% else %}size="16"{% endif %}></td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:1rem">
+    <button type="submit" class="btn">Opslaan</button>
+  </p>
+  {% if not kamers %}<p class="muted">Nog geen kamers.</p>{% endif %}
+</form>
+<script src="{{ url_for('static', filename='huur-rekenen.js') }}"></script>
+<script>
+{% for k in kamers %}huurRekenen("r_{{ k.row_index }}_kale_huurprijs", "r_{{ k.row_index }}_servicekosten", "r_{{ k.row_index }}_verwacht_bedrag", "r_{{ k.row_index }}_borg_bedrag", true);
+{% endfor %}
+function vgridCheckWissel(form) {
+  const wissels = Array.from(form.querySelectorAll("input[data-oud]"))
+    .filter(function (i) { return i.value.trim() !== i.dataset.oud; })
+    .map(function (i) { return i.dataset.kamer + ": " + (i.dataset.oud || "leeg") + " → " + (i.value.trim() || "leeg"); });
+  return !wissels.length || confirm("Huurderwissel? De vorige huurder wordt gearchiveerd:\n" + wissels.join("\n"));
+}
+(function () {  // naar de kolom van de gekozen kamer scrollen (#k-<id>)
+  const doel = location.hash && document.querySelector(location.hash);
+  if (doel) { doel.scrollIntoView({inline: "center", block: "nearest"}); doel.classList.add("vgrid-doel"); }
+})();
+</script>
+{% endblock %}

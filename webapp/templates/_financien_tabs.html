@@ -1,0 +1,10 @@
+{# Kop + tabs van Financiën: Winst (winst_overzicht) en Huur & ICR (huur_overzicht). #}
+{% macro financien_tabs(actief) %}
+<div class="page-header financien-kop">
+  <h1>Financiën</h1>
+  <nav class="tabs">
+    <a href="{{ url_for('winst_overzicht') }}" class="{{ 'actief' if actief == 'winst' }}">Winst</a>
+    <a href="{{ url_for('huur_overzicht') }}" class="{{ 'actief' if actief == 'huur' }}">Huur &amp; ICR</a>
+  </nav>
+</div>
+{% endmacro %}

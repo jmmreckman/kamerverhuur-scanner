@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "voorbeeldstraat",
+    "naam": "Voorbeeldstraat 1",
+    "google_sheet_id": "<sheet-id>",
+    "google_sheet_worksheet": "Voorbeeldstraat",
+    "history_worksheet": "Historie",
+    "aanmeldingen_worksheet": "Aanmeldingen",
+    "bunq_rekening_iban": "NL12BUNQ2012345678",
+    "hypotheek_rente_per_maand": "850,00",
+    "hypotheek_last_per_maand": "1200,00",
+    "aantal_eigenaren": 1
+  }
+]

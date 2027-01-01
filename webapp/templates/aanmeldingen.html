@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_verhuur_tabs.html" import verhuur_tabs with context %}
+{% block title %}Aanmeldingen - {{ huidig_pand.naam }}<style>
+  @media (max-width: 640px) {
+    .aanmeld-tabel tbody tr { position: relative; }
+    .aanmeld-tabel td.aanmeld-kies { position: absolute; top: .9rem; right: .9rem; border: 0; padding: 0; }
+    .aanmeld-tabel td.aanmeld-naam { display: block; text-align: left; padding-right: 2.2rem; }
+    .aanmeld-tabel td.aanmeld-contract { justify-content: flex-start; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+{{ verhuur_tabs('aanmeldingen') }}
+
+<div class="card">
+  {% if rijen %}
+  <form method="post" action="{{ url_for('bezichtiging_formulier', pand_slug=huidig_pand.slug) }}">
+  <div class="tabel-scroll tabel-responsief">
+  <table class="aanmeld-tabel">
+    <thead><tr><th></th><th>Naam</th><th>Kamer</th><th>Ingang</th><th>Studie</th><th>Bezichtiging</th><th>Datum</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rijen %}
+    <tr>
+      <td class="aanmeld-kies"><input type="checkbox" name="aanmelders" value="{{ [r[1], r[2], r[3], r[4], r[13], r[14]] | join('|') }}" style="width:auto"></td>
+      <td class="aanmeld-naam">
+        <strong>{{ r[2] }}</strong>{% if (r[1], r[2], r[3]) in ingepland %} <span class="pil status-betaald">ingepland</span>{% endif %}
+        <details class="aanmeld-meer"><summary>details</summary>
+          <dl>
+            {% for label, i in [("E-mail", 3), ("Telefoon", 4), ("Adres", 5), ("Studentnr.", 7), ("Huurduur", 9),
+                                ("Inkomstenbron", 10), ("Inkomsten", 11), ("Borgsteller", 12), ("Video-bel nr.", 14),
+                                ("Borgsteller naam", 16), ("Borgsteller relatie", 17), ("Borgsteller e-mail", 18)] %}
+            {% if r[i] %}<dt>{{ label }}</dt><dd>{{ r[i] }}</dd>{% endif %}
+            {% endfor %}
+            {% if r[15] %}<dt>Bewijs inschrijving</dt><dd><a href="{{ r[15] }}" target="_blank" rel="noopener">bekijken</a></dd>{% endif %}
+          </dl>
+        </details>
+      </td>
+      <td data-label="Kamer">{{ r[1] }}</td>
+      <td data-label="Ingang">{{ r[8] }}</td>
+      <td data-label="Studie">{{ r[6] }}</td>
+      <td data-label="Bezichtiging">{{ r[13] }}</td>
+      <td data-label="Datum" class="muted">{{ r[0] }}</td>
+      <td class="aanmeld-contract"><a class="btn btn-secondary btn-xs" href="{{ url_for('contract_nieuw', pand_slug=huidig_pand.slug,
+          kamer=r[1], huurder_naam=r[2], email=r[3], studentnummer=r[7], studierichting=r[6],
+          ingangsdatum=r[8], borgsteller_naam=r[16], borgsteller_relatie=r[17], borgsteller_email=r[18]) }}">Contract</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div style="margin-top:1rem; display:flex; gap:0.6rem; flex-wrap:wrap">
+    <button class="btn" type="submit">Plan bezichtiging in</button>
+    <button class="btn btn-secondary" type="submit"
+      formaction="{{ url_for('bezichtiging_toevoegen_formulier', pand_slug=huidig_pand.slug) }}">Toevoegen aan bestaande bezichtiging</button>
+    <button class="btn btn-secondary" type="submit"
+      formaction="{{ url_for('afwijzing_formulier', pand_slug=huidig_pand.slug) }}">Afwijzen</button>
+  </div>
+  </form>
+  {% else %}
+  <p class="muted">Nog geen aanmeldingen.</p>
+  {% endif %}
+</div>
+
+{% if rijen %}
+<form method="post" action="{{ url_for('aanmeldingen_wissen', pand_slug=huidig_pand.slug) }}"
+      onsubmit="return confirm('Alle aanmeldingen wissen? Dit kan niet ongedaan gemaakt worden.')">
+  <button class="btn-link-danger" type="submit">Lijst wissen</button>
+</form>
+{% endif %}
+<style>
+  .aanmeld-tabel td { vertical-align: top; }
+  .aanmeld-meer summary { font-size: .8rem; color: var(--muted); cursor: pointer; }
+  .aanmeld-meer dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem .8rem; margin: .4rem 0 0; font-size: .85rem; }
+  .aanmeld-meer dt { color: var(--muted); }
+  .aanmeld-meer dd { margin: 0; }
+</style>
+<style>
+  @media (max-width: 640px) {
+    .aanmeld-tabel tbody tr { position: relative; }
+    .aanmeld-tabel td.aanmeld-kies { position: absolute; top: .9rem; right: .9rem; border: 0; padding: 0; }
+    .aanmeld-tabel td.aanmeld-naam { display: block; text-align: left; padding-right: 2.2rem; }
+    .aanmeld-tabel td.aanmeld-contract { justify-content: flex-start; }
+  }
+</style>
+{% endblock %}

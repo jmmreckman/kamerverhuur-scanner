@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Room at {{ pand.naam if pand else "Steenhub" }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:2rem auto">
+  {% if onbekend %}
+  <h1 style="font-size:1.3rem;text-align:center">Link no longer valid</h1>
+  <p class="muted" style="text-align:center">This link is not valid (anymore). If you think this is a mistake, just
+     reply to our email and we'll help you out.</p>
+  {% elif formulier %}
+  <h1 style="font-size:1.3rem">You'd like to rent the room at {{ pand.naam }}</h1>
+  <p>Great{% if bez.naam %}, {{ bez.naam }}{% endif %}! Please confirm below that you would like to rent the room
+     (<strong>{{ bez.kamer }}</strong>). Anything you'd like us to know? For example your preferred start date or a
+     preference for a particular room.</p>
+  <form method="post" action="{{ url_for('interesse_reactie', pand_slug=pand.slug, token=token, keuze='ja') }}">
+    <label>Remarks <span class="muted" style="font-weight:400">(optional)</span>
+      <textarea name="opmerking" rows="5" maxlength="2000"
+                placeholder="e.g. I'd like to move in on 1 February">{{ bez.interesse_opmerking }}</textarea>
+    </label>
+    <button class="btn js-busy" type="submit" style="width:100%;margin-top:.8rem;background:#1a9850;border-color:#1a9850">
+      &#10003;&nbsp; Yes, I definitely want to rent this room</button>
+  </form>
+  <p class="muted" style="margin-top:1.2rem;text-align:center">Changed your mind?
+     <a href="{{ url_for('interesse_reactie', pand_slug=pand.slug, token=token, keuze='nee') }}">Let us know you're no longer interested</a>.</p>
+  {% elif ja %}
+  <div style="font-size:2.4rem;line-height:1;text-align:center">&#9989;</div>
+  <h1 style="font-size:1.3rem;color:#1a7a3c;text-align:center">Thank you{% if bez.naam %}, {{ bez.naam }}{% endif %}!</h1>
+  <p style="text-align:center">We've received your interest in the room at <strong>{{ pand.naam }}</strong>
+     ({{ bez.kamer }}). You'll receive an email shortly with a secure link to upload your documents, so we can
+     prepare the draft rental agreement.</p>
+  {% else %}
+  <div style="font-size:2.4rem;line-height:1;text-align:center">&#128075;</div>
+  <h1 style="font-size:1.3rem;text-align:center">Thanks for letting us know</h1>
+  <p style="text-align:center">We've noted that you're no longer interested in the room at {{ pand.naam }}
+     ({{ bez.kamer }}). Good luck with your search!</p>
+  <p class="muted" style="margin-top:1.5rem;text-align:center">Changed your mind? You can still
+     <a href="{{ url_for('interesse_reactie', pand_slug=pand.slug, token=token, keuze='ja') }}">let us know you'd like to rent it</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

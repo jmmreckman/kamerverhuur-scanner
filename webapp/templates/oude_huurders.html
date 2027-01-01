@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Oude huurders - {{ huidig_pand.naam }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Vertrokken huurders</h1></div>
+
+
+<div class="card">
+  {% if oude_huurders %}
+  <div class="tabel-scroll">
+  <table>
+    <tr><th>Kamer</th><th>Naam</th><th>Mail</th><th>Telefoonnummer</th><th>Contract einddatum</th><th>Vertrokken op</th></tr>
+    {% for v in oude_huurders %}
+    <tr>
+      <td>{{ v.kamer }}</td>
+      <td><a href="{{ url_for('oude_huurder_detail', pand_slug=huidig_pand.slug, row_index=v.row_index) }}">{{ v.naam }}</a></td>
+      <td>{% if v.email %}<a href="mailto:{{ v.email }}">{{ v.email }}</a>{% else %}-{% endif %}</td>
+      <td>{% if v.telefoonnummer %}<a href="tel:{{ v.telefoonnummer }}">{{ v.telefoonnummer }}</a>{% else %}-{% endif %}</td>
+      <td>{{ v.contract_einddatum or "-" }}</td>
+      <td>{{ v.vertrokken_op.strftime("%d-%m-%Y") }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Nog geen vertrokken huurders.</p>
+  {% endif %}
+</div>
+{% endblock %}

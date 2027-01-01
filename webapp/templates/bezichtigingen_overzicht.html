@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% from "_verhuur_tabs.html" import verhuur_tabs with context %}
+{% block title %}Bezichtigingen - {{ huidig_pand.naam }}{% endblock %}
+{% block content %}
+{{ verhuur_tabs('bezichtigingen') }}
+
+<div class="card">
+  {% if actief %}
+  <form method="post" action="{{ url_for('bezichtigingen_verwijderen', pand_slug=huidig_pand.slug) }}">
+    <div class="tabel-scroll">
+    <table>
+      <tr>
+        <th>Kies</th><th>Status</th><th>Datum</th><th>Tijdstip</th><th>Naam</th><th>Kamer</th><th>Manier</th>
+        <th>Bel nummer</th><th>Email</th><th>Actie</th><th>Notities</th>
+      </tr>
+      {% for b in actief %}
+      <tr>
+        <td><input type="checkbox" name="rijnummers" value="{{ b.id }}" style="width:auto"></td>
+        <td>
+          {% if b.reactie == REACTIE_BEVESTIGD %}
+          <span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#e3f4e8;color:#1a7a3c;font-weight:600;font-size:.82rem;white-space:nowrap">&#10003; Bevestigd</span>
+          {% else %}
+          <span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#eef0f3;color:#667;font-weight:600;font-size:.82rem;white-space:nowrap">Wacht op reactie</span>
+          {% endif %}
+          {% if b.interesse == 'ja' %}
+          <div style="margin-top:.3rem"><span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#1a9850;color:#fff;font-weight:600;font-size:.82rem;white-space:nowrap">&#10003; Wil huren</span></div>
+          {% elif b.interesse == 'nee' %}
+          <div style="margin-top:.3rem"><span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#fbe3e1;color:#b3261e;font-weight:600;font-size:.82rem;white-space:nowrap">Geen interesse</span></div>
+          {% elif b.interesse_gevraagd_op %}
+          <div class="muted" style="font-size:.8rem;margin-top:.3rem;white-space:nowrap">Huurvraag gestuurd {{ b.interesse_gevraagd_op }}</div>
+          {% endif %}
+        </td>
+        <td>{{ b.datum }}</td>
+        <td>{{ b.tijd_start }} - {{ b.tijd_eind }}</td>
+        <td>{{ b.naam }}{% if b.interesse_opmerking %}<div class="muted" style="font-size:.82rem;max-width:22rem;white-space:pre-line">&ldquo;{{ b.interesse_opmerking }}&rdquo;</div>{% endif %}</td>
+        <td>{{ b.kamer }}</td>
+        <td>
+          <select name="manier" form="manier-{{ b.id }}" onchange="this.form.submit()" style="width:auto">
+            {% for m in ['In person', 'Video call'] %}
+            <option value="{{ m }}" {% if b.manier == m %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td style="white-space:nowrap">{{ b.bel_nummer }}{% set wa = b.bel_nummer|whatsapp_nummer %}{% if wa %} <a class="btn btn-secondary btn-xs js-wa-business" href="https://wa.me/{{ wa }}{% if b.manier == 'Video call' %}?text={{ wa_tekst|urlencode }}{% endif %}" data-nummer="{{ wa }}"{% if b.manier == 'Video call' %} data-tekst="{{ wa_tekst }}"{% endif %} target="_blank" rel="noopener">WhatsApp</a>{% endif %}</td>
+        <td>{{ b.email }}</td>
+        <td style="white-space:nowrap">
+          {% if b.token and b.email and b.datum <= vandaag and b.interesse != 'ja' %}
+          <button class="btn btn-xs" type="submit" name="bezichtiging_id" value="{{ b.id }}"
+                  style="background:#1a9850;border-color:#1a9850;margin-bottom:.25rem"
+                  formaction="{{ url_for('interesse_voorbeeld', pand_slug=huidig_pand.slug) }}">
+            {% if b.interesse_gevraagd_op %}Opnieuw vragen: wil je huren?{% else %}Vragen: wil je huren?{% endif %}</button><br>
+          {% endif %}
+          {% if not b.reactie and b.token %}
+          <button class="btn btn-secondary btn-xs js-busy" type="submit" name="bezichtiging_id" value="{{ b.id }}"
+                  formaction="{{ url_for('bezichtiging_bevestig_reminder', pand_slug=huidig_pand.slug) }}"
+                  onclick="return confirm('Opnieuw vragen of het lukt (groene/rode knop)?')">
+            {% if b.reminder_op %}Reminder opnieuw sturen{% else %}Stuur reminder bevestiging{% endif %}</button>
+          {% if b.reminder_op %}
+          <div class="muted" style="font-size:.8rem;margin:.25rem 0">&#9993; Reminder verstuurd {{ b.reminder_op }}</div>
+          <button class="btn btn-xs js-busy" type="submit" name="bezichtiging_id" value="{{ b.id }}"
+                  style="background:#d73027;border-color:#d73027"
+                  formaction="{{ url_for('bezichtiging_afwijzen', pand_slug=huidig_pand.slug) }}"
+                  onclick="return confirm('Afwijzen? Diegene krijgt een mail dat de plek door het niet reageren is vervallen, en het tijdslot komt vrij.')">
+            Afwijzen</button>
+          {% endif %}
+          {% endif %}
+        </td>
+        <td><textarea name="notitie" form="notitie-{{ b.id }}" rows="1" class="js-notitie"
+                      style="min-width:16rem;width:100%;resize:none;overflow:hidden">{{ b.notitie }}</textarea></td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    <div style="margin-top:1rem; display:flex; gap:0.6rem; flex-wrap:wrap">
+      <button class="btn" type="submit" formaction="{{ url_for('documentverzoek_voorbeeld', pand_slug=huidig_pand.slug) }}">Documenten verzoeken</button>
+      <button class="btn btn-secondary" type="submit"
+              formaction="{{ url_for('bezichtigingen_verwijderen', pand_slug=huidig_pand.slug) }}"
+              onclick="return confirm('Aangevinkte bezichtiging(en) verwijderen? Dat tijdslot komt dan weer vrij.')">Verwijderen</button>
+    </div>
+  </form>
+  {% for b in actief %}
+  <form id="notitie-{{ b.id }}" method="post" action="{{ url_for('bezichtiging_notitie', pand_slug=huidig_pand.slug, bezichtiging_id=b.id) }}"></form>
+  <form id="manier-{{ b.id }}" method="post" action="{{ url_for('bezichtiging_manier', pand_slug=huidig_pand.slug, bezichtiging_id=b.id) }}"></form>
+  {% endfor %}
+  {% else %}
+  <p class="muted">Nog geen bezichtigingen ingepland.</p>
+  {% endif %}
+</div>
+
+{% if actieve_datums %}
+<div class="card">
+  <h2 style="font-size:1.05rem">Herinnering sturen</h2>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap">
+    {% for d in actieve_datums %}
+    <form method="post" action="{{ url_for('bezichtiging_herinnering', pand_slug=huidig_pand.slug) }}" style="margin:0">
+      <input type="hidden" name="datum" value="{{ d.iso }}">
+      <button class="btn js-busy" type="submit"
+              onclick="return confirm('Herinnering met afzegknop sturen naar de {{ d.aantal }} ingeplande bezichtiger(s) van {{ d.nl }}?')">
+        Herinnering sturen - {{ d.nl }} ({{ d.aantal }})
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:1.05rem">Huisgenoten inlichten</h2>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap">
+    {% for d in actieve_datums %}
+    <form method="post" action="{{ url_for('bewoners_inlichten', pand_slug=huidig_pand.slug) }}" style="margin:0">
+      <input type="hidden" name="datum" value="{{ d.iso }}">
+      <button class="btn btn-secondary" type="submit">Huisgenoten inlichten - {{ d.nl }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if afgezegd %}
+<div class="card">
+  <h2 style="font-size:1.05rem">Afgezegd</h2>
+  <form method="post" action="{{ url_for('bezichtigingen_verwijderen', pand_slug=huidig_pand.slug) }}">
+    <div class="tabel-scroll">
+    <table>
+      <tr><th>Kies</th><th>Afgezegd op</th><th>Datum</th><th>Tijdstip</th><th>Naam</th><th>Kamer</th><th>Email</th></tr>
+      {% for b in afgezegd %}
+      <tr style="color:#999">
+        <td><input type="checkbox" name="rijnummers" value="{{ b.id }}" style="width:auto"></td>
+        <td>{{ b.reactie_op }}{% if b.afgewezen_op %}<br><span style="font-size:.8rem">door jou afgewezen (geen reactie)</span>{% endif %}</td>
+        <td style="text-decoration:line-through">{{ b.datum }}</td>
+        <td style="text-decoration:line-through">{{ b.tijd_start }} - {{ b.tijd_eind }}</td>
+        <td>{{ b.naam }}</td>
+        <td>{{ b.kamer }}</td>
+        <td>{{ b.email }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    <div style="margin-top:0.8rem">
+      <button class="btn btn-secondary" type="submit"
+              onclick="return confirm('Aangevinkte afgezegde bezichtiging(en) definitief verwijderen?')">Verwijderen</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+<script>
+document.querySelectorAll(".js-notitie").forEach(function (veld) {  // groeit mee, slaat op bij verlaten
+  function hoogte() { veld.style.height = "auto"; veld.style.height = veld.scrollHeight + "px"; }
+  hoogte();
+  veld.addEventListener("input", hoogte);
+  veld.addEventListener("change", function () {
+    fetch(veld.form.action, {method: "POST", body: new FormData(veld.form), headers: {"X-Requested-With": "fetch"}})
+      .then(function (r) { veld.style.outline = r.ok ? "" : "2px solid #d73027"; })
+      .catch(function () { veld.style.outline = "2px solid #d73027"; });
+  });
+});
+</script>
+<script>
+if (/Android/i.test(navigator.userAgent)) {  // direct WhatsApp Business openen, niet de gewone WhatsApp
+  document.querySelectorAll(".js-wa-business").forEach(function (a) {
+    a.href = "intent://send/?phone=" + a.dataset.nummer + (a.dataset.tekst ? "&text=" + encodeURIComponent(a.dataset.tekst) : "") + "#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=" + encodeURIComponent(a.href) + ";end";
+    a.removeAttribute("target");
+  });
+}
+</script>
+{% endblock %}

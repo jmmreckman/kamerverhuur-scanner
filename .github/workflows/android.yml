@@ -1,0 +1,45 @@
+name: Android-app bouwen
+
+# Bouwt de Steenhub-app (android/) op GitHub - nooit op de 2 GB-VPS - en zet de
+# ongetekende APK op de VPS, waar hij met de vaste sleutel ondertekend wordt
+# (android/teken-op-vps.sh). Download daarna via steenhub.nl/app.
+on:
+  push:
+    branches:
+      - claude/student-housing-rent-tracker-u2fb2f
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+concurrency: android-app
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: APK bouwen (ongetekend)
+        working-directory: android
+        env:
+          APP_VERSIE: ${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+      - name: Naar de VPS en daar ondertekenen
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" | tr -d ' \t\r\n' | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          DOEL="${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ssh -i ~/.ssh/deploy_key "$DOEL" 'mkdir -p /opt/kamerverhuur-scanner/deploy/data/app/inbox'
+          scp -i ~/.ssh/deploy_key android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            "$BT/lib/apksigner.jar" "$DOEL:/opt/kamerverhuur-scanner/deploy/data/app/inbox/"
+          ssh -i ~/.ssh/deploy_key "$DOEL" 'bash -s' < android/teken-op-vps.sh

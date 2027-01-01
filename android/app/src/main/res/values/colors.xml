@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="statusbalk">#4F46E5</color>
+    <color name="navigatiebalk">#FFFFFF</color>
+    <color name="achtergrond">#F2F3F7</color>
+</resources>

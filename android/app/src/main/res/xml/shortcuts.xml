@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Snelkoppelingen: app-icoon ingedrukt houden. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="todo" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/snelTodo" android:shortcutLongLabel="@string/snelTodo">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="nl.steenhub.app" android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity" android:data="https://steenhub.nl/todo" />
+    </shortcut>
+    <shortcut android:shortcutId="huur" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/snelHuur" android:shortcutLongLabel="@string/snelHuur">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="nl.steenhub.app" android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity" android:data="https://steenhub.nl/winst-overzicht" />
+    </shortcut>
+    <shortcut android:shortcutId="tekenen" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/snelTekenen" android:shortcutLongLabel="@string/snelTekenen">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="nl.steenhub.app" android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity" android:data="https://steenhub.nl/documenten-tekenen" />
+    </shortcut>
+</shortcuts>

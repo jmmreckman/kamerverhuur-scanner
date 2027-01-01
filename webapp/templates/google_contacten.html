@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Google Contacten{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Google Contacten</h1></div>
+<div class="card">
+  {% if not ingesteld %}
+  <p class="muted">Nog niet ingesteld op de server.</p>
+  {% elif gekoppeld %}
+  <p>Gekoppeld. Nieuwe huurders komen automatisch in je contacten.</p>
+  <form method="post" action="{{ url_for('google_contacten_huidige_huurders') }}" class="js-busy" style="display:inline">
+    <button class="btn" type="submit">Huidige huurders toevoegen</button>
+  </form>
+  <form method="post" action="{{ url_for('google_contacten_ontkoppelen') }}" style="display:inline"
+        onsubmit="return confirm('Google Contacten ontkoppelen?')">
+    <button class="btn btn-secondary" type="submit">Ontkoppelen</button>
+  </form>
+  {% else %}
+  <a class="btn" href="{{ url_for('google_contacten_koppelen') }}">Koppelen met Google</a>
+  {% endif %}
+</div>
+{% endblock %}

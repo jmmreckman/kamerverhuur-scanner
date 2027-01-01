@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Versienummer = het run-nummer van de GitHub Actions-build, zodat elke nieuwe
+// APK over de vorige heen te installeren is.
+def versie = (System.getenv('APP_VERSIE') ?: '1') as int
+
+android {
+    namespace 'nl.steenhub.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'nl.steenhub.app'
+        minSdk 21
+        targetSdk 34
+        versionCode versie
+        versionName "1.${versie}"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

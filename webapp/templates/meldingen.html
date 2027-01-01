@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Meldingen{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Meldingen</h1></div>
+
+<form method="post">
+<div class="card">
+  <h2>Mail</h2>
+  <label>Jouw e-mailadres
+    <input type="email" name="email" value="{{ email }}" placeholder="jij@example.com" autocomplete="off">
+  </label>
+  {% for key, info in types.items() %}
+  <label class="melding-keuze"><input type="checkbox" name="voorkeur_{{ key }}" {% if voorkeuren[key] %}checked{% endif %}> {{ info[0] }}</label>
+  {% endfor %}
+</div>
+
+{% if met_push %}
+<div class="card">
+  <h2>Telefoon</h2>
+  <p id="push-status" class="muted">Even kijken…</p>
+  <div style="display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem">
+    <button class="btn" type="button" id="push-aan" hidden>Aanzetten op dit toestel</button>
+    <button class="btn btn-secondary" type="button" id="push-test" hidden>Testmelding</button>
+    <button class="btn btn-secondary" type="button" id="push-uit" hidden>Uitzetten op dit toestel</button>
+  </div>
+  <input type="hidden" name="met_push" value="1">
+  {% for key, info in push_types.items() %}
+  <label class="melding-keuze"><input type="checkbox" name="push_{{ key }}" {% if push_voorkeuren[key] %}checked{% endif %}> {{ info[0] }}</label>
+  {% endfor %}
+  {% if toestellen %}<p class="muted" style="margin-top:.8rem;font-size:.85rem">Aan op: {% for t in toestellen %}{{ t.toestel or 'onbekend' }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+</div>
+{% endif %}
+
+<button class="btn" type="submit">Opslaan</button>
+</form>
+<style>
+  .melding-keuze { display: flex; align-items: center; gap: .55rem; font-weight: 500; margin: .45rem 0; }
+  .melding-keuze input { width: auto; margin: 0; }
+</style>
+
+{% if met_push %}
+<script>
+(function () {
+  const sleutel = {{ sleutel|tojson }};
+  const status = document.getElementById("push-status");
+  const aan = document.getElementById("push-aan"), uit = document.getElementById("push-uit"), test = document.getElementById("push-test");
+  const post = (url, data) => fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data || {})});
+  function naarBytes(b64) {
+    const s = atob((b64 + "=".repeat((4 - b64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(s, c => c.charCodeAt(0));
+  }
+  function toestelNaam() {
+    const ua = navigator.userAgent;
+    const m = ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\))/);
+    return (m ? m[1] : (/iPhone|iPad/.test(ua) ? "iPhone/iPad" : (/Windows/.test(ua) ? "Windows" : (/Mac/.test(ua) ? "Mac" : "Computer")))) +
+      (document.body.classList.contains("in-app") ? " (app)" : "");
+  }
+  async function toon() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      status.textContent = "Deze browser ondersteunt geen pushmeldingen. Gebruik de Steenhub-app of Chrome.";
+      return;
+    }
+    const reg = await navigator.serviceWorker.register("/sw.js", {scope: "/"});
+    await navigator.serviceWorker.ready;
+    const ab = await reg.pushManager.getSubscription();
+    if (Notification.permission === "denied") {
+      status.textContent = "Meldingen zijn geblokkeerd. Zet ze aan in de instellingen van je telefoon (Apps > Steenhub > Meldingen).";
+    } else if (ab) {
+      status.textContent = "Aan op dit toestel.";
+      await post("/push/abonneer", {abonnement: ab.toJSON(), toestel: toestelNaam()});
+    } else {
+      status.textContent = "Uit op dit toestel.";
+    }
+    aan.hidden = !!ab || Notification.permission === "denied";
+    uit.hidden = test.hidden = !ab;
+    return reg;
+  }
+  aan.addEventListener("click", async () => {
+    try {
+      if (await Notification.requestPermission() !== "granted") return toon();
+      const reg = await navigator.serviceWorker.ready;
+      const ab = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: naarBytes(sleutel)});
+      await post("/push/abonneer", {abonnement: ab.toJSON(), toestel: toestelNaam()});
+      toon();
+    } catch (e) { status.textContent = "Aanzetten lukte niet: " + e.message; }
+  });
+  uit.addEventListener("click", async () => {
+    const ab = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (ab) { await post("/push/opzeggen", {endpoint: ab.endpoint}); await ab.unsubscribe(); }
+    toon();
+  });
+  test.addEventListener("click", async () => {
+    const r = await (await post("/push/test")).json();
+    status.textContent = r.ok ? "Testmelding verstuurd - hij komt zo binnen." : "De testmelding kwam niet aan. Zet meldingen uit en weer aan.";
+  });
+  toon();
+})();
+</script>
+{% endif %}
+{% endblock %}
