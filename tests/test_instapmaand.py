@@ -790,8 +790,9 @@ def test_verwacht_bedrag_voor_maand_ruim_voor_instap_is_alleen_borg():
     assert _verwacht_bedrag_voor_maand(tenant, (2026, 11)) == Decimal("1200.00")
     # Verder terug: gewone regel (geen instap in zicht).
     assert _verwacht_bedrag_voor_maand(tenant, (2026, 10)) == Decimal("600.00")
-    # Maand vlak voor de instap: borg al binnen, dus nog alleen de huur.
-    assert _verwacht_bedrag_voor_maand(tenant, (2027, 1), borg_al_ontvangen=True) == Decimal("600.00")
+    # Maand vlak voor de instap: borg al binnen, dus nog niets (huur hoort bij de startmaand).
+    assert _verwacht_bedrag_voor_maand(tenant, (2027, 1), borg_al_ontvangen=True) == Decimal("0")
+    assert _verwacht_bedrag_voor_maand(tenant, (2027, 2), borg_al_ontvangen=True) == Decimal("600.00")
     assert _verwacht_bedrag_voor_maand(tenant, (2027, 1)) == Decimal("1800.00")
 
 
@@ -835,9 +836,38 @@ class FakeBankJanuariHuur:
                         tegenpartij_iban=None, omschrijving="February rent", datum=date(2027, 1, 10))]
 
 
-def test_run_check_maand_voor_instap_verwacht_na_vroege_borg_alleen_huur(monkeypatch, tmp_path):
+def test_run_check_maand_voor_instap_verwacht_na_vroege_borg_niets(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "SheetClient", FakeSheetVroegeBorgJanuari)
     monkeypatch.setattr(runner, "BunqClient", FakeBankJanuariHuur)
-    _t, results, _u = run_check(_config(tmp_path), _pand(), dry_run=True, vandaag=date(2027, 1, 20))
+    _t, results, unmatched = run_check(_config(tmp_path), _pand(), dry_run=True, vandaag=date(2027, 1, 20))
+    assert results[0].tenant.verwacht_bedrag == Decimal("0")
+    assert results[0].ontvangen_bedrag == Decimal("0") and results[0].status == Status.BETAALD
+    assert not unmatched
+
+
+def test_run_check_startmaand_telt_vroeg_betaalde_eerste_huur(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "SheetClient", FakeSheetVroegeBorgJanuari)
+    monkeypatch.setattr(runner, "BunqClient", FakeBankJanuariHuur)
+    _t, results, unmatched = run_check(_config(tmp_path), _pand(), dry_run=True, vandaag=date(2027, 2, 5))
     assert results[0].tenant.verwacht_bedrag == Decimal("600.00")
+    assert results[0].ontvangen_bedrag == Decimal("600.00") and results[0].status == Status.BETAALD
+    assert not unmatched
+
+
+class FakeBankHuurEnVolgendeMaand:
+    def __init__(self, _config):
+        pass
+
+    def get_incoming_payments(self, pand, since):
+        assert since <= date(2027, 1, 1)
+        return [Payment(bedrag=Decimal("600.00"), valuta="EUR", tegenpartij_naam="Jan Willem Jansen",
+                        tegenpartij_iban=None, omschrijving="February rent", datum=date(2027, 1, 25)),
+                Payment(bedrag=Decimal("600.00"), valuta="EUR", tegenpartij_naam="Jan Willem Jansen",
+                        tegenpartij_iban=None, omschrijving="March rent", datum=date(2027, 2, 25))]
+
+
+def test_run_check_startmaand_volgende_huur_schuift_door(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "SheetClient", FakeSheetVroegeBorgJanuari)
+    monkeypatch.setattr(runner, "BunqClient", FakeBankHuurEnVolgendeMaand)
+    _t, results, _u = run_check(_config(tmp_path), _pand(), dry_run=True, vandaag=date(2027, 2, 27))
     assert results[0].ontvangen_bedrag == Decimal("600.00") and results[0].status == Status.BETAALD

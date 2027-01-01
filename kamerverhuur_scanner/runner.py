@@ -273,7 +273,7 @@ def _instapbetaling_al_ontvangen(
 
 def _instap_al_gedekt_door_eerdere_betaling(
     tenant: Tenant, betaling: Payment, alle_payments: list[Payment],
-    instap_start: date, tolerantie: Decimal,
+    instap_start: date, tolerantie: Decimal, zonder_borg: bool = False,
 ) -> bool:
     """True als een eerdere betaling van deze huurder (in de instapmaand of de
     maand daar vlak vóór) het instapbedrag al dekt. Dan is `betaling` zelf geen
@@ -286,6 +286,8 @@ def _instap_al_gedekt_door_eerdere_betaling(
     Optellend (niet één losse betaling die het hele bedrag dekt), zodat een in
     delen betaalde instap (bv. borg en huur apart) ook meetelt."""
     instapbedrag = _instapbedrag(tenant, instap_start)
+    if zonder_borg:
+        instapbedrag -= tenant.borg_bedrag or Decimal("0")
     instap_maand = (instap_start.year, instap_start.month)
     venster = (instap_maand, _vorige_maand(*instap_maand))
     eerder_totaal = sum(
@@ -333,7 +335,8 @@ def _verwacht_bedrag_voor_maand(
     if maand_sleutel == start_sleutel:
         return Decimal("0") if instapbetaling_al_ontvangen else instap
     if maand_sleutel == _vorige_maand(*start_sleutel):
-        return instap
+        # Borg al vooraf binnen: de eerste huur hoort bij de startmaand (zie run_check).
+        return Decimal("0") if borg_al_ontvangen else instap
     return tenant.verwacht_bedrag
 
 
@@ -380,6 +383,9 @@ def run_check(
     # matching/status van déze controle, niet de "Totale huur"-kolom in de
     # sheet zelf (die wordt door write_results() niet aangepast).
     tenants_voor_match = []
+    # Kamers waarvan de borg al vóór de maand vlak voor de instap binnen is: daar
+    # hoort de eerste huur bij de startmaand, ook als die al eerder betaald wordt.
+    borg_vooraf: set[str] = set()
     for t in tenants:
         start = _tenant_startdatum(t)
         instapbetaling_al_ontvangen = borg_al_ontvangen = False
@@ -390,6 +396,8 @@ def run_check(
                 regel.maand in vroeg and regel.ontvangen_bedrag >= t.borg_bedrag - config.bedrag_tolerantie
                 for regel in geschiedenis_per_kamer[t.kamer]
             )
+            if borg_al_ontvangen:
+                borg_vooraf.add(t.kamer)
         if start and (start.year, start.month) == huidige_maand_sleutel:
             instap = _instapbedrag(t, start) - (t.borg_bedrag if borg_al_ontvangen else Decimal("0"))
             instapbetaling_al_ontvangen = _instapbetaling_al_ontvangen(
@@ -424,6 +432,12 @@ def run_check(
         for t in tenants
     }
 
+    # Een huurder met de borg al vooraf die deze maand start, kan de eerste huur al
+    # vroeg in de vorige maand betaald hebben: dan ook die betalingen ophalen.
+    if any((s := _tenant_startdatum(t)) and (s.year, s.month) == huidige_maand_sleutel
+           for t in tenants if t.kamer in borg_vooraf):
+        vj, vm = _vorige_maand(*huidige_maand_sleutel)
+        zoek_vanaf = min(zoek_vanaf, date(vj, vm, 1))
     logger.info("[%s] Betalingen ophalen sinds %s...", pand.slug, zoek_vanaf)
     bunq = _bank_client(config, pand)
     alle_payments = bunq.get_incoming_payments(pand, since=zoek_vanaf)
@@ -494,12 +508,17 @@ def run_check(
         # vooruitbetaling voor de volgende maand en volgt hij weer de normale
         # 17e-regel - anders zou een vlak na de instap alvast betaalde volgende
         # maand ten onrechte als "te veel ontvangen" in de instapmaand landen.
+        vooraf = bool(gematchte_huurder) and gematchte_huurder.kamer in borg_vooraf
         if instap_start and _instap_al_gedekt_door_eerdere_betaling(
             origineel_per_kamer[gematchte_huurder.kamer], betaling, alle_payments,
-            instap_start, config.bedrag_tolerantie,
+            instap_start, config.bedrag_tolerantie, zonder_borg=vooraf,
         ):
             instap_start = None
-        return _effectieve_maand_voor_instap(betaling.datum, instap_start) == huidige_maand_sleutel
+        maand = _effectieve_maand_voor_instap(betaling.datum, instap_start)
+        if vooraf and instap_start and maand == _vorige_maand(instap_start.year, instap_start.month):
+            # Borg al binnen: een betaling in de maand vlak voor de instap is de eerste huur.
+            maand = (instap_start.year, instap_start.month)
+        return maand == huidige_maand_sleutel
 
     payments = [p for p in alle_payments if _hoort_bij_deze_maand(p)]
     logger.info("[%s] %d inkomende betalingen gevonden deze maand", pand.slug, len(payments))
